@@ -593,10 +593,36 @@ test("focus follows one ancestry chain and the selected subtree without includin
     }
   }
   assert.equal(projectedPerimeter([]),null);
+});
+
+test("outlines each preview root including the standalone state bucket", () => {
   const h=topologyHarness();
-  h.topology.setArtifacts([{key:"a",component:true},{key:"b",parent:"a",component:true},{key:"c",component:true}]);
+  const artifacts=[{key:"state-bucket",owner:"host-app"},{key:"testhost.app",component:true,owner:"host-app"},
+    {key:"email-verification",component:true},{key:"backend",component:true,parent:"email-verification"},
+    {key:"kms",parent:"backend"},{key:"worker",parent:"testhost.app"}];
+  h.topology.setArtifacts(artifacts);
   h.topology.activate();h.flush();
-  assert.equal(h.renders.at(-1).scene.children.filter(o=>o.name==="Topology base perimeter").length,1);
+  const lines=h.renders.at(-1).scene.children.filter(o=>o.name==="Topology base perimeter");
+  assert.deepEqual(Array.from(lines,line=>line.userData.rootKey).sort(),["email-verification","state-bucket","testhost.app"]);
+  assert.equal(new Set(lines.map(line=>line.material.color.getHex())).size,3);
+  const nodes=layoutArtifacts(artifacts);
+  for(const line of lines){
+    const vertices=line.geometry.getAttribute("position");
+    for(const item of nodes){
+      let root=item;
+      while(root.parent)root=nodes.find(n=>n.key===root.parent);
+      for(let j=0;j<6;j++){
+        const angle=j*Math.PI/3;
+        const x=item.shelf.x+Math.cos(angle)*item.shelf.width/2,z=item.shelf.z+Math.sin(angle)*item.shelf.width/2;
+        let inside=true;
+        for(let i=0;i<vertices.count;i+=2){
+          const ax=vertices.getX(i),az=vertices.getZ(i);
+          if((vertices.getX(i+1)-ax)*(z-az)-(vertices.getZ(i+1)-az)*(x-ax)<-1e-5)inside=false;
+        }
+        assert.equal(inside,root.key===line.userData.rootKey);
+      }
+    }
+  }
   h.topology.dispose();
 });
 
