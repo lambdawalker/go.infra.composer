@@ -580,8 +580,23 @@ test("focus follows one ancestry chain and the selected subtree without includin
   assert.deepEqual([...selectionFamily(byKey.get("p"),byKey)].sort(),["fn","p","policy","root"]);
   const boundaries=bottomPerimeters(nodes);
   assert.equal(boundaries.length,2);
-  assert.deepEqual(boundaries.find(p=>p.groups.includes("root")).keys,["policy"]);
-  assert.ok(boundaries.every(p=>p.ring.length===6));
+  const base=boundaries.find(p=>p.groups.includes("root"));
+  assert.deepEqual(base.keys.sort(),["peer","policy"]);
+  assert.equal(base.y,byKey.get("policy").shelf.y-1.025);
+  function inside(x,z){
+    return base.ring.every(([ax,az],i)=>{
+      const [bx,bz]=base.ring[(i+1)%base.ring.length];
+      return (bx-ax)*(z-az)-(bz-az)*(x-ax)>=-1e-8;
+    });
+  }
+  for(const {shelf} of nodes.filter(n=>n.key!=="other")){
+    for(let i=0;i<6;i++){
+      const angle=i*Math.PI/3;
+      assert.ok(inside(shelf.x+shelf.width/2*Math.cos(angle),shelf.z+shelf.width/2*Math.sin(angle)));
+    }
+  }
+  const neighbor=byKey.get("other").shelf;
+  assert.equal(inside(neighbor.x,neighbor.z),false);
 });
 
 test("sliders restore authored glass, leave metal intact, and scale both shelf faces and rims", async () => {
