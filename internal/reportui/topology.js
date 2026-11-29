@@ -185,24 +185,22 @@
     return keys;
   }
 
-  // A taut outer boundary follows the exposed hex edges and bridges empty
-  // space between bottom tiles. Exclude higher storeys from the footprint.
+  // Project every shelf onto the base plane before taking the outer hull.
   function bottomPerimeters(items) {
     const result=new Map();
     for(const group of items.filter(item=>item.category==="component")){
       const pending=[group];
-      let bottom=Infinity,leaves=[];
+      let bottom=Infinity;
+      const shelves=new Set(),keys=[];
       while(pending.length){
         const item=pending.pop();
         pending.push(...item.children);
-        if(item.children.length)continue;
-        if(item.shelf.y<bottom){bottom=item.shelf.y;leaves=[];}
-        if(item.shelf.y===bottom)leaves.push(item);
+        shelves.add(item.shelf);
+        bottom=Math.min(bottom,item.shelf.y);
+        if(!item.children.length)keys.push(item.key);
       }
-      const keys=leaves.map(item=>item.key).sort(),id=JSON.stringify(keys);
-      if(result.has(id)){result.get(id).groups.push(group.key);continue;}
       const points=[];
-      for(const shelf of new Set(leaves.map(item=>item.shelf))){
+      for(const shelf of shelves){
         const radius=shelf.width/2+.13;
         for(let i=0;i<6;i++){
           const angle=i*Math.PI/3;
@@ -223,7 +221,11 @@
         hull.pop();return hull;
       }
       const ring=halfHull(points).concat(halfHull(points.reverse()));
-      result.set(id,{groups:[group.key],keys,ring,y:bottom-1.025});
+      const id=JSON.stringify([bottom,ring]),existing=result.get(id);
+      if(existing){
+        existing.groups.push(group.key);
+        existing.keys=[...new Set([...existing.keys,...keys])];
+      }else result.set(id,{groups:[group.key],keys,ring,y:bottom-1.025});
     }
     return [...result.values()];
   }
