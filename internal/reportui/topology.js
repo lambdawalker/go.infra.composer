@@ -383,9 +383,9 @@
     let dependencyEdges=null,inspected=null,links=[],changeKeys=new Set();
     let attachmentEdges=null,shelfMaterial=null,rimMaterial=null,shelfSignature="";
     const shelves=new Map();
-    let perimeter=null;
+    const perimeters=new Map();
     const originalGlass=new WeakMap();
-    let focusBlend=null,family=null,perimeterMaterial=null;
+    let focusBlend=null,family=null;
     function listen(element,event,handler,options) {
       element.addEventListener(event,handler,options);
       listeners.push(()=>element.removeEventListener(event,handler,options));
@@ -611,7 +611,6 @@
         shelfMaterial=new T.MeshPhysicalMaterial({color:0xb4dded,roughness:.18,metalness:.08,
           clearcoat:.8,transparent:true,opacity:.095,depthWrite:false});
         rimMaterial=new T.LineBasicMaterial({color:0xa0cee4,transparent:true,opacity:.32,depthWrite:false});
-        perimeterMaterial=new T.LineBasicMaterial({color:0xffbc52,transparent:true,depthWrite:false});
         focusBlend=new runtime.SelectionFocus(renderer);
         outline=new runtime.SelectionOutline(renderer);
         edgesDirty=true;syncArtifacts();canvas.hidden=false;updateMessage();
@@ -624,7 +623,7 @@
       nodes.clear();
       for(const geometry of fallbackGeometry.values())geometry.dispose();fallbackGeometry.clear();
       for(const material of fallbackMaterials.values())material.dispose();fallbackMaterials.clear();
-      clearShelves();perimeterMaterial?.dispose();focusBlend?.dispose();focusBlend=null;shelfMaterial?.dispose();rimMaterial?.dispose();shelfSignature="";
+      clearShelves();focusBlend?.dispose();focusBlend=null;shelfMaterial?.dispose();rimMaterial?.dispose();shelfSignature="";
       dependencyEdges?.dispose();dependencyEdges=null;attachmentEdges?.dispose();attachmentEdges=null;edges?.dispose();outline?.dispose();
       floor?.geometry.dispose();floor?.material.dispose();floor=null;
       keyLight?.shadow.dispose();keyLight=null;
@@ -681,7 +680,8 @@
         scene.remove(mesh);mesh.geometry.dispose();outline.geometry.dispose();
       }
       shelves.clear();
-      if(perimeter){scene.remove(perimeter);perimeter.geometry.dispose();perimeter=null;}
+      for(const line of perimeters.keys()){scene.remove(line);line.geometry.dispose();line.material.dispose();}
+      perimeters.clear();
     }
     function syncShelves() {
       const levels=new Map();
@@ -694,8 +694,11 @@
       shelfSignature=signature;
       clearShelves();
       const T=runtime.THREE;
-      const boundary=projectedPerimeter(levels.keys());
-      if(boundary){
+      const rootColors=[0xffbc52,0x52dfc7,0xc996ff,0xff858d,0x88bdff,0xb5db66];
+      const roots=items.filter(item=>!item.parent).sort((a,b)=>a.key.localeCompare(b.key));
+      for(const [index,root] of roots.entries()){
+        const members=[root,...descendants(root)];
+        const boundary=projectedPerimeter(new Set(members.map(item=>item.shelf)));
         const points=[];
         boundary.ring.forEach(([x,z],i)=>{
           const next=boundary.ring[(i+1)%boundary.ring.length];
@@ -703,9 +706,12 @@
         });
         const geometry=new T.BufferGeometry();
         geometry.setAttribute("position",new T.Float32BufferAttribute(points,3));
-        perimeter=new T.LineSegments(geometry,perimeterMaterial);
+        const material=new T.LineBasicMaterial({color:rootColors[index%rootColors.length],transparent:true,depthWrite:false});
+        const perimeter=new T.LineSegments(geometry,material);
         perimeter.name="Topology base perimeter";
+        perimeter.userData.rootKey=root.key;
         scene.add(perimeter);
+        perimeters.set(perimeter,members.map(item=>item.key));
       }
       for(const [level,keys] of levels){
         const geometry=shelfGeometry(T,level),mesh=new T.Mesh(geometry,shelfMaterial);
@@ -795,7 +801,7 @@
     });
     function updateVisibility() {
       if(!scene)return;
-      if(perimeter)perimeter.visible=items.some(item=>isVisible(item.key));
+      for(const [line,keys] of perimeters)line.visible=keys.some(isVisible);
       for(const {mesh,keys} of shelves.values())mesh.visible=keys.some(isVisible);
       for(const item of items){
         const node=nodes.get(item.key),visible=isVisible(item.key);
@@ -838,7 +844,7 @@
       const opacity=Number(platformOpacity.value)/100;
       shelfMaterial.opacity=opacity;
       rimMaterial.opacity=Math.min(1,opacity*.32/.095);
-      perimeterMaterial.opacity=Math.min(1,opacity*16);
+      for(const line of perimeters.keys())line.material.opacity=Math.min(1,opacity*16);
       edges.group.visible=attachmentEdges.group.visible=dependencyEdges.group.visible=arrows.checked;
       if (arrows.checked && edgesDirty) {
         const hierarchyLinks=visibleEdges(items.filter(n=>isVisible(n.key)),"");
@@ -872,6 +878,7 @@
       orientAxes();
       const context=[];
       if(focus.checked && family){
+        for(const line of perimeters.keys())if(line.visible&&!family.has(line.userData.rootKey))context.push(line);
         for(const [key,node] of nodes)if(node.group.visible && !family.has(key))context.push(node.group);
         for(const {mesh,keys} of shelves.values())if(mesh.visible && !keys.some(k=>family.has(k)))context.push(mesh);
         for(const conduits of [edges,attachmentEdges,dependencyEdges]){
