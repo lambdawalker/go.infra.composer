@@ -186,48 +186,33 @@
   }
 
   // Project every shelf onto the base plane before taking the outer hull.
-  function bottomPerimeters(items) {
-    const result=new Map();
-    for(const group of items.filter(item=>item.category==="component")){
-      const pending=[group];
-      let bottom=Infinity;
-      const shelves=new Set(),keys=[];
-      while(pending.length){
-        const item=pending.pop();
-        pending.push(...item.children);
-        shelves.add(item.shelf);
-        bottom=Math.min(bottom,item.shelf.y);
-        if(!item.children.length)keys.push(item.key);
+  function projectedPerimeter(shelves) {
+    let bottom=Infinity;
+    const points=[];
+    for(const shelf of shelves){
+      bottom=Math.min(bottom,shelf.y);
+      const radius=shelf.width/2+.13;
+      for(let i=0;i<6;i++){
+        const angle=i*Math.PI/3;
+        points.push([shelf.x+radius*Math.cos(angle),shelf.z+radius*Math.sin(angle)]);
       }
-      const points=[];
-      for(const shelf of shelves){
-        const radius=shelf.width/2+.13;
-        for(let i=0;i<6;i++){
-          const angle=i*Math.PI/3;
-          points.push([shelf.x+radius*Math.cos(angle),shelf.z+radius*Math.sin(angle)]);
-        }
-      }
-      points.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
-      function halfHull(sequence){
-        const hull=[];
-        for(const p of sequence){
-          while(hull.length>=2){
-            const [a,b]=hull.slice(-2);
-            if((b[0]-a[0])*(p[1]-a[1])-(b[1]-a[1])*(p[0]-a[0])>1e-8)break;
-            hull.pop();
-          }
-          hull.push(p);
-        }
-        hull.pop();return hull;
-      }
-      const ring=halfHull(points).concat(halfHull(points.reverse()));
-      const id=JSON.stringify([bottom,ring]),existing=result.get(id);
-      if(existing){
-        existing.groups.push(group.key);
-        existing.keys=[...new Set([...existing.keys,...keys])];
-      }else result.set(id,{groups:[group.key],keys,ring,y:bottom-1.025});
     }
-    return [...result.values()];
+    if(!points.length)return null;
+    points.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
+    function halfHull(sequence){
+      const hull=[];
+      for(const p of sequence){
+        while(hull.length>=2){
+          const [a,b]=hull.slice(-2);
+          if((b[0]-a[0])*(p[1]-a[1])-(b[1]-a[1])*(p[0]-a[0])>1e-8)break;
+          hull.pop();
+        }
+        hull.push(p);
+      }
+      hull.pop();return hull;
+    }
+    const ring=halfHull(points).concat(halfHull(points.reverse()));
+    return {ring,y:bottom-1.025};
   }
 
   // Fifty is the authored glTF finish. Below it, reduce transmission.
@@ -397,7 +382,8 @@
     const listeners=[];
     let dependencyEdges=null,inspected=null,links=[],changeKeys=new Set();
     let attachmentEdges=null,shelfMaterial=null,rimMaterial=null,shelfSignature="";
-    const shelves=new Map(),perimeters=[];
+    const shelves=new Map();
+    let perimeter=null;
     const originalGlass=new WeakMap();
     let focusBlend=null,family=null,perimeterMaterial=null;
     function listen(element,event,handler,options) {
@@ -625,7 +611,7 @@
         shelfMaterial=new T.MeshPhysicalMaterial({color:0xb4dded,roughness:.18,metalness:.08,
           clearcoat:.8,transparent:true,opacity:.095,depthWrite:false});
         rimMaterial=new T.LineBasicMaterial({color:0xa0cee4,transparent:true,opacity:.32,depthWrite:false});
-        perimeterMaterial=new T.LineBasicMaterial({color:0x9ecde5,transparent:true,depthWrite:false});
+        perimeterMaterial=new T.LineBasicMaterial({color:0xffbc52,transparent:true,depthWrite:false});
         focusBlend=new runtime.SelectionFocus(renderer);
         outline=new runtime.SelectionOutline(renderer);
         edgesDirty=true;syncArtifacts();canvas.hidden=false;updateMessage();
@@ -695,8 +681,7 @@
         scene.remove(mesh);mesh.geometry.dispose();outline.geometry.dispose();
       }
       shelves.clear();
-      for(const {line} of perimeters){scene.remove(line);line.geometry.dispose();}
-      perimeters.length=0;
+      if(perimeter){scene.remove(perimeter);perimeter.geometry.dispose();perimeter=null;}
     }
     function syncShelves() {
       const levels=new Map();
@@ -709,7 +694,8 @@
       shelfSignature=signature;
       clearShelves();
       const T=runtime.THREE;
-      for(const boundary of bottomPerimeters(items)){
+      const boundary=projectedPerimeter(levels.keys());
+      if(boundary){
         const points=[];
         boundary.ring.forEach(([x,z],i)=>{
           const next=boundary.ring[(i+1)%boundary.ring.length];
@@ -717,9 +703,9 @@
         });
         const geometry=new T.BufferGeometry();
         geometry.setAttribute("position",new T.Float32BufferAttribute(points,3));
-        const line=new T.LineSegments(geometry,perimeterMaterial);
-        line.name="Group base perimeter";
-        scene.add(line);perimeters.push({...boundary,line});
+        perimeter=new T.LineSegments(geometry,perimeterMaterial);
+        perimeter.name="Topology base perimeter";
+        scene.add(perimeter);
       }
       for(const [level,keys] of levels){
         const geometry=shelfGeometry(T,level),mesh=new T.Mesh(geometry,shelfMaterial);
@@ -809,7 +795,7 @@
     });
     function updateVisibility() {
       if(!scene)return;
-      for(const {line,keys,groups} of perimeters)line.visible=keys.some(key=>!hiddenChildren.has(key))&&[...keys,...groups].some(isVisible);
+      if(perimeter)perimeter.visible=items.some(item=>isVisible(item.key));
       for(const {mesh,keys} of shelves.values())mesh.visible=keys.some(isVisible);
       for(const item of items){
         const node=nodes.get(item.key),visible=isVisible(item.key);
@@ -852,7 +838,7 @@
       const opacity=Number(platformOpacity.value)/100;
       shelfMaterial.opacity=opacity;
       rimMaterial.opacity=Math.min(1,opacity*.32/.095);
-      perimeterMaterial.opacity=Math.min(1,opacity*8);
+      perimeterMaterial.opacity=Math.min(1,opacity*16);
       edges.group.visible=attachmentEdges.group.visible=dependencyEdges.group.visible=arrows.checked;
       if (arrows.checked && edgesDirty) {
         const hierarchyLinks=visibleEdges(items.filter(n=>isVisible(n.key)),"");
@@ -888,7 +874,6 @@
       if(focus.checked && family){
         for(const [key,node] of nodes)if(node.group.visible && !family.has(key))context.push(node.group);
         for(const {mesh,keys} of shelves.values())if(mesh.visible && !keys.some(k=>family.has(k)))context.push(mesh);
-        for(const {line,groups} of perimeters)if(line.visible && !groups.some(k=>family.has(k)))context.push(line);
         for(const conduits of [edges,attachmentEdges,dependencyEdges]){
           if(!conduits.group.visible)continue;
           for(const edge of conduits.group.children){
@@ -1170,5 +1155,5 @@
     window.createArtifactTopology=createArtifactTopology;
     window.artifactHierarchy=hierarchy;
   }
-  if(typeof module!=="undefined"&&module.exports)module.exports={tracePairs,previewKeys,categoryFor,layoutArtifacts,perspective,lookAt,multiply,project,modelPathFor,matchesArtifact,visibleEdges,selectionFamily,bottomPerimeters};
+  if(typeof module!=="undefined"&&module.exports)module.exports={tracePairs,previewKeys,categoryFor,layoutArtifacts,perspective,lookAt,multiply,project,modelPathFor,matchesArtifact,visibleEdges,selectionFamily,projectedPerimeter};
 })();

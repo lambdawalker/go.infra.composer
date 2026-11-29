@@ -572,16 +572,13 @@ test("Arrows toggles both conduit groups and preserves camera, selection and flo
 });
 
 test("focus follows one ancestry chain and the selected subtree without including siblings", () => {
-  const {selectionFamily,bottomPerimeters}=require("../../../../internal/reportui/topology.js");
+  const {selectionFamily,projectedPerimeter}=require("../../../../internal/reportui/topology.js");
   const nodes=layoutArtifacts([{key:"root",component:true},{key:"fn",parent:"root"},
     {key:"p",parent:"root",attachment:"fn"},{key:"policy",parent:"p"},
     {key:"peer",parent:"root"},{key:"other",component:true}]);
   const byKey=new Map(nodes.map(n=>[n.key,n]));
   assert.deepEqual([...selectionFamily(byKey.get("p"),byKey)].sort(),["fn","p","policy","root"]);
-  const boundaries=bottomPerimeters(nodes);
-  assert.equal(boundaries.length,2);
-  const base=boundaries.find(p=>p.groups.includes("root"));
-  assert.deepEqual(base.keys.sort(),["peer","policy"]);
+  const base=projectedPerimeter(new Set(nodes.map(n=>n.shelf)));
   assert.equal(base.y,byKey.get("policy").shelf.y-1.025);
   function inside(x,z){
     return base.ring.every(([ax,az],i)=>{
@@ -589,14 +586,18 @@ test("focus follows one ancestry chain and the selected subtree without includin
       return (bx-ax)*(z-az)-(bz-az)*(x-ax)>=-1e-8;
     });
   }
-  for(const {shelf} of nodes.filter(n=>n.key!=="other")){
+  for(const {shelf} of nodes){
     for(let i=0;i<6;i++){
       const angle=i*Math.PI/3;
       assert.ok(inside(shelf.x+shelf.width/2*Math.cos(angle),shelf.z+shelf.width/2*Math.sin(angle)));
     }
   }
-  const neighbor=byKey.get("other").shelf;
-  assert.equal(inside(neighbor.x,neighbor.z),false);
+  assert.equal(projectedPerimeter([]),null);
+  const h=topologyHarness();
+  h.topology.setArtifacts([{key:"a",component:true},{key:"b",parent:"a",component:true},{key:"c",component:true}]);
+  h.topology.activate();h.flush();
+  assert.equal(h.renders.at(-1).scene.children.filter(o=>o.name==="Topology base perimeter").length,1);
+  h.topology.dispose();
 });
 
 test("sliders restore authored glass, leave metal intact, and scale both shelf faces and rims", async () => {
@@ -619,7 +620,7 @@ test("sliders restore authored glass, leave metal intact, and scale both shelf f
   assert.equal(floor.material.opacity,.0475);assert.equal(floor.children[0].material.opacity,.16);
   platformOpacity.value="0";platformOpacity.emit("input");h.flush();
   assert.equal(floor.material.opacity,0);
-  assert.equal(h.renders.at(-1).scene.getObjectByName("Group base perimeter").material.opacity,0);
+  assert.equal(h.renders.at(-1).scene.getObjectByName("Topology base perimeter").material.opacity,0);
   h.topology.dispose();
 });
 
