@@ -47,10 +47,10 @@
 .preview-workspace .topology-key.network {background:#a998ef;border-radius:50%}
 .preview-workspace .topology-key.security {background:#e0bd77;transform:rotate(45deg);width:8px;height:8px;margin-inline:1px}
 .preview-workspace .topology-key.message {background:#e8a27e;border-radius:50% 50% 3px 3px}
-.preview-workspace .topology-list-head {display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid var(--line);padding:13px 0 8px}
-.preview-workspace .topology-list-head h3 {margin:0;font-size:12px}
-.preview-workspace .topology-list-head h3 span {margin-left:4px;color:var(--muted);font-weight:400}
-.preview-workspace .topology-list-head input {width:min(260px,55%);min-height:29px;padding:4px 8px;border:1px solid var(--line);border-radius:5px;background:var(--elevated);color:var(--text);font-size:11px}
+.preview-workspace .topology-artifacts {border-top:1px solid var(--line)}
+.preview-workspace .topology-artifacts summary {padding:12px 0;cursor:pointer;font-weight:600;font-size:12px}
+.preview-workspace .topology-artifacts summary span {margin-left:4px;color:var(--muted);font-weight:400}
+.preview-workspace .topology-artifacts input {width:min(260px,55%);min-height:29px;padding:4px 8px;border:1px solid var(--line);border-radius:5px;background:var(--elevated);color:var(--text);font-size:11px}
 .preview-workspace .topology-list {display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:5px;margin:0;padding:0;list-style:none}
 .preview-workspace .topology-list li {min-width:0}
 .preview-workspace .topology-list .topology-empty {padding:9px;color:var(--muted);font-size:11px}
