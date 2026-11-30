@@ -19,7 +19,7 @@ func (o *githubOptions) collectGitHub(ctx context.Context, environment string, e
 		if _, err := os.Stat(filepath.Join(o.Private, "github-skipped")); err == nil {
 			return false, nil
 		}
-		yes, err := wizard(ctx).choose("Configure GitHub deployment support? [y/N]", "Configure GitHub", false)
+		yes, err := wizard(ctx).choose("Configure GitHub deployment support? [y/N]", "Configure GitHub", false, 0)
 		if err != nil || !yes {
 			return false, err
 		}

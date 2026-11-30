@@ -132,16 +132,16 @@
 .preview-workspace .metric.present b {color:var(--mint)}
 .preview-workspace .metric.unknown b {color:var(--amber)}
 .preview-workspace .rule {border-top:1px solid var(--line);margin:2px 0}
-.preview-workspace .change-list {display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));align-items:start;gap:7px}
+.preview-workspace .change-list {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(185px,100%),1fr));align-items:start;gap:7px}
 .preview-workspace .change-card {min-width:0;padding-bottom:5px;background:var(--surface);border:1px solid var(--line);border-radius:5px}
 .preview-workspace .change-card:has(.change-row:hover), .preview-workspace .change-card:has(.change-row[aria-current="true"]) {background:var(--selected);border-color:var(--focus)}
 .preview-workspace .change-row {width:100%;min-width:0;min-height:0;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:5px;padding:7px 9px 3px;text-align:left;color:var(--text);background:transparent;border:0;border-radius:4px}
-.preview-workspace .change-card .change-owner {margin-left:9px}
+.preview-workspace .change-card .change-owner {margin-inline:9px;max-width:calc(100% - 18px);white-space:normal;overflow-wrap:anywhere}
 .preview-workspace .change-top, .preview-workspace .change-meta {display:flex;align-items:center;gap:8px;min-width:0}
-.preview-workspace .change-meta {justify-content:space-between}
-.preview-workspace .change-meta .badge {flex:none}
+.preview-workspace .change-meta {flex-wrap:wrap;gap:4px 8px}
+.preview-workspace .change-meta .badge {margin-inline-start:auto;max-width:100%;white-space:normal;overflow-wrap:anywhere}
 .preview-workspace .change-row strong {display:block;overflow-wrap:anywhere;font-size:11.5px;font-weight:650;line-height:1.3}
-.preview-workspace .change-row small {font-size:10.5px;color:var(--muted)}
+.preview-workspace .change-row small {max-width:100%;overflow-wrap:anywhere;font-size:10.5px;color:var(--muted)}
 .preview-workspace .artifact-symbol {width:23px;height:23px;flex:none;display:grid;place-items:center;color:var(--blue)}
 .preview-workspace .artifact-symbol .icon {width:17px;height:17px}
 .preview-workspace .service-icon {display:block;flex:none;object-fit:contain;border-radius:2px}
@@ -524,19 +524,15 @@ body:has(#vault-lock:not([hidden])) .theme-control select { min-height:27px; bac
 }
 .teardown-form label { overflow-wrap:anywhere; }
 .preview-workspace #workspace-dialog .teardown-form input { border-color:var(--rose); }
-.preview-workspace #workspace-dialog[data-mode="teardown"] #dialog-actions,
-.preview-workspace #workspace-dialog[data-mode="teardown"] #prompt-actions,
-.preview-workspace #workspace-dialog[data-mode="teardown"] .teardown-next,
-.preview-workspace #workspace-dialog[data-mode="teardown"] .teardown-submit { width:100%; }
 .preview-workspace #workspace-dialog[data-mode="teardown"] .teardown-submit {
   background:light-dark(#a52e40,#e8909d); color:light-dark(#fff,#191a1c);
 }
 .preview-workspace #workspace-dialog[data-mode="teardown"] .teardown-submit:disabled {
   background:var(--elevated); color:var(--muted); opacity:1;
 }
-.preview-workspace #dialog-footer {display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;padding:10px 20px;border-top:1px solid var(--line);background:var(--header)}
+.preview-workspace #dialog-footer {display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:10px;padding:10px 20px;border-top:1px solid var(--line);background:var(--header)}
 .preview-workspace #dialog-footer:empty, .preview-workspace #workspace-dialog[data-mode="vault"] #dialog-footer {display:none}
-.preview-workspace #dialog-actions {display:flex;align-items:center;gap:10px;margin-left:auto}
+.preview-workspace #dialog-actions {display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:10px}
 .preview-workspace #dialog-countdown {font-size:11px;color:var(--muted)}
 .preview-workspace #dialog-countdown .countdown {gap:7px;font-size:11px}
 .preview-workspace #workspace-dialog[data-mode="signIn"] #sign-in .section-heading {padding:17px 20px 12px}

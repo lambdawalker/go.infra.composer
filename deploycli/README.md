@@ -167,13 +167,14 @@ appear in Overview. Pulumi presence is recorded state, not a live AWS check.
 Vault passphrase and short confirmation prompts use a blocking dialog. An
 inactivity lock keeps the workspace visible behind the dialog.
 
-The fixed bottom bar keeps the current actions in view. The Continue button
-displays the remaining countdown beside a Pause button.
-Browser prompts with a routine default wait 15 seconds. A deployment settings
-form with resolved, valid defaults waits 30 seconds. Typing, clicking, or
-scrolling pauses the countdown, as does leaving the tab. The action menu
-stays open after returning from an operation. Passwords, account confirmation,
-and deployment approvals require explicit input. Provider command diagnostics
+The fixed bottom bar aligns actions to the right. The primary button displays
+the remaining time and advances immediately when clicked. **Pause countdown**
+sits to its left. Routine browser defaults, including **Use this AWS account**,
+wait 15 seconds. A settings form with resolved, valid defaults waits 30 seconds.
+Editing, scrolling, or leaving the tab pauses the timer. The action menu stays
+open after returning from an operation. Passwords and deployment approvals
+require explicit input. In the browser, review any deletions or replacements
+and click **Apply saved plan** to approve them. Provider command diagnostics
 remain in the launching terminal. On a failed or stopped action,
 **Copy diagnostics** copies the action, stage, error, and recent output from
 supported failed commands. It redacts known secrets and common credential

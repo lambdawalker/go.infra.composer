@@ -94,6 +94,7 @@ input::placeholder { color: var(--placeholder); opacity: 1; }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
 .buttons { display: flex; flex-wrap: wrap; gap: 9px; align-items: center; }
 form .button { justify-self: start; }
+#vault-unlock-button { justify-self: end; }
 .wide-form { max-width: none; gap: 18px; }
 .action-grid, .settings-group { border: 0; padding: 0; margin: 0; min-width: 0; }
 .action-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 12px; }
@@ -158,16 +159,17 @@ form .button { justify-self: start; }
   padding-bottom: env(safe-area-inset-bottom);
 }
 .action-bar-inner {
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-  gap: 8px 16px; max-width: 1208px; padding: 10px 24px; margin: 0 auto; min-height: 63px;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end;
+  gap: 8px 16px; padding: 10px 24px; min-height: 63px;
 }
-.wizard-actions { margin-left: auto; justify-content: flex-end; }
+.wizard-actions, #sign-in-actions, #prompt-actions { justify-content: flex-end; }
 .countdown { display: flex; align-items: center; gap: 10px; font-size: .88rem; color: var(--hint); }
 #countdown:not([hidden]) { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 #countdown-text { font-variant-numeric: tabular-nums; white-space: nowrap; }
 #wizard-continue[data-countdown]::after {
   content: attr(data-countdown); margin-left: 9px; padding-left: 9px;
   border-left: 1px solid currentColor; font-variant-numeric: tabular-nums;
+  display: inline-block; min-width: 3ch; text-align: center;
 }
 html { scroll-padding-bottom: calc(12px + var(--action-bar-size, 0px)); }
 #sign-in-actions:empty, #prompt-actions:empty { display: none; }
