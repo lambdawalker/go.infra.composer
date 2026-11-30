@@ -342,13 +342,13 @@ body:has(.preview-workspace:not([hidden])) .action-bar-inner { min-height:41px; 
   background:light-dark(#f9fafc,#25272b); color:light-dark(#24272d,#dfe1e5);
   box-shadow:0 8px 24px #0005;
 }
-.main-menu-items button {
+.main-menu-items :is(button,a) {
   width:100%; padding:7px 9px; display:flex; align-items:center; gap:9px;
   background:transparent; color:inherit; border:0; border-radius:4px;
-  text-align:left; font:500 12px/1.3 system-ui,sans-serif; cursor:pointer;
+  text-align:left; text-decoration:none; font:500 12px/1.3 system-ui,sans-serif; cursor:pointer;
 }
-.main-menu-items button span { width:15px; text-align:center; color:light-dark(#1e65c6,#a6c7ff); }
-.main-menu-items button:hover, .main-menu-items button:focus-visible {
+.main-menu-items :is(button,a) span { width:15px; text-align:center; color:light-dark(#1e65c6,#a6c7ff); }
+.main-menu-items :is(button,a):is(:hover,:focus-visible) {
   background:light-dark(#dce9fa,#334154);
 }
 .project-menu-section {
