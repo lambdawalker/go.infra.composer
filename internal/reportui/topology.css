@@ -32,9 +32,8 @@
 .preview-workspace .topology-tooltip strong,.preview-workspace .topology-tooltip small {display:block}
 .preview-workspace .topology-tooltip small {margin-top:3px;color:var(--muted)}
 .preview-workspace .topology-message {position:absolute;left:12px;right:12px;top:12px;margin:0;padding:8px 10px;border:1px solid var(--line);border-radius:5px;background:var(--surface);color:var(--muted);font-size:11px;pointer-events:none}
-.preview-workspace .topology-selected {position:absolute;left:12px;bottom:12px;max-width:min(360px,75%);padding:6px 9px;border:1px solid var(--line);border-radius:5px;background:var(--surface);color:var(--text);font-size:11px;overflow-wrap:anywhere;pointer-events:none}
-.preview-workspace .topology-legend {display:flex;gap:7px 16px;flex-wrap:wrap;padding:11px 2px 13px;color:var(--muted);font-size:10.5px}
-.preview-workspace .topology-legend span {display:inline-flex;align-items:center;gap:7px}
+.preview-workspace .topology-selected {flex:none;padding:6px 2px;color:var(--text);font-size:12px;overflow-wrap:anywhere}
+.preview-workspace #topology-branch[aria-expanded=true] .branch-plus {display:none}
 .preview-workspace .topology-key {width:10px;height:10px;display:inline-block;flex:none;background:#85acff}
 .preview-workspace .topology-key.glass {background:linear-gradient(135deg,#e89b4177,#e89b4122);border:1px solid #e8cba5;border-radius:2px}
 .preview-workspace .topology-key:is(.membership,.attachment) {width:auto;height:auto;background:none;border:0;color:#cb985f;font-style:normal}
@@ -50,7 +49,7 @@
 @media (max-width:750px) {
   .preview-workspace .topology-panel {padding:12px}
 }
-.preview-workspace .topology-navigation {position:absolute;z-index:3;right:8px;top:8px;display:grid;justify-items:end;gap:4px;cursor:default}
+.preview-workspace .topology-navigation {position:absolute;z-index:3;right:8px;top:8px;max-height:calc(100% - 16px);overflow-y:auto;display:grid;justify-items:end;gap:4px;cursor:default}
 .preview-workspace .topology-navigation[hidden],.preview-workspace .topology-box[hidden] {display:none}
 .preview-workspace .topology-axes {position:relative;width:92px;height:92px;isolation:isolate}
 .preview-workspace .axis-arm {position:absolute;left:50%;top:50%;height:2px;transform-origin:0 50%;background:var(--axis-color);pointer-events:none}

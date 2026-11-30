@@ -51,13 +51,13 @@
 
   const tileRadius = 1.8;
   const hexApothem = Math.sqrt(3)/2;
-  const branchGap = .8;
+  const branchGap = 1.05;
 
   // Siblings without descendants share one central tile. Pack large families
   // in concentric rings so a long list of permissions stays compact.
   function leafTile(members) {
     const offsets = [];
-    const spacing = 2.7;
+    const spacing = 3.1;
     if (members.length === 1 || members.length > 6) offsets.push([0,0]);
     let extent = 0;
     for (let ring=1; offsets.length<members.length; ring++) {
@@ -977,7 +977,10 @@
       if(frameButton)frameButton.disabled=!selected;
       if(branchButton){
         branchButton.hidden=!selected?.children.length;
-        branchButton.textContent=collapsed.has(selectedKey)?"Expand branch":"Collapse branch";
+        const expanded=!collapsed.has(selectedKey);
+        branchButton.title=expanded?"Collapse branch":"Expand branch";
+        branchButton.setAttribute("aria-label",branchButton.title);
+        branchButton.setAttribute("aria-expanded",String(expanded));
       }
       if(labels){
         labels.replaceChildren();selectedLabel.replaceChildren();
