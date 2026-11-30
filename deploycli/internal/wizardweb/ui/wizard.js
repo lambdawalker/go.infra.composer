@@ -192,7 +192,7 @@ function startCountdown(prompt) {
   const pause = get("pause-countdown");
   let remaining = prompt.countdownSeconds;
   const label = prompt.kind === "confirm" ? submit.textContent + " in" :
-    prompt.kind === "actions" ? "Select Preview in" : "Using defaults in";
+    "Using defaults in";
   const update = () => {
     get("countdown-text").textContent = label + " " + remaining + "s";
     submit.dataset.countdown = remaining + "s";
@@ -377,7 +377,6 @@ function renderActions(container, prompt) {
     radio.name = "action";
     radio.value = option.value;
     radio.required = true;
-    radio.checked = option.value === prompt.default;
     radio.setAttribute("aria-labelledby", title.id);
     radio.setAttribute("aria-describedby", description.id);
     card.append(radio, title, description);
@@ -391,10 +390,9 @@ function renderActions(container, prompt) {
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     const action = new FormData(form).get("action");
-    if (current.environment) answer(prompt, action);
+    if (current.environment && action) answer(prompt, action);
   });
   container.append(form);
-  grid.querySelector(":checked")?.focus();
 }
 
 function updateActionTarget(view) {
@@ -402,7 +400,7 @@ function updateActionTarget(view) {
   const submit = get("wizard-continue");
   if (!submit) return;
   const needsTarget = !view.environment;
-  submit.disabled = needsTarget || answeringPrompt === view.prompt.id;
+  submit.disabled = needsTarget || !submit.form?.querySelector('input[name="action"]:checked') || answeringPrompt === view.prompt.id;
   get("action-target-hint").hidden = !needsTarget;
 }
 
@@ -731,7 +729,7 @@ function renderPrompt(view) {
   } else {
     renderSingleInput(content, prompt);
   }
-  startCountdown(prompt);
+  if (prompt.kind !== "actions") startCountdown(prompt);
 }
 
 function renderSignIn(text) {

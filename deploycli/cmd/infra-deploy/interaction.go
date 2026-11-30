@@ -145,12 +145,9 @@ func wizardActionOptions() []wizardweb.Option {
 	}
 }
 
-func (w interaction) selectAction(countdown bool) (string, error) {
+func (w interaction) selectAction() (string, error) {
 	options := wizardActionOptions()
-	prompt := wizardweb.Prompt{Kind: "actions", Label: "What would you like to run?", Default: "preview", Options: options}
-	if countdown && w.browser.Environment() != "" {
-		prompt.CountdownSeconds = defaultCountdownSeconds
-	}
+	prompt := wizardweb.Prompt{Kind: "actions", Label: "What would you like to run?", Options: options}
 	for {
 		value, err := w.browser.Ask(w.ctx, prompt)
 		if err != nil {
@@ -166,7 +163,6 @@ func (w interaction) selectAction(countdown bool) (string, error) {
 				return value, nil
 			}
 		}
-		prompt.CountdownSeconds = 0
 	}
 }
 
