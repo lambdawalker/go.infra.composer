@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -233,6 +234,15 @@ func TestLoopbackWizardProtectsStateAndReplies(t *testing.T) {
 			strings.Contains(assetResponse.Header().Get("Content-Security-Policy"), "unsafe-eval") {
 			t.Fatalf("topology asset %s or restrictive CSP missing: %d", asset, assetResponse.Code)
 		}
+	}
+	labCatalog := request(handler, http.MethodGet, "/material-lab-catalog.json", testHost, "", "", "")
+	var modelPaths []string
+	if labCatalog.Code != http.StatusOK || json.Unmarshal(labCatalog.Body.Bytes(), &modelPaths) != nil {
+		t.Fatalf("material lab catalog missing: %d", labCatalog.Code)
+	}
+	wantModels, err := fs.Glob(awsicons.Files(), "models/*/*.glb")
+	if err != nil || len(wantModels) == 0 || !slices.Equal(modelPaths, wantModels) {
+		t.Fatalf("material lab catalog does not match the bundled models: %v, %v", modelPaths, err)
 	}
 	iconMap := request(handler, http.MethodGet, "/aws-icons.js", testHost, "", "", "")
 	if iconMap.Code != http.StatusOK || !strings.Contains(iconMap.Body.String(), "awsIconFor") {
