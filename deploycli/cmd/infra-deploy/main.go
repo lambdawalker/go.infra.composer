@@ -396,7 +396,7 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 		return wizardweb.Serve(ctx, cli.spec.Title, cli.spec.Repository, !*noOpen, register, func(ctx context.Context, session *wizardweb.Session, showActions bool) error {
 			session.SetArtifactIconVariants(cli.spec.ArtifactIconVariants)
 			session.SetArtifactAttachments(cli.spec.ArtifactAttachments)
-			session.SetActionOptions(wizardActionOptions(), "preview")
+			session.SetActionOptions(wizardActionOptions(), "")
 			selected := session.Environment()
 			if !showActions {
 				selected = *env
@@ -423,7 +423,7 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 		})
 	}
 	if showActions {
-		operation, err := ui.selectAction(false)
+		operation, err := ui.selectAction()
 		if err != nil {
 			return err
 		}
@@ -499,7 +499,7 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 		}
 	}
 	if ui.browser != nil && !showActions && !actionExplicit && *exportPath == "" {
-		*action, e = ui.selectAction(true)
+		*action, e = ui.selectAction()
 		if e != nil {
 			return e
 		}
