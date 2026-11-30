@@ -122,7 +122,7 @@ test("search shows matching artifacts and only edges whose endpoints remain visi
 
 // Use the bundled Three scene graph/math, with only the GPU and model transport
 // replaced. This exercises the real renderer lifecycle without requiring WebGL.
-function topologyHarness({failRenderer=false}={}) {
+function topologyHarness({failRenderer=false,reducedMotion=false}={}) {
   const fs=require("node:fs"),path=require("node:path"),vm=require("node:vm");
   class Element {
     constructor(tag="div") {this.tag=tag;this.children=[];this.dataset={};this.style={};this.value="";this.hidden=false;this.events=new Map();this.attributes={};this.classList={add(){},remove(){}};}
@@ -142,10 +142,12 @@ function topologyHarness({failRenderer=false}={}) {
   const frames=[],loads=new Map(),loadRequests=[],renders=[],stats={constructs:0,disposes:0,environmentDisposes:0};
   const document=new Element();document.hidden=false;document.documentElement=new Element();document.documentElement.dataset.theme="dark";
   document.createElement=tag=>new Element(tag);
-  const context=new Element();Object.assign(context,{console,document,module:{exports:{}},devicePixelRatio:1,
+  let now=0;
+  const context=new Element();Object.assign(context,{performance:{now:()=>now},console,document,module:{exports:{}},devicePixelRatio:1,
     requestAnimationFrame:fn=>frames.push(fn),getComputedStyle:()=>({backgroundColor:"rgb(30,30,31)"}),
     ResizeObserver:class {observe(){}disconnect(){}},MutationObserver:class {observe(){}disconnect(){}}});
   context.window=context;
+  context.matchMedia=query=>Object.assign(new Element(),{matches:reducedMotion && query.includes("reduced-motion")});
   vm.runInNewContext(fs.readFileSync(path.join(__dirname,"../../../../internal/reportui/vendor/topology-three.js"),"utf8"),context);
   const T=context.WizardTopologyThree.THREE;
   context.WizardTopologyThree={...context.WizardTopologyThree,THREE:{...T,
@@ -169,11 +171,12 @@ function topologyHarness({failRenderer=false}={}) {
   elements.navigation.append(elements.axes);
   const selected=[];
   const topology=context.createArtifactTopology({...elements,onSelect:key=>selected.push(key)});
-  function flush(){let calls=0;while(frames.length){assert.ok(++calls<5,"rendering must settle without an animation loop");frames.shift()();}}
+  function step(ms){now+=ms;frames.shift()();}
+  function flush(){let calls=0;while(frames.length){assert.ok(++calls<5,"rendering must settle without an animation loop");step(100);}}
   function model(){const scene=new T.Group(),geometry=new T.BoxGeometry(2,2,2),material=new T.MeshStandardMaterial({color:0x8844cc});
     material.name="catalog glass";material.transmission=.873;scene.add(new T.Mesh(geometry,material));return {scene,geometry,material};}
   function artifactNodes(){return renders.at(-1)?.scene.children.filter(child=>child.userData.artifactKey)||[];}
-  return {topology,context,elements,frames,loads,loadRequests,renders,stats,flush,model,artifactNodes,selected};
+  return {topology,context,elements,frames,loads,loadRequests,renders,stats,flush,step,model,artifactNodes,selected};
 }
 
 const settleModels=()=>new Promise(resolve=>setImmediate(resolve));
@@ -702,6 +705,32 @@ test("collapsing a selected branch hides its descendants and preserves their wor
   h.topology.setSelection("permission");h.flush();
   assert.ok(child.visible && child.position.equals(position));
   h.topology.dispose();
+});
+
+test("branch motion reverses mid-fade and respects reduced motion", () => {
+  for(const reducedMotion of [false,true]){
+    const h=topologyHarness({reducedMotion});
+    h.topology.setArtifacts([{key:"host"},{key:"child",parent:"host"}]);
+    h.topology.activate();h.topology.setSelection("host");h.flush();
+    const child=h.artifactNodes().find(node=>node.userData.artifactKey==="child");
+    const y=child.position.y,samples=[];
+    const proto=h.context.WizardTopologyThree.SelectionFocus.prototype,render=proto.render;
+    proto.render=function(objects,draw,strength){
+      if(objects.includes(child) && strength!==undefined)samples.push([child.position.y,strength]);
+      return render.call(this,objects,draw,strength);
+    };
+    h.elements.branchButton.emit("click");h.step(72);
+    if(reducedMotion){assert.equal(child.visible,false);assert.equal(samples.length,0);}
+    else{
+      assert.ok(samples[0][0]>y && samples[0][1]>0 && samples[0][1]<1);
+      h.elements.branchButton.emit("click");h.step(0);
+      assert.deepEqual(samples[1],samples[0]);
+      h.step(32);
+      assert.ok(samples[2][0]<samples[1][0] && samples[2][1]>samples[1][1]);
+      h.flush();assert.ok(child.visible && child.position.y===y);
+    }
+    h.topology.dispose();
+  }
 });
 
 test("traces recorded dependencies across roots and retains change ancestors", () => {
