@@ -51,13 +51,13 @@
 
   const tileRadius = 1.8;
   const hexApothem = Math.sqrt(3)/2;
-  const branchGap = 1.05;
+  const branchGap = 1.25;
 
   // Siblings without descendants share one central tile. Pack large families
   // in concentric rings so a long list of permissions stays compact.
   function leafTile(members) {
     const offsets = [];
-    const spacing = 3.1;
+    const spacing = 3.4;
     if (members.length === 1 || members.length > 6) offsets.push([0,0]);
     let extent = 0;
     for (let ring=1; offsets.length<members.length; ring++) {
@@ -407,7 +407,8 @@
     const shelves=new Map();
     const perimeters=new Map();
     const originalGlass=new WeakMap();
-    let focusBlend=null,family=null;
+    let focusBlend=null,branchBlend=null,family=null,transition=null;
+    const reducedMotion=window.matchMedia?.("(prefers-reduced-motion: reduce)");
     function listen(element,event,handler,options) {
       element.addEventListener(event,handler,options);
       listeners.push(()=>element.removeEventListener(event,handler,options));
@@ -651,6 +652,7 @@
           clearcoat:.8,transparent:true,opacity:.095,depthWrite:false});
         rimMaterial=new T.LineBasicMaterial({color:0xa0cee4,transparent:true,opacity:.32,depthWrite:false});
         focusBlend=new runtime.SelectionFocus(renderer);
+        branchBlend=new runtime.SelectionFocus(renderer);
         outline=new runtime.SelectionOutline(renderer);
         edgesDirty=true;syncArtifacts();canvas.hidden=false;updateMessage();
         return true;
@@ -659,6 +661,7 @@
       }
     }
     function releaseRenderer() {
+      transition=null;branchBlend?.dispose();branchBlend=null;
       nodes.clear();
       for(const geometry of fallbackGeometry.values())geometry.dispose();fallbackGeometry.clear();
       for(const material of fallbackMaterials.values())material.dispose();fallbackMaterials.clear();
@@ -812,13 +815,27 @@
       while(pending.length){const child=pending.pop();result.push(child);pending.push(...child.children);}
       return result;
     }
-    function rebuildCollapsed(){
+    function progressAt(now){
+      const elapsed=Math.max(0,now-transition.started)/240;
+      return transition.to===1 ? Math.min(1,transition.from+elapsed) : Math.max(0,transition.from-elapsed);
+    }
+    function rebuildCollapsed(animate=false){
+      const before=new Set(hiddenChildren);
       hiddenChildren.clear();
       for(const key of collapsed){
         const item=byKey.get(key);
         if(!item?.children.length){collapsed.delete(key);continue;}
         for(const child of descendants(item))hiddenChildren.add(child.key);
       }
+      const changed=[...new Set([...before,...hiddenChildren])].filter(k=>before.has(k)!==hiddenChildren.has(k));
+      if(!changed.length)return;
+      const to=hiddenChildren.has(changed[0])?0:1;
+      if(animate && active && renderer && !reducedMotion?.matches && changed.every(k=>Number(!hiddenChildren.has(k))===to)){
+        const now=performance.now();
+        const reversing=transition && changed.length===transition.keys.size && changed.every(k=>transition.keys.has(k));
+        transition={keys:new Set(changed),started:now,from:reversing?progressAt(now):1-to,to};
+      }else transition=null;
+      edgesDirty=true;
     }
     function frameSelection(){
       const item=byKey.get(selectedKey);
@@ -840,7 +857,7 @@
     if(frameButton)listen(frameButton,"click",frameSelection);
     if(branchButton)listen(branchButton,"click",()=>{
       if(collapsed.has(selectedKey))collapsed.delete(selectedKey);else collapsed.add(selectedKey);
-      rebuildCollapsed();updateSelection();
+      rebuildCollapsed(true);updateSelection();
     });
     function updateVisibility() {
       if(!scene)return;
@@ -852,7 +869,7 @@
       }
     }
     function isVisible(key){
-      return !hiddenChildren.has(key)&&(!changesOnly.checked||changeKeys.has(key))&&matchesArtifact(byKey.get(key),search.value.trim().toLowerCase());
+      return (!hiddenChildren.has(key)||transition?.keys.has(key)===true)&&(!changesOnly.checked||changeKeys.has(key))&&matchesArtifact(byKey.get(key),search.value.trim().toLowerCase());
     }
     function fitView() {
       frame(items.filter(item=>isVisible(item.key)));
@@ -875,6 +892,10 @@
         renderer.capabilities.maxTextureSize/Math.max(bounds.width,bounds.height));
       if(canvas.width!==Math.floor(bounds.width*ratio)||canvas.height!==Math.floor(bounds.height*ratio)){
         renderer.setDrawingBufferSize(bounds.width,bounds.height,ratio);
+      }
+      const progress=transition && progressAt(performance.now());
+      if(transition && (progress===transition.to || reducedMotion?.matches)){
+        transition=null;edgesDirty=true;updateVisibility();
       }
       const color=getComputedStyle(stage).backgroundColor;
       scene.background=new runtime.THREE.Color(color);
@@ -931,7 +952,34 @@
           }
         }
       }
-      focusBlend.render(context,()=>layeredGlass.render(scene,camera,nodes.values()));
+      const renderScene=()=>focusBlend.render(context.filter(object=>object.visible),()=>layeredGlass.render(scene,camera,nodes.values()));
+      if(transition){
+        const strength=progress*progress*(3-2*progress);
+        const moving=[],fading=[];
+        for(const key of transition.keys){
+          const group=nodes.get(key)?.group;
+          if(group?.visible)moving.push(group);
+        }
+        for(const {mesh,keys} of shelves.values()){
+          if(mesh.visible && keys.every(k=>transition.keys.has(k)))moving.push(mesh);
+        }
+        for(const bundle of [edges,attachmentEdges,dependencyEdges]){
+          if(bundle.group.visible)for(const edge of bundle.group.children){
+            if(transition.keys.has(edge.userData.source)||transition.keys.has(edge.userData.destination))fading.push(edge);
+          }
+        }
+        const lift=(1-strength)*.42;
+        const heights=moving.map(object=>object.position.y);
+        try {
+          for(const object of moving)object.position.y+=lift;
+          renderer.shadowMap.needsUpdate=true;
+          branchBlend.render([...moving,...fading],renderScene,strength);
+        }finally{
+          moving.forEach((object,i)=>{object.position.y=heights[i];});
+          renderer.shadowMap.needsUpdate=true;
+        }
+        requestDraw();
+      }else renderScene();
       const selected=nodes.get(selectedKey);
       if(selected?.group.visible)outline.render(scene,camera,selected.visual,bounds.width,bounds.height);
     }
@@ -1000,7 +1048,7 @@
       updateVisibility();requestDraw();
     }
     function setArtifacts(artifacts,scope="") {
-      if(projectScope!==scope)switchProject(scope);
+      if(projectScope!==scope){transition=null;switchProject(scope);}
       const previousStructure=items.map(a=>a.key+"\0"+a.parent).join("\n");
       items=layoutArtifacts(artifacts);byKey=new Map(items.map(a=>[a.key,a]));
       changeKeys=previewKeys(items,byKey);
@@ -1019,7 +1067,7 @@
       selectedKey=key||"";
       if(hiddenChildren.has(key)){
         for(let n=byKey.get(key);n;n=byKey.get(n.parent))collapsed.delete(n.parent);
-        rebuildCollapsed();
+        rebuildCollapsed(true);
       }
       updateSelection();
     }

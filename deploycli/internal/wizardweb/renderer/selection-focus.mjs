@@ -10,15 +10,15 @@ export class SelectionFocus {
     this.scene.name="Selection focus overlay";
     this.camera=new OrthographicCamera(-1,1,1,-1,0,1);
     this.quad=new Mesh(new PlaneGeometry(2,2),new ShaderMaterial({
-      uniforms:{complete:{value:null}},transparent:true,depthTest:false,depthWrite:false,toneMapped:false,
+      uniforms:{complete:{value:null},strength:{value:.35}},transparent:true,depthTest:false,depthWrite:false,toneMapped:false,
       vertexShader:"varying vec2 point; void main(){point=uv; gl_Position=vec4(position.xy,0.0,1.0);}",
       // The framebuffer already contains display-encoded colors.
-      fragmentShader:"varying vec2 point; uniform sampler2D complete; void main(){gl_FragColor=vec4(texture2D(complete,point).rgb,0.35);}"
+      fragmentShader:"varying vec2 point; uniform sampler2D complete; uniform float strength; void main(){gl_FragColor=vec4(texture2D(complete,point).rgb,strength);}"
     }));
     this.scene.add(this.quad);
   }
 
-  render(context,drawScene) {
+  render(context,drawScene,strength=.35) {
     const renderer=this.renderer;
     drawScene();
     if(!context.length)return;
@@ -28,6 +28,7 @@ export class SelectionFocus {
       this.texture=new FramebufferTexture(this.size.x,this.size.y);
       this.quad.material.uniforms.complete.value=this.texture;
     }
+    this.quad.material.uniforms.strength.value=strength;
     renderer.copyFramebufferToTexture(this.texture);
     const autoClear=renderer.autoClear;
     try {
