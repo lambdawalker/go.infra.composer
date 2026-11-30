@@ -223,12 +223,12 @@ test("ignores stale model completions and restores the current snapshot after co
   h.topology.dispose();assert.equal(h.stats.disposes,2);
 });
 
-test("keeps the accessible artifact list when WebGL or an individual model is unavailable", async () => {
+test("directs users to the artifact tree when WebGL is unavailable and keeps the individual model fallback", async () => {
   const missingGPU=topologyHarness({failRenderer:true});
   missingGPU.topology.setArtifacts([{key:"bucket",name:"state",type:"aws:s3/stateBucket"}]);
   missingGPU.topology.activate();missingGPU.flush();
   assert.equal(missingGPU.elements.canvas.hidden,true);
-  assert.equal(missingGPU.elements.list.querySelectorAll("button").length,1);
+  assert.match(missingGPU.elements.message.textContent,/artifact tree/);
   assert.match(missingGPU.elements.message.textContent,/3D view is unavailable/);
   missingGPU.topology.dispose();
   const h=topologyHarness();h.topology.setArtifacts([{key:"bucket",type:"aws:s3/stateBucket"}]);h.topology.activate();h.flush();
@@ -258,6 +258,24 @@ test("picks the artifact behind a loaded cube and does not select after orbit dr
   h.elements.stage.emit("pointermove",{pointerId:2,clientX:440,clientY:210});h.flush();
   h.elements.stage.emit("pointerup",{pointerId:2,clientX:440,clientY:210});
   assert.deepEqual(h.selected,["picked"]);h.topology.dispose();
+});
+
+test("padded picking selects near a silhouette without drawing a hit mesh", async () => {
+  const h=topologyHarness();
+  h.topology.setArtifacts([{key:"picked",type:"aws:s3/stateBucket"}]);h.topology.activate();h.flush();
+  h.loads.get("/models/aws/s3.glb").resolve(h.model());await settleModels();h.flush();
+  const {camera}=h.renders.at(-1),T=h.context.WizardTopologyThree.THREE;
+  const model=h.artifactNodes()[0],bounds=new T.Box3().setFromObject(model);
+  const corners=[];
+  for(const x of [bounds.min.x,bounds.max.x])for(const y of [bounds.min.y,bounds.max.y])for(const z of [bounds.min.z,bounds.max.z]){
+    corners.push(new T.Vector3(x,y,z).project(camera));
+  }
+  const right=corners.sort((a,b)=>b.x-a.x)[0];
+  const event={button:0,pointerId:1,clientX:(right.x+1)*400+2,clientY:(1-right.y)*200};
+  h.elements.stage.emit("pointerdown",event);h.elements.stage.emit("pointerup",event);
+  assert.deepEqual(h.selected,["picked"]);
+  assert.equal(model.children.length,1);
+  h.topology.dispose();
 });
 
 test("uses an opaque floor beneath the inventory and updates its palette with the theme", () => {

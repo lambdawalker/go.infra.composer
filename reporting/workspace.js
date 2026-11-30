@@ -60,7 +60,7 @@
       const element = suffix => $("topology-" + suffix);
       topology = window.createArtifactTopology({
         stage:element("stage"), canvas:element("canvas"), tooltip:element("tooltip"), message:element("message"),
-        selectedLabel:element("selected"), list:element("list"), search:element("search"), count:element("count"),
+        selectedLabel:element("selected"), platformNumber:element("opacity-number"), search:element("search"),
         fit:element("fit"), frameButton:element("frame"), branchButton:element("branch"), labels:element("labels"),
         iconSettings:element("icon-settings"), iconDialog:element("icon-dialog"), iconRows:element("icon-rows"),
         arrows:element("arrows"), focus:element("focus"), platformOpacity:element("opacity"), glassTransparency:element("glass"),
@@ -72,6 +72,7 @@
           return loader.parseAsync(bytes.buffer, "");
         }
       });
+      if(!selected){const host=window.defaultTopologyHost(nodes);if(host)select(host.key);}
       topology.setArtifacts(nodes);
       topology.setSelection(selected);
     }
