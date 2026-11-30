@@ -102,7 +102,7 @@ func TestSnapshotContainsOnlyInventoryArtworkFamilies(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"pulumi/component", "aws/api-gateway-route", "aws/eventbridge", "aws/secret-version", "cloudflare/dns"} {
+	for _, name := range []string{"pulumi/component", "aws/api-gateway-route", "aws/eventbridge-rule", "aws/secret-version", "cloudflare/dns"} {
 		if assets["/models/"+name+".glb"] == "" || assets["/icons/"+name+".svg"] == "" {
 			t.Errorf("missing embedded artwork for %s", name)
 		}

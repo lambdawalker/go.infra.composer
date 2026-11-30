@@ -61,7 +61,7 @@
       topology = window.createArtifactTopology({
         stage:element("stage"), canvas:element("canvas"), tooltip:element("tooltip"), message:element("message"),
         selectedLabel:element("selected"), platformNumber:element("opacity-number"), search:element("search"),
-        fit:element("fit"), frameButton:element("frame"), branchButton:element("branch"), labels:element("labels"),
+        spacing:element("spacing"), frameButton:element("frame"), branchButton:element("branch"), labels:element("labels"),
         iconSettings:element("icon-settings"), iconDialog:element("icon-dialog"), iconRows:element("icon-rows"),
         arrows:element("arrows"), focus:element("focus"), platformOpacity:element("opacity"), glassTransparency:element("glass"),
         changesOnly:element("changes"), trace:element("trace"), relationship:element("relationship"),

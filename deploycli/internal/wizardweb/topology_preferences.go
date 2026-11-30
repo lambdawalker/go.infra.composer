@@ -21,6 +21,9 @@ func (p topologyPreference) valid() bool {
 	switch p.Key {
 	case "arrows", "focus":
 		return p.Value == "true" || p.Value == "false"
+	case "spacing":
+		n, err := strconv.Atoi(p.Value)
+		return err == nil && n >= 70 && n <= 180 && n%5 == 0
 	case "platform", "glass":
 		n, err := strconv.ParseFloat(p.Value, 64)
 		return err == nil && n >= 0 && n <= 100

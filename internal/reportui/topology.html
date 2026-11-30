@@ -3,11 +3,12 @@
             <button type="button" id="topology-icon-settings" class="topology-settings-button" aria-label="Icon settings" title="Icon settings" aria-haspopup="dialog" aria-controls="topology-icon-dialog" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 3h5l.6 2.4 2 .9 2.2-.8 2.2 3.8-1.7 1.7v2l1.7 1.7-2.2 3.8-2.2-.8-2 .9-.6 2.4h-5l-.6-2.4-2-.9-2.2.8-2.2-3.8L4.2 13v-2L2.5 9.3l2.2-3.8 2.2.8 2-.9z"/><circle cx="12" cy="11.5" r="3.1"/></svg></button>
             <label class="topology-switch"><input type="checkbox" role="switch" id="topology-arrows" checked> Arrows</label><label class="topology-switch"><input type="checkbox" role="switch" id="topology-focus" checked> Selection focus</label>
             <div class="topology-slider">Platform opacity <input type="range" aria-label="Platform opacity" id="topology-opacity" min="0" max="100" step=".25" value="4.75"><input type="number" id="topology-opacity-number" aria-label="Platform opacity percent" min="0" max="100" step=".25" value="4.75">%</div>
+            <label class="topology-slider">Icon spacing <input type="range" id="topology-spacing" min="70" max="180" step="5" value="100"><output for="topology-spacing">100%</output></label>
             <label class="topology-slider" title="50 restores the original glass finish">Icon glass transparency <input type="range" aria-label="Icon glass transparency" id="topology-glass" min="0" max="100" value="50"><output for="topology-glass">50%</output></label>
             <label class="topology-switch"><input type="checkbox" id="topology-changes"> Changes only</label>
             <label class="topology-trace-label">Trace <select id="topology-trace"><option value="">Off</option><option value="out">Depends on</option><option value="in">Used by</option></select></label>
             <input id="topology-search" type="search" placeholder="Find artifact" aria-label="Find an artifact in topology" title="Press Enter to frame the first match">
-            <button type="button" id="topology-fit">Fit view</button></div>
+            </div>
           <dialog id="topology-icon-dialog" class="topology-icon-dialog" aria-labelledby="topology-icon-title">
             <header><h2 id="topology-icon-title">Icon settings</h2><form method="dialog"><button type="submit" aria-label="Close icon settings">Close</button></form></header>
             <table aria-labelledby="topology-icon-title"><thead><tr><th scope="col">Artifact</th><th scope="col">3D icon</th></tr></thead><tbody id="topology-icon-rows"></tbody></table>

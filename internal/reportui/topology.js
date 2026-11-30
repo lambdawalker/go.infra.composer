@@ -51,13 +51,12 @@
 
   const tileRadius = 1.8;
   const hexApothem = Math.sqrt(3)/2;
-  const branchGap = 1.25;
 
   // Siblings without descendants share one central tile. Pack large families
   // in concentric rings so a long list of permissions stays compact.
-  function leafTile(members) {
+  function leafTile(members,scale) {
     const offsets = [];
-    const spacing = 3.4;
+    const spacing = 3.4*scale;
     if (members.length === 1 || members.length > 6) offsets.push([0,0]);
     let extent = 0;
     for (let ring=1; offsets.length<members.length; ring++) {
@@ -77,14 +76,15 @@
 
   // Measure descendants first. Each branch has an angular sector wide enough
   // for its entire subtree, so a wider landing can move its parent outwards.
-  function planBranch(item) {
+  function planBranch(item,scale) {
+    const branchGap=1.25*scale;
     const children = item.children.slice().sort((a,b)=>a.type.localeCompare(b.type)||a.key.localeCompare(b.key));
     const leaves = children.filter(child=>!child.children.length);
     const branches = children.filter(child=>child.children.length);
-    const center = leaves.length ? leafTile(leaves) : null;
+    const center = leaves.length ? leafTile(leaves,scale) : null;
     const tiles = center ? [center] : [];
     let height = leaves.length ? 1 : 0;
-    const plans = branches.map(planBranch);
+    const plans = branches.map(child=>planBranch(child,scale));
     // Fit the branching families around a common inner circle. Wider families
     // take a larger angle instead of being pushed to a distant equal-width slot.
     const padded = plans.map(plan=>plan.radius+branchGap/2);
@@ -137,7 +137,7 @@
 
   // Size each tower from its widest shelf before reserving aisles. The lowest
   // occupied storey is at zero even when adjacent towers have different depths.
-  function layoutArtifacts(artifacts) {
+  function layoutArtifacts(artifacts,scale=1) {
     const parents = hierarchy(artifacts);
     const items = artifacts.map(a => ({
       key:a.key, name:String(a.name || a.key), type:String(a.type || "Resource"),
@@ -149,7 +149,7 @@
     for (const a of items) byKey.get(a.parent)?.children.push(a);
     const byName = (a,b) => a.key.localeCompare(b.key);
     const towers = items.filter(a => !a.parent).sort(byName).map(root => {
-      const plan=planBranch(root);
+      const plan=planBranch(root,scale);
       return {root,plan,width:2*plan.radius,length:2*plan.radius};
     });
     const columns = Math.ceil(Math.sqrt(towers.length));
@@ -391,8 +391,8 @@
     ["aws:acm/certificate",certificateIcons]
   ]);
 
-  function createArtifactTopology({stage,canvas,tooltip,message,selectedLabel,search,platformNumber,fit,changesOnly,trace,relationship,frameButton,branchButton,labels,iconSettings,iconDialog,iconRows,arrows,focus,platformOpacity,glassTransparency,navigation,axes,box,onSelect,loadGLTF,emptyMessage="Select the deployment target to view its artifacts."}) {
-    let items=[],byKey=new Map(),selectedKey="",active=false,drawQueued=false,pointer=null;
+  function createArtifactTopology({stage,canvas,tooltip,message,selectedLabel,search,platformNumber,spacing,changesOnly,trace,relationship,frameButton,branchButton,labels,iconSettings,iconDialog,iconRows,arrows,focus,platformOpacity,glassTransparency,navigation,axes,box,onSelect,loadGLTF,emptyMessage="Select the deployment target to view its artifacts."}) {
+    let inventory=[],items=[],byKey=new Map(),selectedKey="",active=false,drawQueued=false,pointer=null;
     const openingYaw=-.18,openingPitch=.24,pitchLimit=Math.PI/2-.00001;
     let mode="orbit",yaw=openingYaw,pitch=openingPitch,distance=30,target=[0,0,0],contextLost=false,disposed=false;
     // Normalized size and center offset of the viewport inside the full perspective frame.
@@ -423,7 +423,7 @@
     themeObserver.observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});
 
     const collapsed=new Set(),hiddenChildren=new Set();
-    const controls={arrows,focus,platform:platformOpacity,glass:glassTransparency};
+    const controls={arrows,focus,platform:platformOpacity,glass:glassTransparency,spacing};
     let projectScope=null,pendingSave=Promise.resolve(),edited=new Set();
     function preferenceURL(scope){return "/api/topology-preferences?project="+encodeURIComponent(scope);}
     function savePreference(key,value){
@@ -439,7 +439,7 @@
       iconChoices.clear();iconRowsSignature="";collapsed.clear();
       for(const [key,input] of Object.entries(controls)){
         if(key==="arrows"||key==="focus")input.checked=true;
-        else {input.value=key==="platform"?"4.75":"50";syncSlider(input);}
+        else {input.value=key==="platform"?"4.75":key==="spacing"?"100":"50";syncSlider(input);}
       }
       updateGlass();
       if(!scope)return;
@@ -453,13 +453,13 @@
           if(edited.has(key))continue;
           if(key.startsWith("icon:"))iconChoices.set(key.slice(5),value);
           else if(key==="arrows"||key==="focus")controls[key].checked=value==="true";
-          else if(key==="glass"||key==="platform"){
+          else if(key==="glass"||key==="platform"||key==="spacing"){
             const slider=controls[key];slider.value=value;
             syncSlider(slider);
             slider.setAttribute("aria-valuetext",value+"%");
           }
         }
-        iconRowsSignature="";syncIconSettings();syncArtifacts();updateGlass();updateSelection();
+        iconRowsSignature="";syncIconSettings();relayout();syncArtifacts();updateGlass();updateSelection();
       }catch{if(edited===currentEdits)showConnection("Could not load topology preferences.");}
     }
     for(const [key,input] of Object.entries(controls))
@@ -483,11 +483,14 @@
         applyNumber();syncSlider(platformOpacity);savePreference("platform",platformOpacity.value);
       });
     }
-    for(const slider of [platformOpacity,glassTransparency]){
+    for(const slider of [platformOpacity,glassTransparency,spacing]){
       listen(slider,"input",()=>{
         syncSlider(slider);
         slider.setAttribute("aria-valuetext",slider.value+"%");
-        requestDraw();
+        if(slider===spacing){
+          edited.add("spacing");
+          relayout();syncArtifacts();updateSelection();
+        }else requestDraw();
       });
     }
     function updateGlass(){
@@ -1047,10 +1050,14 @@
       }else if(selected)selectedLabel.textContent=selected.name;
       updateVisibility();requestDraw();
     }
+    function relayout(){
+      items=layoutArtifacts(inventory,Number(spacing.value)/100);
+      byKey=new Map(items.map(a=>[a.key,a]));
+    }
     function setArtifacts(artifacts,scope="") {
       if(projectScope!==scope){transition=null;switchProject(scope);}
       const previousStructure=items.map(a=>a.key+"\0"+a.parent).join("\n");
-      items=layoutArtifacts(artifacts);byKey=new Map(items.map(a=>[a.key,a]));
+      inventory=artifacts;relayout();
       changeKeys=previewKeys(items,byKey);
       if(inspected){
         const destination=byKey.get(inspected.destination),source=byKey.get(inspected.source);
@@ -1236,7 +1243,7 @@
         const first=query&&items.find(item=>matchesArtifact(item,query)&&(!changesOnly.checked||changeKeys.has(item.key)));
         if(first){event.preventDefault();reveal(first.key);}}
     });
-    listen(search,"input",updateSelection);listen(fit,"click",fitView);
+    listen(search,"input",updateSelection);
     function disposeTemplate(template) {
       const geometries=new Set(),materials=new Set(),textures=new Set();
       template.traverse(object=>{if(object.geometry)geometries.add(object.geometry);
