@@ -246,22 +246,14 @@
         let base=originals.get(m);
         if(!base){
           if(!(m.transmission>0))continue;
-          // Reproduce the volume pigment in diffuse light as glass becomes opaque.
-          const pigment=m.color.clone();
-          if(m.attenuationColor && Number.isFinite(m.attenuationDistance) && m.attenuationDistance>0){
-            const density=Math.min(2,m.thickness/m.attenuationDistance);
-            for(const channel of ["r","g","b"])pigment[channel]*=m.attenuationColor[channel]**density;
-          }
-          base={transmission:m.transmission,color:m.color.clone(),pigment,opacity:m.opacity,visible:m.visible};
+          base={distance:m.attenuationDistance,visible:m.visible};
           originals.set(m,base);
         }
         if(base.value===value)continue;
-        const transmission=Math.min(1,value/50);
-        m.color.copy(base.color).lerp(base.pigment,1-transmission);
-        m.transmission=base.transmission*transmission;
-        m.opacity=base.opacity+(1-base.opacity)*(1-transmission);
+        // Vary the light path through the pigment, retaining the authored
+        // refractive surface and its chromatic absorption coefficients.
+        if(Number.isFinite(base.distance))m.attenuationDistance=base.distance*2**((value-50)/65);
         m.visible=base.visible && value<100;
-        if((base.value===0)!==(value===0))m.needsUpdate=true;
         base.value=value;
       }
     });
@@ -973,7 +965,7 @@
           if(mesh.isMesh && originalGlass.has(mesh.material) && mesh.material.visible)glass.push(mesh);
         });
         const clear=(clarity-50)/50;
-        glassBlend.render(glass,focusedScene,1-clear*clear);
+        glassBlend.render(glass,focusedScene,1-clear**4);
       };
       if(transition){
         const strength=progress*progress*(3-2*progress);

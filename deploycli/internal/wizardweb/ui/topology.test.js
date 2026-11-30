@@ -662,10 +662,10 @@ test("sliders restore authored glass, leave metal intact, and scale both shelf f
   for(const value of [8,90,0,100,50]){
     glassTransparency.value=String(value);glassTransparency.emit("input");h.flush();
     assert.equal(glass.visible,value!==100);
-    assert.equal(glass.transmission,.873*Math.min(1,value/50));
+    assert.equal(glass.transmission,.873);
     assert.equal(glass.opacity,1,"overlapping glass surfaces retain their authored opacity");
-    if(value>=50)assert.ok(glass.color.equals(color));
-    else assert.ok(glass.color.g/color.g < glass.color.r/color.r,"opaque glass retains volume pigmentation");
+    assert.ok(glass.color.equals(color));
+    assert.equal(Math.sign(glass.attenuationDistance-.2),Math.sign(value-50));
     assert.equal(hardware.material.opacity,1);
     assert.equal(hardware.material.visible,true);
   }
