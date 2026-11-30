@@ -7,7 +7,7 @@
             <label class="topology-switch"><input type="checkbox" id="topology-changes"> Changes only</label>
             <label class="topology-trace-label">Trace <select id="topology-trace"><option value="">Off</option><option value="out">Depends on</option><option value="in">Used by</option></select></label>
             <input id="topology-search" type="search" placeholder="Find artifact" aria-label="Find an artifact in topology" title="Press Enter to frame the first match">
-            <button type="button" id="topology-frame" title="Frame selection (F)">Frame selection</button><button type="button" id="topology-branch" hidden>Collapse branch</button><button type="button" id="topology-fit">Fit view</button></div>
+            <button type="button" id="topology-fit">Fit view</button></div>
           <dialog id="topology-icon-dialog" class="topology-icon-dialog" aria-labelledby="topology-icon-title">
             <header><h2 id="topology-icon-title">Icon settings</h2><form method="dialog"><button type="submit" aria-label="Close icon settings">Close</button></form></header>
             <table aria-labelledby="topology-icon-title"><thead><tr><th scope="col">Artifact</th><th scope="col">3D icon</th></tr></thead><tbody id="topology-icon-rows"></tbody></table>
@@ -20,11 +20,13 @@
                 <button type="button" data-nav="in" title="Zoom in" aria-label="Zoom in"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5M7 10h6m-3-3v6"/></svg></button>
                 <button type="button" data-nav="out" title="Zoom out" aria-label="Zoom out"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5M7 10h6"/></svg></button>
                 <button type="button" data-nav="box" title="Box zoom (Ctrl+B)" aria-label="Box zoom (Ctrl+B)" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/><circle cx="11" cy="11" r="3"/><path d="m13.5 13.5 3 3"/></svg></button>
+                <button type="button" id="topology-frame" title="Frame selection (F)" aria-label="Frame selection"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/><circle cx="12" cy="12" r="3"/></svg></button>
+                <button type="button" id="topology-branch" title="Collapse branch" aria-label="Collapse branch" aria-expanded="true" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4v12q0 3 3 3h5M6 10h8m-2-3 3 3-3 3"/><path d="M17 18h5m-2.5-2.5v5" class="branch-plus"/><path d="M17 18h5"/></svg></button>
                 <button type="button" data-nav="home" title="Reset to original view (Home)" aria-label="Reset to original view (Home)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 9-8 9 8M6 9v11h12V9m-8 11v-7h4v7"/></svg></button>
               </div>
             </div>
             <div class="topology-box" id="topology-box" hidden></div>
-            <div class="topology-tooltip" id="topology-tooltip" hidden></div><p class="topology-message" id="topology-message">Select the deployment target to view its artifacts.</p><div id="topology-labels" aria-hidden="true"></div><div class="topology-selected" id="topology-selected" aria-live="polite" hidden></div></div>
+            <div class="topology-tooltip" id="topology-tooltip" hidden></div><p class="topology-message" id="topology-message">Select the deployment target to view its artifacts.</p><div id="topology-labels" aria-hidden="true"></div></div>
           <div id="topology-relationship" aria-live="polite" hidden></div>
-          <div class="topology-legend" aria-label="Topology legend"><span><i class="topology-key glass"></i> AWS service models</span><span><i class="topology-key component"></i> Component group</span><span><i class="topology-key membership" aria-hidden="true"></i> Pulumi parent → child</span><span><i class="topology-key attachment" aria-hidden="true"></i> AWS attachment</span><span><i class="topology-key selected"></i> Selected artifact</span></div>
+          <nav class="topology-selected" id="topology-selected" aria-label="Selection path" aria-live="polite" hidden></nav>
         </section>
