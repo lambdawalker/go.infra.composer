@@ -108,7 +108,7 @@ function checkVaultDoor(meshes, THREE) {
 const certificateEmblems = {
   "acm-validation.glb": "Raised ACM lettering",
   "api-gateway-jwt.glb": "Raised JWT lettering",
-  "iam-role.glb": "Person silhouette"
+  "iam-policy.glb": "Person silhouette"
 };
 
 const customLandmarks = {
@@ -130,6 +130,7 @@ const customLandmarks = {
   "aws/cognito.glb": ["Swept ruby-glass leg", "Spindle", "Fluted thumbwheel", "Profile card 01", "Profile card 34", "Profile head", "Profile shoulders"],
   "aws/dynamodb.glb": ["Key puzzle piece", "Value puzzle piece"],
   "aws/eventbridge.glb": ["Continuous fork deck", "Center slot", "Entry envelope", "Second entry envelope", "Left exit envelope", "Right exit envelope"],
+  "aws/iam-role.glb": ["Plain sculpted face", "Side swept hair", "Tailored jacket", "Ivory V shirt"],
   "aws/iam.glb": ["Scalloped ruby seal", "Inset ruby face", "Raised ivory check", "Left ribbon tail", "Right ribbon tail"],
   "aws/kms.glb": ["Center key", "Left key", "Right key", "Faceted collar"],
   "aws/lambda-permission.glb": ["Lambda main diagonal", "Lambda left leg", "Scalloped ribbon seal", "Engraved glass plaque"],
