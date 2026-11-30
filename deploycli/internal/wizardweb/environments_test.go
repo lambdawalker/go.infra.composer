@@ -12,7 +12,7 @@ import (
 
 func TestEnvironmentSelectionOnlyChangesTheIdleTarget(t *testing.T) {
 	s := newSession("test", func() {})
-	s.ConfigureEnvironments("", []Environment{{Name: "qa", Status: "deployed"}}, false, func(mode, name string) (EnvironmentTarget, error) {
+	s.ConfigureEnvironments("", []Environment{{Name: "dev", Status: "draft"}, {Name: "qa", Status: "deployed"}}, false, func(mode, name string) (EnvironmentTarget, error) {
 		if mode != "open" || name != "qa" {
 			return EnvironmentTarget{}, errors.New("Invalid target")
 		}
@@ -52,6 +52,34 @@ func TestEnvironmentSelectionOnlyChangesTheIdleTarget(t *testing.T) {
 	}
 	if status := post("/api/environment", "secret", selectQA); status != http.StatusConflict {
 		t.Fatalf("running operation changed environment: %d", status)
+	}
+}
+
+func TestConfigureEnvironmentsRestoresSoleTarget(t *testing.T) {
+	for _, tt := range []struct {
+		name     string
+		selected string
+		options  []Environment
+		want     string
+	}{
+		{name: "incomplete first setup", options: []Environment{{Name: "qa", Status: "draft"}}, want: "qa"},
+		{name: "saved setup without apply receipt", options: []Environment{{Name: "qa", Status: "saved"}}, want: "qa"},
+		{name: "explicit or remembered target", selected: "dev", options: []Environment{{Name: "qa", Status: "saved"}}, want: "dev"},
+		{name: "fresh checkout"},
+		{name: "multiple saved targets", options: []Environment{{Name: "dev", Status: "draft"}, {Name: "qa", Status: "saved"}}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			s := newSession("test", func() {})
+			selected := s.ConfigureEnvironments(tt.selected, tt.options, false, nil)
+			state := s.snapshot()
+			var tabs []string
+			if tt.want != "" {
+				tabs = []string{tt.want}
+			}
+			if selected != tt.want || state.Environment != tt.want || !slices.Equal(state.OpenEnvironments, tabs) {
+				t.Fatalf("selected %q, active %q, tabs %v; want %q and tabs %v", selected, state.Environment, state.OpenEnvironments, tt.want, tabs)
+			}
+		})
 	}
 }
 
