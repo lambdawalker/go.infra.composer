@@ -174,8 +174,12 @@ func vault(ctx context.Context, path, pass string) (string, error) {
 	b = g.Seal(b, nonce, []byte(pulumiPass), aad)
 	return pulumiPass, atomicWrite(path, b)
 }
-func confirm(ctx context.Context, target ...string) error {
-	yes, err := wizard(ctx).choose("Deploy the previewed changes? [Y/n]", "Apply saved plan", true, target...)
+func confirm(ctx context.Context, destructive bool, target ...string) error {
+	label := "Deploy the previewed changes? [Y/n]"
+	if destructive {
+		label = "Apply changes that delete or replace resources? [y/N]"
+	}
+	yes, err := wizard(ctx).choose(label, "Apply saved plan", !destructive, 0, target...)
 	if err != nil {
 		return err
 	}
@@ -959,7 +963,7 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 	ui.detail("Stack", cli.spec.stackName(projectName, *env))
 
 	if !*ci && batch == nil {
-		yes, err := ui.choose("Proceed with this AWS account? [Y/n]", "Use this AWS account", true, "Account "+*account, "Region "+*region, "Stack "+cli.spec.stackName(projectName, *env))
+		yes, err := ui.choose("Proceed with this AWS account? [Y/n]", "Use this AWS account", true, defaultCountdownSeconds, "Account "+*account, "Region "+*region, "Stack "+cli.spec.stackName(projectName, *env))
 		if err != nil {
 			return err
 		}
@@ -1281,22 +1285,22 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 		ui.detail(pair[0], pair[1])
 	}
 	if destructive {
-		if *ci {
-			return errors.New("destructive plan requires separate operator review")
-		}
 		ui.heading("This plan includes deletion or replacement")
-		ui.detail("Stack", stack)
-		if e = ui.deliberate("Type the stack name to approve deletion/replacement", stack); e != nil {
-			return e
-		}
 	}
 
 	if *ci {
+		if destructive {
+			return errors.New("destructive plan requires separate operator review")
+		}
 		if !*approve {
 			return errors.New("--approve required for noninteractive deploy")
 		}
-	} else if !destructive {
-		if e = confirm(ctx, "Account "+*account, "Region "+*region, "Stack "+stack); e != nil {
+	} else if destructive && ui.browser == nil {
+		if e = ui.deliberate("Type the stack name to approve deletion/replacement", stack); e != nil {
+			return e
+		}
+	} else {
+		if e = confirm(ctx, destructive, "Account "+*account, "Region "+*region, "Stack "+stack); e != nil {
 			return e
 		}
 	}

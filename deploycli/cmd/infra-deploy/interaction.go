@@ -90,16 +90,24 @@ func (w interaction) secret(label string) (string, error) {
 	return value, err
 }
 
-func (w interaction) choose(label, approveLabel string, def bool, details ...string) (bool, error) {
+func (w interaction) choose(label, approveLabel string, def bool, browserCountdown int, details ...string) (bool, error) {
 	if w.browser == nil {
 		heading(label)
 		return timedChoice(def)
 	}
 	label = strings.TrimSuffix(strings.TrimSuffix(label, " [Y/n]"), " [y/N]")
-	value, err := w.browser.Ask(w.ctx, wizardweb.Prompt{Kind: "confirm", Label: label, Message: strings.Join(details, " · "), Options: []wizardweb.Option{
+	prompt := wizardweb.Prompt{Kind: "confirm", Label: label, Message: strings.Join(details, " · "), Options: []wizardweb.Option{
 		{Value: "no", Label: "No"},
 		{Value: "yes", Label: approveLabel},
-	}})
+	}}
+	if browserCountdown > 0 {
+		prompt.CountdownSeconds = browserCountdown
+		prompt.Default = "no"
+		if def {
+			prompt.Default = "yes"
+		}
+	}
+	value, err := w.browser.Ask(w.ctx, prompt)
 	return value == "yes", err
 }
 

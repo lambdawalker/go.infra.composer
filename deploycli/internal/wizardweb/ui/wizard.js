@@ -187,28 +187,28 @@ function pauseCountdown() {
 }
 
 function startCountdown(prompt) {
-  const form = get("wizard-form");
-  if (!form || !prompt.countdownSeconds || document.hidden) return;
   const submit = get("wizard-continue");
+  if (!submit || !prompt.countdownSeconds || document.hidden) return;
   const pause = get("pause-countdown");
   let remaining = prompt.countdownSeconds;
-  const label = prompt.kind === "actions" ? "Select Preview in" : "Using defaults in";
+  const label = prompt.kind === "confirm" ? submit.textContent + " in" :
+    prompt.kind === "actions" ? "Select Preview in" : "Using defaults in";
   const update = () => {
     get("countdown-text").textContent = label + " " + remaining + "s";
     submit.dataset.countdown = remaining + "s";
   };
   update();
   get("countdown").hidden = false;
-  submit.after(pause);
+  submit.before(pause);
   countdownTick = setInterval(() => {
-    if (document.hidden || !form.isConnected || current.prompt?.id !== prompt.id) {
+    if (document.hidden || !submit.isConnected || current?.prompt?.id !== prompt.id) {
       pauseCountdown();
       return;
     }
     remaining--;
     if (remaining === 0) {
       resetCountdown();
-      form.requestSubmit(get("wizard-continue"));
+      submit.click();
       return;
     }
     update();
@@ -216,10 +216,18 @@ function startCountdown(prompt) {
 }
 
 get("pause-countdown").addEventListener("click", pauseCountdown);
-for (const event of ["keydown", "pointerdown", "input", "wheel"]) {
-  document.addEventListener(event, event => {
-    if (event.target !== get("pause-countdown")) pauseCountdown();
-  }, {capture: true, passive: true});
+function pauseOnInteraction(event) {
+  // Keep controls in place while the user is activating one. Pausing on
+  // pointerdown would move buttons before the browser can dispatch the click.
+  const control = event.target.closest?.("button, a");
+  if (control && (footer.contains(control) || control.closest("#dialog-actions"))) return;
+  if (event.type === "keydown" && event.key === "Enter" && event.target.form?.id === "wizard-form") return;
+  pauseCountdown();
+}
+document.addEventListener("keydown", pauseOnInteraction, {capture: true, passive: true});
+document.addEventListener("pointerdown", pauseOnInteraction, {capture: true, passive: true});
+for (const event of ["input", "wheel"]) {
+  document.addEventListener(event, pauseCountdown, {capture: true, passive: true});
 }
 for (const event of ["keydown", "pointerdown", "pointermove", "input", "wheel"]) {
   document.addEventListener(event, noteActivity, {capture: true, passive: true});
@@ -697,8 +705,8 @@ function renderPrompt(view) {
           back.disabled = false;
         }
       });
-      promptActions.append(back);
       if (view.diagnostics) addCopyDiagnostics(promptActions, content, view.diagnostics);
+      promptActions.append(back);
     }
     if (view.status === "stopping") content.append(node("p", "Waiting for the operation to exit and release its locks."));
     return;
@@ -716,6 +724,7 @@ function renderPrompt(view) {
   } else if (prompt.kind === "confirm") {
     for (const option of prompt.options) {
       const control = button(option.label, option.value === "yes" ? "primary" : "outline");
+      if (option.value === prompt.default) control.id = "wizard-continue";
       control.addEventListener("click", () => answer(prompt, option.value));
       promptActions.append(control);
     }
