@@ -131,14 +131,16 @@ tokens are encrypted locally with the vault passphrase for that project and
 environment. Later runs show `*****` as a placeholder. Leave the field blank
 to keep the existing token or enter a new value to replace it. Saved tokens
 are used for the corresponding tool in preference to its environment token.
-Noninteractive runs continue to use their externally supplied credentials. With no `--action`, the
-browser presents action cards that explain each operation and selects Preview.
+Noninteractive runs continue to use their externally supplied credentials. With
+no `--action`, select an environment and action, then press **Continue**.
 Use the main menu in the header to create a draft with **New
 Environment** or to select a recorded deployment or saved setup with **Open
 Environment**. The menu uses local records for this project. A recorded
 deployment means the wizard previously saved a successful apply receipt.
-Each opened environment has a tab in the header. Switch tabs between
-operations to load that environment's settings and artifact inventory.
+Each opened environment has a tab in the header. If no target was specified or
+remembered, the wizard opens the only local environment automatically, including
+one left by an incomplete first deployment. Switch tabs between operations to
+load that environment's settings and artifact inventory.
 **New Environment** selects a name
 without provisioning cloud resources. The terminal still asks for the
 environment when needed, and command-line runs still accept `--environment`.

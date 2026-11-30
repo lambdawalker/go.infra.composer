@@ -25,14 +25,20 @@ var errEnvironmentUnavailable = errors.New("Choose an environment from the actio
 // ProjectTeardownAction is triggered by the project menu, outside the environment action cards.
 const ProjectTeardownAction = "destroy-all"
 
-func (s *Session) ConfigureEnvironments(selected string, options []Environment, canRemoveAll bool, resolve func(string, string) (EnvironmentTarget, error)) {
+func (s *Session) ConfigureEnvironments(selected string, options []Environment, canRemoveAll bool, resolve func(string, string) (EnvironmentTarget, error)) string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	// A first attempt can leave an environment on disk before the wizard
+	// records a last-used target. Reopen it when there is no choice to make.
+	if selected == "" && len(options) == 1 {
+		selected = options[0].Name
+	}
 	s.openEnvironment(selected)
 	s.view.Environments = slices.Clone(options)
 	s.view.CanRemoveAll = canRemoveAll
 	s.resolveEnvironment = resolve
 	s.view.Revision++
+	return selected
 }
 
 // openEnvironment tracks tabs in the order they were first opened.
