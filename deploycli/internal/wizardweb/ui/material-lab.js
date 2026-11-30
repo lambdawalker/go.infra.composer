@@ -40,20 +40,28 @@
     ior: 1.48, thickness: .11, attenuationDistance: 1,
     metalness: 0, clearcoat: .28, clearcoatRoughness: .10, opacity: 1
   };
-  const catalog = [
-    {id: "acm", title: "ACM certificate", material: "Sapphire ribbon glass"},
-    {id: "s3", title: "Amazon S3", material: "Green optical glass"},
-    {id: "route53", title: "Route 53", material: "Violet optical glass"}
-  ];
-  const previews = [];
+  const modelTitles = {
+    "aws/acm": "ACM certificate", "aws/acm-shield": "ACM certificate shield",
+    "aws/acm-validation": "ACM certificate validation", "aws/route53": "Route 53",
+    "aws/s3": "Amazon S3", "aws/ses": "SES certificate", "aws/iam": "IAM",
+    "aws/secretsmanager": "Secrets Manager", "aws/dynamodb": "DynamoDB",
+    "aws/cloudwatch": "CloudWatch", "aws/api-gateway": "API Gateway",
+    "aws/eventbridge": "EventBridge", "aws/eventbridge-rule": "EventBridge rule",
+    "aws/eventbridge-target": "EventBridge target", "aws/rds": "RDS",
+    "cloudflare/dns": "Cloudflare DNS", "pulumi/component": "Pulumi component",
+    "random/random-bytes": "Random bytes"
+  };
+  const catalog = [];
+  const iconChoices = new Map();
+  const models = new Map();
   const fields = new Map();
   const colorFields = new Map();
-  const presets = new Map([["clear", clear]]);
   const view = {...initialView};
+  const canvas = el("model-canvas");
   let material = {...clear};
-  let mode = "test";
+  let selectedIcon, activeModel, selectedMaterial;
+  let original = false;
   let queued = false;
-  let ready = false;
   let renderer, scene, camera, glassRenderer, floor, grid, key, rim;
 
   function normalize(value, min, max, step) {
@@ -73,7 +81,13 @@
     range.id = label.htmlFor;
     number.setAttribute("aria-label", title + " exact value");
     for (const control of [range, number]) Object.assign(control, {min, max, step});
-    const sync = value => { range.value = value; number.value = value; };
+    const sync = value => {
+      const finite = Number.isFinite(value);
+      range.value = finite ? value : max;
+      number.value = finite ? Number(value.toFixed(6)) : "";
+      number.placeholder = finite ? "" : "∞";
+      range.setAttribute("aria-valuetext", finite ? String(value) : "Unbounded");
+    };
     fields.set(name, sync);
     sync(state());
     const commit = value => {
@@ -89,7 +103,8 @@
       }
     });
     number.addEventListener("change", () => {
-      commit(Number.isFinite(number.valueAsNumber) ? number.valueAsNumber : state());
+      if (Number.isFinite(number.valueAsNumber)) commit(number.valueAsNumber);
+      else sync(state());
     });
     number.addEventListener("blur", () => { if (!number.validity.valid || !number.value) sync(state()); });
     row.append(label, range, number);
@@ -134,7 +149,7 @@
     row.append(label, picker, field);
     el("colors").append(row);
     wireColor(name, picker, field, () => material[name], value => {
-      material[name] = value;
+      editProperty(name, value);
       syncHSL();
       schedule();
     });
@@ -159,8 +174,8 @@
       const name = spec[0];
       const target = () => section === "lighting" ? view : material;
       addRange(section, spec, () => target()[name], value => {
-        target()[name] = value;
-        schedule();
+        if (section === "lighting") { view[name] = value; schedule(); }
+        else editProperty(name, value);
       });
     }
   }
@@ -170,52 +185,57 @@
       hsl[name] = value;
       const target = el("color-target").value;
       const color = new T.Color().setHSL(hsl.h/360, hsl.s/100, hsl.l/100, T.SRGBColorSpace);
-      material[target] = "#" + color.getHexString(T.SRGBColorSpace).toUpperCase();
+      editProperty(target, "#" + color.getHexString(T.SRGBColorSpace).toUpperCase());
       colorFields.get(target)(material[target]);
       schedule();
     });
   }
   el("color-target").addEventListener("change", syncHSL);
-  el("all-glass").addEventListener("change", schedule);
   el("grid").addEventListener("change", () => { view.grid = el("grid").checked; schedule(); });
 
-  function setMode(value) {
-    mode = value;
-    el("test-mode").setAttribute("aria-pressed", String(mode === "test"));
-    el("original-mode").setAttribute("aria-pressed", String(mode === "original"));
+  function showOriginal(value) {
+    original = value;
+    el("original-mode").setAttribute("aria-pressed", String(value));
     schedule();
   }
-  el("test-mode").addEventListener("click", () => setMode("test"));
-  el("original-mode").addEventListener("click", () => setMode("original"));
-  function loadPreset(name) {
-    material = {...presets.get(name)};
-    for (const key of ["baseColor", "attenuationColor"]) colorFields.get(key)(material[key]);
-    for (const [key] of [...specs.glass, ...specs.finish]) fields.get(key)(material[key]);
-    syncHSL();
-    setMode("test");
+  el("original-mode").addEventListener("click", () => showOriginal(!original));
+
+  function editProperty(name, value) {
+    if (!selectedMaterial) return;
+    material[name] = value;
+    const {source, changes} = selectedMaterial;
+    if (Object.is(value, authoredValue(source, name))) changes.delete(name);
+    else changes.set(name, value);
+    for (const variant of selectedMaterial.variants.values()) {
+      applyChanges(variant, changes);
+    }
+    el("status").textContent = "";
+    showOriginal(false);
+    syncMaterialChoice();
   }
-  el("preset").addEventListener("change", () => loadPreset(el("preset").value));
+
   el("reset").addEventListener("click", () => {
-    Object.assign(view, initialView);
-    for (const [key] of specs.lighting) fields.get(key)(view[key]);
-    colorFields.get("background")(view.background);
-    el("grid").checked = view.grid;
-    el("all-glass").checked = false;
-    el("color-target").value = "baseColor";
-    el("preset").value = "acm";
-    loadPreset("acm");
-    el("status").textContent = "Reset to ACM sapphire glass.";
+    if (!selectedMaterial) return;
+    selectedMaterial.changes.clear();
+    for (const {target} of selectedMaterial.variants.values()) target.dispose();
+    selectedMaterial.variants.clear();
+    selectMaterial(selectedMaterial);
+    el("status").textContent = "Restored " + selectedMaterial.title + ".";
   });
 
   el("copy").addEventListener("click", async () => {
+    if (!selectedMaterial) return;
     const settings = JSON.stringify({
-      preset: el("preset").options[el("preset").selectedIndex].textContent,
-      material, application: el("all-glass").checked ? "all glass parts" : "primary glass parts",
-      preview: mode, view
+      model: selectedIcon.path || selectedIcon.id,
+      material: {index: selectedMaterial.index, name: selectedMaterial.title},
+      properties: Object.fromEntries(Object.entries(material).map(([key, value]) =>
+        [key, value === Infinity ? "Infinity" : value])),
+      edits: Object.fromEntries(selectedMaterial.changes),
+      view
     }, null, 2);
     try {
       await navigator.clipboard.writeText(settings);
-      el("status").textContent = "Settings copied. Paste them back into the chat.";
+      el("status").textContent = "Settings copied.";
     } catch {
       const field = el("settings-json");
       field.value = settings;
@@ -225,7 +245,7 @@
   });
 
   function makeScene() {
-    renderer = new T.WebGLRenderer({antialias: true, preserveDrawingBuffer: true});
+    renderer = new T.WebGLRenderer({canvas, antialias: true, preserveDrawingBuffer: true});
     renderer.outputColorSpace = T.SRGBColorSpace;
     renderer.toneMapping = T.ACESFilmicToneMapping;
     scene = new T.Scene();
@@ -272,55 +292,48 @@
     scene.add(floor, grid);
   }
 
-  function valuesFrom(source) {
-    const result = {baseColor: "#" + source.color.getHexString().toUpperCase(),
-      attenuationColor: "#" + source.attenuationColor.getHexString().toUpperCase()};
-    for (const [key,,min,max,step] of [...specs.glass, ...specs.finish]) {
-      result[key] = normalize(source[key],min,max,step);
-    }
-    return result;
-  }
-  function makePreview(id, visual, primary) {
-    const affected = [];
-    const variants = new Map();
-    visual.traverse(part => {
-      if (!part.isMesh) return;
-      const original = part.material;
-      const authored = Array.isArray(original) ? original : [original];
-      const edits = authored.map(source => {
-        if (!(source.transmission > 0) && primary) return source;
-        if (!variants.has(source)) variants.set(source, source.clone());
-        return variants.get(source);
-      });
-      affected.push({part, original, authored, edits, array: Array.isArray(original)});
-    });
-    const group = new T.Group();
-    group.add(visual);
-    const canvas = el(id);
-    previews.push({group, visual, primary, affected, variants, canvas, ctx: canvas.getContext("2d")});
-    bindOrbit(canvas);
+  function authoredValue(source, name) {
+    if (name === "baseColor") return "#" + source.color.getHexString().toUpperCase();
+    if (name === "attenuationColor") return "#" + (source.attenuationColor?.getHexString() || "FFFFFF").toUpperCase();
+    return source[name] ?? ({
+      transmission: 0, ior: 1.5, thickness: 0, attenuationDistance: Infinity,
+      clearcoat: 0, clearcoatRoughness: 0
+    })[name];
   }
 
-  function applyMaterial(item) {
-    const useAll = el("all-glass").checked;
-    for (const [source, test] of item.variants) {
-      if (item.primary && source !== item.primary && !useAll) continue;
-      test.color.set(material.baseColor);
-      test.attenuationColor.set(material.attenuationColor);
-      const changesShader = Boolean(test.transmission) !== Boolean(material.transmission)
-        || test.transparent !== (material.opacity < 1 || source.transparent)
-        || Boolean(test.clearcoat) !== Boolean(material.clearcoat);
-      for (const [name] of [...specs.glass, ...specs.finish]) test[name] = material[name];
-      test.transparent = material.opacity < 1 || source.transparent;
-      test.depthWrite = !test.transparent && source.depthWrite;
-      if (changesShader) test.needsUpdate = true;
+  function applyChanges({source, target}, changes) {
+    const transmission = Boolean(target.transmission);
+    const clearcoat = Boolean(target.clearcoat);
+    const transparent = target.transparent;
+    target.color.copy(source.color);
+    target.attenuationColor.set(source.attenuationColor || 0xffffff);
+    for (const [name] of [...specs.glass, ...specs.finish]) target[name] = authoredValue(source, name);
+    for (const [name, value] of changes) {
+      if (name === "baseColor") target.color.set(value);
+      else if (name === "attenuationColor") target.attenuationColor.set(value);
+      else target[name] = value;
     }
-    for (const {part, original, authored, edits, array} of item.affected) {
-      if (mode === "original" && item.primary) { part.material = original; continue; }
-      const select = (source, index) => (!item.primary || useAll || source === item.primary) ? edits[index] : source;
-      part.material = array ? authored.map(select) : select(authored[0],0);
-    }
+    target.transparent = source.transparent || target.opacity < 1;
+    target.depthWrite = source.depthWrite && (!target.transparent || source.transparent);
+    if (transmission !== Boolean(target.transmission) || clearcoat !== Boolean(target.clearcoat) ||
+        transparent !== target.transparent) target.needsUpdate = true;
   }
+
+  function variantFor(record, source) {
+    if (original || !record.changes.size) return source;
+    if (!record.variants.has(source)) {
+      const target = source.isMeshPhysicalMaterial ? source.clone() : new T.MeshPhysicalMaterial();
+      if (!source.isMeshPhysicalMaterial) {
+        T.MeshStandardMaterial.prototype.copy.call(target, source);
+        target.defines.PHYSICAL = "";
+      }
+      const variant = {source, target};
+      applyChanges(variant, record.changes);
+      record.variants.set(source, variant);
+    }
+    return record.variants.get(source).target;
+  }
+
   function normalizeModel(visual) {
     const box = new T.Box3().setFromObject(visual);
     const size = box.getSize(new T.Vector3());
@@ -332,26 +345,161 @@
     normalized.position.y = .013;
     return normalized;
   }
+  function iconFromPath(path) {
+    const id = path.slice("models/".length, -".glb".length);
+    const slug = id.split("/").pop();
+    const title = modelTitles[id] || slug.split("-").map(word =>
+      ["acm", "api", "iam", "jwt", "kms"].includes(word) ? word.toUpperCase()
+        : word.charAt(0).toUpperCase() + word.slice(1)).join(" ");
+    return {id, path, title};
+  }
+
   async function loadCatalog() {
-    const loader = new GLTFLoader();
-    const models = await Promise.all(catalog.map(async item => {
-      const {scene: model} = await loader.loadAsync("/models/aws/" + item.id + ".glb");
-      let primary;
-      model.traverse(part => {
-        if (!part.isMesh) return;
-        const materials = Array.isArray(part.material) ? part.material : [part.material];
-        primary ||= materials.find(surface => surface.name === item.material);
-      });
-      if (!primary) throw new Error("Missing catalog material for " + item.title);
-      return {...item, model, primary};
-    }));
-    for (const {id, model, primary} of models) {
-      presets.set(id, valuesFrom(primary));
-      makePreview(id, normalizeModel(model), primary);
+    const response = await fetch("/material-lab-catalog.json");
+    if (!response.ok) throw new Error("Couldn’t load the icon catalog.");
+    const paths = await response.json();
+    catalog.push(...paths.map(iconFromPath).sort((a,b) => a.title.localeCompare(b.title)),
+      {id: "square", title: "Square tile"}, {id: "sphere", title: "Sphere"});
+    const fragment = document.createDocumentFragment();
+    for (const icon of catalog) {
+      const choice = document.createElement("button");
+      choice.type = "button";
+      choice.className = "choice";
+      choice.textContent = icon.title;
+      choice.setAttribute("aria-pressed", "false");
+      choice.addEventListener("click", () => selectIcon(icon));
+      iconChoices.set(icon, choice);
+      fragment.append(choice);
     }
-    const glass = new T.MeshPhysicalMaterial({transmission: 1});
-    makePreview("square", normalizeModel(new T.Mesh(new T.BoxGeometry(1.55,1.55,.14),glass)), null);
-    makePreview("sphere", normalizeModel(new T.Mesh(new T.SphereGeometry(.77,72,48),glass)), null);
+    el("catalog").append(fragment);
+    el("icon-search").addEventListener("input", event => {
+      const needle = event.target.value.toLowerCase().trim();
+      for (const [icon, choice] of iconChoices) {
+        choice.hidden = !(icon.title + " " + icon.id).toLowerCase().includes(needle);
+      }
+    });
+  }
+
+  async function buildModel(icon) {
+    let model, associations;
+    if (icon.path) {
+      const gltf = await new GLTFLoader().loadAsync("/" + icon.path);
+      model = gltf.scene;
+      associations = gltf.parser.associations;
+    } else {
+      const geometry = icon.id === "square" ? new T.BoxGeometry(1.55,1.55,.14) : new T.SphereGeometry(.77,72,48);
+      const source = new T.MeshPhysicalMaterial({
+        name: "Clear glass", color: clear.baseColor, attenuationColor: clear.attenuationColor
+      });
+      for (const [name] of [...specs.glass, ...specs.finish]) source[name] = clear[name];
+      model = new T.Mesh(geometry, source);
+    }
+    const materials = new Map();
+    const meshes = [];
+    model.traverse(mesh => {
+      if (!mesh.isMesh) return;
+      const authored = mesh.material;
+      const list = Array.isArray(authored) ? authored : [authored];
+      const parts = list.map(source => {
+        const index = associations?.get(source)?.materials;
+        const key = index ?? source;
+        if (!materials.has(key)) {
+          materials.set(key, {source, index: index ?? materials.size, changes: new Map(),
+            variants: new Map(), title: source.name || "Material " + (materials.size + 1)});
+        }
+        return {source, record: materials.get(key)};
+      });
+      meshes.push({mesh, authored, parts});
+    });
+    const visual = normalizeModel(model);
+    return {group: visual, visual, materials: [...materials.values()], meshes, previousMaterial: null};
+  }
+
+  function syncMaterialChoice() {
+    for (const record of activeModel.materials) {
+      record.choice.setAttribute("aria-pressed", String(record === selectedMaterial));
+      record.choice.classList.toggle("edited", record.changes.size > 0);
+      const color = record.changes.get("baseColor") || authoredValue(record.source, "baseColor");
+      record.swatch.style.backgroundColor = color;
+    }
+    el("reset").disabled = !selectedMaterial.changes.size;
+  }
+
+  function selectMaterial(record) {
+    selectedMaterial = record;
+    activeModel.previousMaterial = record;
+    material = {baseColor: authoredValue(record.source, "baseColor"),
+      attenuationColor: authoredValue(record.source, "attenuationColor")};
+    for (const [name] of [...specs.glass, ...specs.finish]) material[name] = authoredValue(record.source, name);
+    for (const [name, value] of record.changes) material[name] = value;
+    for (const [name, value] of Object.entries(material)) (fields.get(name) || colorFields.get(name))(value);
+    syncHSL();
+    el("active-material").textContent = record.title;
+    el("material-controls").disabled = false;
+    el("copy").disabled = false;
+    el("status").textContent = "";
+    syncMaterialChoice();
+    schedule();
+  }
+
+  function showMaterials(model) {
+    const fragment = document.createDocumentFragment();
+    for (const record of model.materials) {
+      const choice = document.createElement("button");
+      choice.type = "button";
+      choice.className = "choice";
+      choice.addEventListener("click", () => selectMaterial(record));
+      const swatch = document.createElement("span");
+      swatch.className = "swatch";
+      swatch.setAttribute("aria-hidden", "true");
+      choice.append(swatch, document.createTextNode(record.title));
+      record.choice = choice;
+      record.swatch = swatch;
+      fragment.append(choice);
+    }
+    el("materials").replaceChildren(fragment);
+    const first = model.previousMaterial || model.materials[0];
+    if (first) selectMaterial(first);
+  }
+
+  let selectionRequest = 0;
+  async function selectIcon(icon) {
+    if (selectedIcon === icon && activeModel) return;
+    const request = ++selectionRequest;
+    const previous = iconChoices.get(selectedIcon);
+    previous?.setAttribute("aria-pressed", "false");
+    selectedIcon = icon;
+    iconChoices.get(icon).setAttribute("aria-pressed", "true");
+    if (activeModel) scene.remove(activeModel.group);
+    activeModel = selectedMaterial = null;
+    el("materials").replaceChildren();
+    el("active-material").textContent = "Select a material";
+    el("material-controls").disabled = true;
+    el("reset").disabled = el("copy").disabled = el("original-mode").disabled = true;
+    el("preview-title").textContent = icon.title;
+    el("preview").setAttribute("aria-busy", "true");
+    el("error").hidden = true;
+    el("status").textContent = "Loading " + icon.title + "…";
+    showOriginal(false);
+    try {
+      if (!models.has(icon)) {
+        models.set(icon, buildModel(icon).catch(error => { models.delete(icon); throw error; }));
+      }
+      const model = await models.get(icon);
+      if (request !== selectionRequest) return;
+      activeModel = model;
+      scene.add(model.group);
+      canvas.setAttribute("aria-label", icon.title + " 3D preview");
+      el("original-mode").disabled = false;
+      showMaterials(model);
+    } catch (error) {
+      if (request !== selectionRequest) return;
+      el("error").textContent = "Couldn’t load " + icon.title + ". Select the icon to retry.";
+      el("error").hidden = false;
+      el("status").textContent = "";
+    } finally {
+      if (request === selectionRequest) el("preview").setAttribute("aria-busy", "false");
+    }
   }
 
   function bindOrbit(canvas) {
@@ -370,6 +518,11 @@
   }
   function render() {
     queued = false;
+    const rect = canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const scale = Math.min(devicePixelRatio || 1, 1.7);
+    const width = Math.round(rect.width*scale), height = Math.round(rect.height*scale);
+    if (canvas.width !== width || canvas.height !== height) renderer.setSize(width,height,false);
     scene.background = new T.Color(view.background);
     floor.material.uniforms.base.value.copy(scene.background);
     grid.visible = view.grid;
@@ -379,29 +532,23 @@
     rim.intensity = view.rimIntensity;
     const theta = view.azimuth * Math.PI / 180;
     const phi = view.elevation * Math.PI / 180;
-    for (const item of previews) {
-      const rect = item.canvas.getBoundingClientRect();
-      if (!rect.width || !rect.height) continue;
-      const factor = Math.min(devicePixelRatio || 1, 1.7);
-      const width = Math.round(rect.width*factor), height = Math.round(rect.height*factor);
-      if (item.canvas.width !== width) item.canvas.width = width;
-      if (item.canvas.height !== height) item.canvas.height = height;
-      if (renderer.domElement.width !== width || renderer.domElement.height !== height) renderer.setSize(width,height,false);
-      camera.aspect = width/height;
-      camera.updateProjectionMatrix();
-      const length = 3.85 / (view.zoom * Math.min(1,camera.aspect));
-      camera.position.set(length*Math.cos(phi)*Math.sin(theta), .85+length*Math.sin(phi), length*Math.cos(phi)*Math.cos(theta));
-      camera.lookAt(0,.85,0);
-      camera.updateMatrixWorld();
-      applyMaterial(item);
-      scene.add(item.group);
-      glassRenderer.render(scene,camera,[item]);
-      item.ctx.drawImage(renderer.domElement,0,0);
-      scene.remove(item.group);
+    camera.aspect = width/height;
+    camera.updateProjectionMatrix();
+    const length = 3.85 / (view.zoom * Math.min(1,camera.aspect));
+    camera.position.set(length*Math.cos(phi)*Math.sin(theta), .85+length*Math.sin(phi), length*Math.cos(phi)*Math.cos(theta));
+    camera.lookAt(0,.85,0);
+    camera.updateMatrixWorld();
+    if (activeModel) {
+      for (const {mesh, authored, parts} of activeModel.meshes) {
+        mesh.material = Array.isArray(authored)
+          ? parts.map(({record,source}) => variantFor(record,source))
+          : variantFor(parts[0].record, parts[0].source);
+      }
     }
+    glassRenderer.render(scene,camera,activeModel ? [activeModel] : []);
   }
   function schedule() {
-    if (!ready || queued) return;
+    if (!renderer || queued) return;
     queued = true;
     requestAnimationFrame(render);
   }
@@ -409,20 +556,22 @@
   async function start() {
     try {
       makeScene();
+      new ResizeObserver(schedule).observe(canvas);
+      bindOrbit(canvas);
+      canvas.addEventListener("wheel", event => {
+        event.preventDefault();
+        view.zoom = normalize(view.zoom * Math.exp(-event.deltaY*.001),.6,2.4,.01);
+        fields.get("zoom")(view.zoom);
+        schedule();
+      }, {passive:false});
       await loadCatalog();
-      loadPreset("acm");
-      const observer = new ResizeObserver(schedule);
-      previews.forEach(item => observer.observe(item.canvas));
-      el("preset").disabled = false;
-      el("copy").disabled = false;
-      el("reset").disabled = false;
-      el("status").textContent = "";
-      ready = true;
-      schedule();
+      await selectIcon(catalog.find(icon => icon.id === "aws/acm") || catalog[0]);
     } catch (error) {
       el("status").textContent = "";
       el("error").hidden = false;
-      el("error").textContent = "Couldn’t start the 3D previews. Open this file in a browser with WebGL 2 enabled.";
+      el("error").textContent = renderer
+        ? "Couldn’t load the icon catalog. Reload to try again."
+        : "Couldn’t start the 3D preview. Open this page in a browser with WebGL 2 enabled.";
       console.error(error);
     }
   }

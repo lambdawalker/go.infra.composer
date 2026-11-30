@@ -133,6 +133,10 @@ func (s *Session) handler(host, key string) http.Handler {
 	shared := http.FileServerFS(reportui.UI)
 	catalog := awsicons.Files()
 	catalogFiles := http.FileServerFS(catalog)
+	modelPaths, err := fs.Glob(catalog, "models/*/*.glb")
+	if err != nil {
+		panic(err)
+	}
 	page := struct {
 		Title      string
 		Repository string
@@ -166,6 +170,13 @@ func (s *Session) handler(host, key string) http.Handler {
 		if !strings.HasPrefix(r.URL.Path, "/api/") {
 			if r.Method != http.MethodGet && r.Method != http.MethodHead {
 				http.NotFound(w, r)
+				return
+			}
+			if r.URL.Path == "/material-lab-catalog.json" {
+				w.Header().Set("Content-Type", "application/json")
+				if r.Method == http.MethodGet {
+					_ = json.NewEncoder(w).Encode(modelPaths)
+				}
 				return
 			}
 			name := strings.TrimPrefix(r.URL.Path, "/")
