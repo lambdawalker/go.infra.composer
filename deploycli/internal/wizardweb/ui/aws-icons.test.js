@@ -23,7 +23,7 @@ test("maps the email verification and discovery AWS resource families", () => {
     "aws:apigatewayv2/api:Api": "api-gateway",
     "aws:cognito/userPool:UserPool": "cognito",
     "aws:dynamodb/table:Table": "dynamodb",
-    "aws:iam/rolePolicy:RolePolicy": "iam",
+    "aws:iam/rolePolicy:RolePolicy": "iam-policy",
     "aws:kms/key:Key": "kms",
     "aws:lambda/function:Function": "lambda",
     "aws:lambda/permission:Permission": "lambda-permission",
@@ -52,7 +52,8 @@ test("maps recorded state buckets and legacy abbreviated AWS types", () => {
     "aws:lambda:Permission": "lambda-permission",
     "aws:acm:Certificate": "acm", "aws:apigatewayv2:Api": "api-gateway",
     "aws:cognito:UserPool": "cognito", "aws:dynamodb:Table": "dynamodb",
-    "aws:iam:Role": "iam-role", "aws:acm:CertificateValidation": "acm-validation", "aws:kms:Key": "kms", "aws:lambda:Function": "lambda",
+    "aws:iam:Role": "iam-role", "aws:iam/policy:Policy":"iam-policy", "aws:iam/rolePolicy:RolePolicy":"iam-policy",
+    "aws:iam:UserPolicy":"iam-policy", "aws:iam:GroupPolicy":"iam-policy", "aws:iam:RolePolicyAttachment":"iam", "aws:acm:CertificateValidation": "acm-validation", "aws:kms:Key": "kms", "aws:lambda:Function": "lambda",
     "aws:route53:Record": "route53", "aws:secretsmanager:Secret": "secretsmanager",
     "aws:ses:EmailIdentity": "ses", "aws:cloudwatch:LogGroup": "cloudwatch",
     "aws:cloudwatch:EventTarget": "eventbridge-target"
