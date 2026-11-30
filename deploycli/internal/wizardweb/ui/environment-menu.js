@@ -98,6 +98,7 @@
     if (option === removeAll) startTeardown();
     else if (option) showDialog(option.dataset.environmentMode);
   });
+  get("open-material-lab").addEventListener("click", () => showMenu(false, true));
   document.addEventListener("pointerdown", event => {
     if (!menu.contains(event.target)) showMenu(false);
   });

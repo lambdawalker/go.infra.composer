@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Glass material lab</title>
+<link rel="stylesheet" href="/material-lab.css">
+
+</head>
+<body>
+<main class="page">
+<header class="masthead">
+  <div><h1>Glass material lab</h1><p>Compare one finish across catalog models and simple shapes.</p></div>
+  <div class="masthead-actions"><button id="reset" class="secondary" type="button" disabled>Reset</button><button id="copy" class="primary" type="button" disabled>Copy settings</button></div>
+</header>
+<div class="workspace">
+  <section class="gallery" aria-label="Material previews">
+    <div class="gallerybar">
+      <div class="mode" role="group" aria-label="Catalog material view">
+        <button id="test-mode" type="button" aria-pressed="true">Test material</button>
+        <button id="original-mode" type="button" aria-pressed="false">Catalog originals</button>
+      </div>
+      <span class="hint">Drag any preview to rotate all five</span>
+    </div>
+    <div class="previews">
+      <div class="preview"><canvas id="acm" role="img" aria-label="ACM certificate material preview"></canvas><div class="caption">ACM certificate</div></div>
+      <div class="preview"><canvas id="s3" role="img" aria-label="Amazon S3 material preview"></canvas><div class="caption">Amazon S3</div></div>
+      <div class="preview"><canvas id="route53" role="img" aria-label="Route 53 material preview"></canvas><div class="caption">Route 53</div></div>
+      <div class="preview sample"><canvas id="square" role="img" aria-label="Square tile material preview"></canvas><div class="caption">Square tile</div></div>
+      <div class="preview sample"><canvas id="sphere" role="img" aria-label="Sphere material preview"></canvas><div class="caption">Sphere</div></div>
+    </div>
+    <p id="status" role="status" class="status">Loading previews…</p>
+    <p id="error" role="alert" class="error" hidden></p>
+  </section>
+  <aside class="inspector" aria-label="Material settings">
+    <section class="section" aria-label="Catalog starting material">
+      <div class="preset"><label for="preset">Start from</label><select id="preset" disabled><option value="acm">ACM · sapphire glass</option><option value="s3">S3 · green glass</option><option value="route53">Route 53 · violet glass</option><option value="clear">Clear glass</option></select></div>
+      <label class="toggle"><input type="checkbox" id="all-glass"> Apply to every glass part in the icons</label>
+    </section>
+    <section class="section"><h2>Color</h2><div class="fields" id="colors"></div>
+      <details class="tintcontrols"><summary>Hue, saturation and lightness</summary>
+        <select id="color-target" aria-label="Color adjusted by HSL sliders"><option value="baseColor">Surface color</option><option value="attenuationColor">Absorption tint</option></select>
+        <div class="fields" id="hsl"></div>
+      </details>
+    </section>
+    <section class="section"><h2>Glass</h2><div class="fields" id="glass"></div></section>
+    <section class="section"><details><summary>Surface finish</summary><div class="fields" id="finish"></div></details></section>
+    <section class="section"><details><summary>Lighting and view</summary><div class="fields" id="lighting"></div>
+      <div class="fields"><div class="colorfield"><label for="background-hex">Backdrop</label><input id="background-picker" type="color" aria-label="Backdrop color picker" value="#344553"><input id="background-hex" type="text" value="#344553" maxlength="7" spellcheck="false"></div></div>
+      <label class="toggle"><input type="checkbox" id="grid" checked> Show floor grid</label>
+    </details></section>
+  </aside>
+</div>
+</main>
+<dialog class="settings-dialog" id="copy-dialog">
+  <label for="settings-json">Material settings</label><textarea id="settings-json" readonly></textarea>
+  <form method="dialog" class="dialog-actions"><button type="submit">Done</button></form>
+</dialog>
+<script src="/vendor/topology-three.js" defer></script>
+<script src="/material-lab.js" defer></script>
+</body>
+</html>
