@@ -246,18 +246,14 @@
         let base=originals.get(m);
         if(!base){
           if(!(m.transmission>0))continue;
-          base={transmission:m.transmission,transparent:m.transparent,opacity:m.opacity,
-            depthWrite:m.depthWrite,visible:m.visible};
+          base={distance:m.attenuationDistance,visible:m.visible};
           originals.set(m,base);
         }
         if(base.value===value)continue;
-        const clear=Math.max(0,(value-50)/50);
-        m.transmission=base.transmission*Math.min(1,value/50);
-        m.opacity=value<50 ? 1-(1-base.opacity)*value/50 : base.opacity*(1-clear);
-        m.transparent=base.transparent||clear>0;
-        m.depthWrite=base.depthWrite && clear===0;
+        // Vary the light path through the pigment, retaining the authored
+        // refractive surface and its chromatic absorption coefficients.
+        if(Number.isFinite(base.distance))m.attenuationDistance=base.distance*2**((value-50)/65);
         m.visible=base.visible && value<100;
-        m.needsUpdate=true;
         base.value=value;
       }
     });
@@ -407,7 +403,7 @@
     const shelves=new Map();
     const perimeters=new Map();
     const originalGlass=new WeakMap();
-    let focusBlend=null,branchBlend=null,family=null,transition=null;
+    let glassBlend=null,focusBlend=null,branchBlend=null,family=null,transition=null;
     const reducedMotion=window.matchMedia?.("(prefers-reduced-motion: reduce)");
     function listen(element,event,handler,options) {
       element.addEventListener(event,handler,options);
@@ -654,6 +650,7 @@
         shelfMaterial=new T.MeshPhysicalMaterial({color:0xb4dded,roughness:.18,metalness:.08,
           clearcoat:.8,transparent:true,opacity:.095,depthWrite:false});
         rimMaterial=new T.LineBasicMaterial({color:0xa0cee4,transparent:true,opacity:.32,depthWrite:false});
+        glassBlend=new runtime.SelectionFocus(renderer);
         focusBlend=new runtime.SelectionFocus(renderer);
         branchBlend=new runtime.SelectionFocus(renderer);
         outline=new runtime.SelectionOutline(renderer);
@@ -664,6 +661,7 @@
       }
     }
     function releaseRenderer() {
+      glassBlend?.dispose();glassBlend=null;
       transition=null;branchBlend?.dispose();branchBlend=null;
       nodes.clear();
       for(const geometry of fallbackGeometry.values())geometry.dispose();fallbackGeometry.clear();
@@ -955,7 +953,20 @@
           }
         }
       }
-      const renderScene=()=>focusBlend.render(context.filter(object=>object.visible),()=>layeredGlass.render(scene,camera,nodes.values()));
+      const drawGlass=()=>layeredGlass.render(scene,camera,nodes.values());
+      const focusedScene=()=>focusBlend.render(context.filter(object=>object.visible),drawGlass);
+      const clarity=Number(glassTransparency.value);
+      // Composite the shaded glass once so nested shells, highlights and shadows
+      // fade together. Non-glass pieces remain in both images at full strength.
+      const renderScene=()=>{
+        if(clarity<=50 || clarity>=100){focusedScene();return;}
+        const glass=[];
+        for(const {group,visual} of nodes.values())if(group.visible)visual.traverseVisible(mesh=>{
+          if(mesh.isMesh && originalGlass.has(mesh.material) && mesh.material.visible)glass.push(mesh);
+        });
+        const clear=(clarity-50)/50;
+        glassBlend.render(glass,focusedScene,1-clear**4);
+      };
       if(transition){
         const strength=progress*progress*(3-2*progress);
         const moving=[],fading=[];

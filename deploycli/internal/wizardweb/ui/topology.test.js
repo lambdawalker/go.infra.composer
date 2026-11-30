@@ -651,15 +651,21 @@ test("sliders restore authored glass, leave metal intact, and scale both shelf f
   const h=topologyHarness(),T=h.context.WizardTopologyThree.THREE;
   h.topology.setArtifacts([{key:"root",component:true}]);h.topology.activate();h.flush();
   const model=h.model();
+  model.material.attenuationColor=new T.Color(.8,.08,.1);
+  model.material.attenuationDistance=.2;model.material.thickness=.15;
   const hardware=new T.Mesh(new T.BoxGeometry(1,1,1),new T.MeshStandardMaterial({metalness:.9}));
   model.scene.add(hardware);
   h.loads.get("/models/pulumi/component.glb").resolve(model);await settleModels();h.flush();
   const {glassTransparency,platformOpacity}=h.elements;
   const glass=model.material;
-  for(const value of [0,100,50]){
+  const color=glass.color.clone();
+  for(const value of [8,90,0,100,50]){
     glassTransparency.value=String(value);glassTransparency.emit("input");h.flush();
     assert.equal(glass.visible,value!==100);
-    assert.equal(glass.transmission,value===0?0:.873);
+    assert.equal(glass.transmission,.873);
+    assert.equal(glass.opacity,1,"overlapping glass surfaces retain their authored opacity");
+    assert.ok(glass.color.equals(color));
+    assert.equal(Math.sign(glass.attenuationDistance-.2),Math.sign(value-50));
     assert.equal(hardware.material.opacity,1);
     assert.equal(hardware.material.visible,true);
   }

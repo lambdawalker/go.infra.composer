@@ -2,44 +2,44 @@
 
 The wizard embeds these service-specific models from the custom icon collection.
 
-Glass bodies use the certificate palette: light surface tints, saturated volume absorption, a polished clearcoat and a refractive index of 1.48. Metal hardware shares the domain sign’s satin graphite nickel finish. Enamel and glass retain their individual colors.
+Primary glass follows the parent service in the [AWS Architecture Icons](https://aws.amazon.com/architecture/icons/) palette. Secondary parts retain their identifying colors. Metal hardware shares the domain sign’s satin graphite nickel finish. Enamel and glass retain their individual colors.
 
-For engraved certificate icons, use one shared accent glass material for the frame and every add-on, including the identifying symbol, ribbon seal and tails. Use a distinct accent color for each certificate type and neutral glass for the engraved plaque.
+For engraved certificate icons, use one shared accent glass material for the frame and every add-on, including the identifying symbol, ribbon seal and tails. Use a service-colored accent and neutral glass for the engraved plaque.
 
 | Local file | Design | SHA-256 |
 | --- | --- | --- |
 | `../random/random-bytes.glb` | Tipped octagonal teal glass cup with three amber dice | `072515bbdc26cceef257913e95bc51b9eef9c042be214525ccda14c7cdb27333` |
-| `eventbridge-rule.glb` | Perforated rose-glass postage stamp with an amber envelope and ruby cancellation marks | `0cf36c98b5ffd0c4b81d325df07561f04f4f0683ecd5eabe569b97956b9163cd` |
-| `eventbridge-target.glb` | Open raspberry glass mail slot with a matching full-size nickel flap and portrait amber envelope | `11f9bc7acbfcaa04a24fedea42ecf2bbf992c601972be62b75b912fb640f23f1` |
-| `cognito-user-pool-client.glb` | Stepped indigo certificate with a person silhouette and open gear | `cd411e57bbbd4a25f491bc83cbe73cc851eea34f6eebc2033c6e3955dcbffb2f` |
-| `api-gateway-stage.glb` | Tall nickel direction pole with engraved dev, qa and prod glass signs | `468cdfb1f22ede803a2e74da67626e2c85f185f63b32086f1846888007ea729c` |
-| `ses.glb` | Engraved glass sender certificate with a plum frame, envelope and ribbon | `1689072dd4ecb349fba9046e13d7fc50e95ada0d266ad6b2e306e90b7aedc3a6` |
-| `secret-version.glb` | Scratched champagne glass manuscript with translucent garnet edges, a woven teal binding and ruby wax seal | `8aa791cff37ed8fb62408ee5ac6bb43731b1ab61fad4827a4790a626b91` |
-| `secretsmanager.glb` | Ruby glass vault with an exterior three-spoke handle and a frosted cyan secret cartridge | `03199dfc8c74b21bfe41f280961751e847d23de3ce97fd00e221cf6d3e9ca637` |
-| `eventbridge.glb` | Raspberry-glass fork with two queued entry envelopes and an amber envelope midway along each of two exits | `6d50fa1b95e371f9b4eff349f85c01d52cc30aa326370e875ab03052860a1156` |
-| `cognito.glb` | Classic Rotary user directory with 34 frosted cards, a raised ruby profile and curved glass supports | `9e0a61b6565368cbe8a59f3d41c5306cd7080fd8aa551ee2163fa427f3be6b27` |
-| `cloudwatch.glb` | Raspberry glass ticker with recessed dots and message lines in darker ivory glass | `3fb61a297bf02dae3f3769ff5ba1d9842e636542d32a8bcc9470b01c337fe0d4` |
-| `acm.glb` | Engraved glass TLS certificate with a sapphire frame, raised TLS letters and ribbon seal | `1ad620958e9a3a65958274ca39eb0236a62ef83c0805a3003b5bb0a8abb43152` |
-| `iam-role.glb` | Glass bust with a honey-amber face, chestnut hair and smoky blue jacket | `f57415239910a9a7b1e69a3f6c40557759502a9db59ee0657b83bcaff5b933d4` |
-| `iam-policy.glb` | Ruby certificate with a person silhouette extending below the frame and a ribbon | `69831b16cf89e2941bbdac98151611cf0f9156ac2eeb351fca603bb7d105bd02` |
-| `acm-validation.glb` | ACM certificate validation plaque with emerald frame, ACM and matching ribbon | `8a9454a3ac81a57e2fb8060d4dbb2da366fd297db96eeda13bc02f0d9c3bac90` |
-| `api-gateway-domain-name.glb` | Faceted amethyst hostname sign with recessed www lettering on a perpendicular nickel bracket | `499e30c3147f09fc7c47e4c01e662fc101e98201c92c671d49521c76f3dc7a1a` |
-| `api-gateway-jwt.glb` | API Gateway JWT authorizer plaque with teal frame, JWT and matching ribbon | `263d3e2d7fc35566a3dcc642b9ad96b821b5f2e015aa6737dfb2d6b33c2ebdb0` |
-| `acm-shield.glb` | Alternate topology model. Transmissive ruby glass shield with a beveled opening for ivory TLS letters on its convex face | `6a00fe0b27967c7d10cef4a86be671ecbe4b4759370dea7b4b86714b052066b1` |
-| `api-gateway-mapping.glb` | Level three-port valve with a turquoise L passage resolved inside the ball and transparent housing | `12f49c17252ce47e2caa6ae5910e5ce865a015865dbe73580ac28b0a9edcae0f` |
-| `api-gateway-integration.glb` | Polished glass clevis and orange tongue with a graphite nickel pivot pin | `8d5fee7d4ef46bdaff2331c2cd4fe92d0a7bc5cf4298758b47fe5ac530f88018` |
-| `api-gateway-route.glb` | Violet sextant with a graphite nickel telescope and index arm matching the domain sign | `378348c556a34d28066055dabd00e1702b6749890c99f8414d5492f6a5c3e0d2` |
-| `api-gateway.glb` | Front-facing violet aperture with three compact cyan packets entering along the Z axis | `41d381c1de57da7bd011efe766be639b985b3ac951fa17006a8241540035e306` |
-| `route53.glb` | Violet signpost and matching raised 53 badge, with taller graphite nickel arrows | `3fb0cb3b4168c1e82532eec1e5ea53ca08164c54cc276a88be2a1413bd8f169e` |
+| `eventbridge-rule.glb` | Perforated rose-glass postage stamp with an amber envelope and ruby cancellation marks | `5e1032ff3d837d29e6956e03ebc4d14503eba6732571e8a1b01b458575d0ba40` |
+| `eventbridge-target.glb` | Open raspberry glass mail slot with a matching full-size nickel flap and portrait amber envelope | `4c833b64d7bf1553f9d9dd06bde35cb3530bd493f9b5f850925d110e17f58229` |
+| `cognito-user-pool-client.glb` | Stepped red certificate with a person silhouette and open gear | `d775377e9d66ab1cc6e2e641b98a5dcae1f0b7f955c136d769571ea9e39e5ced` |
+| `api-gateway-stage.glb` | Tall nickel direction pole with engraved dev, qa and prod glass signs | `78f07ad1fa76ae3418e3e5644266760a56fb710abd71a953cb9d69aa4be807d4` |
+| `ses.glb` | Engraved glass sender certificate with a red frame, envelope and ribbon | `2bce8ff57507bc0412c4ab1f12b15f365f2f1a3011fa2ff4b90498ecf6abdba3` |
+| `secret-version.glb` | Scratched rose glass manuscript with translucent garnet edges, a woven teal binding and ruby wax seal | `8aa791cff37ed8fb62408ee5ac6bb43731b1ab61fad4827a4790a626b91` |
+| `secretsmanager.glb` | Ruby glass vault with an exterior three-spoke handle and a frosted cyan secret cartridge | `f6bec01baece91dc9139f805302acd97655409b13ae2ff9cc496cb6568807ecf` |
+| `eventbridge.glb` | Raspberry-glass fork with two queued entry envelopes and an amber envelope midway along each of two exits | `6e1a2ed47843f37dc4672de8be167e408851aaf8c991087220e984e4d1d100e9` |
+| `cognito.glb` | Classic Rotary user directory with 34 frosted cards, a raised ruby profile and curved glass supports | `1022d126709b50753b7a8eb10f27914035ab84bc7be7e474854497cfc39b8f4f` |
+| `cloudwatch.glb` | Raspberry glass ticker with recessed dots and message lines in darker ivory glass | `b323c4aba7a18f1e1c757c6978a8b06730660e602c984524cdc25e4450fe1e76` |
+| `acm.glb` | Engraved glass TLS certificate with a red frame, raised TLS letters and ribbon seal | `c36222086558b1fffc3534c39802562b95df332fecdb1294f5e339d2064bd370` |
+| `iam-role.glb` | Glass bust with a honey-amber face, chestnut hair and red jacket | `be8868401ef2f7880134f6af76cfb426e7ac3973f6dc34b99d639b6b1e478bd9` |
+| `iam-policy.glb` | Ruby certificate with a person silhouette extending below the frame and a ribbon | `2ff99d91e4bee5f1aa61cd0726d499312b23c948d5786b03e1205f62973cabee` |
+| `acm-validation.glb` | ACM certificate validation plaque with red frame, ACM and matching ribbon | `1da8cd60bc201d8518a553b2d65fe1a74a3697fa54f7833fab364f8d578b11c0` |
+| `api-gateway-domain-name.glb` | Faceted amethyst hostname sign with recessed www lettering on a perpendicular nickel bracket | `716fbe2c54df56998b1bc912e4a117e1d2b4097d79c188b203fa10653fe3f483` |
+| `api-gateway-jwt.glb` | API Gateway JWT authorizer plaque with violet frame, JWT and matching ribbon | `5dbde1817f8c5de4d78c00174d36d7fb60b25196c7271d2c5bfc0746646ebf5e` |
+| `acm-shield.glb` | Alternate topology model. Transmissive ruby glass shield with a beveled opening for ivory TLS letters on its convex face | `9d3e8244f40c304c9cfcc9fc9863709f8d9028e02a81419036cec4edb343542f` |
+| `api-gateway-mapping.glb` | Level three-port valve with a turquoise L passage resolved inside the ball and transparent housing | `270fa480abd941e6ec91946c7f8dea6266249bcc8cd48b385469d27114589dfd` |
+| `api-gateway-integration.glb` | Polished glass clevis and orange tongue with a graphite nickel pivot pin | `dfb934b0bdbb39461f5f61accc7480ff034dbf46a22986274ce168aff061e877` |
+| `api-gateway-route.glb` | Violet sextant with a graphite nickel telescope and index arm matching the domain sign | `4bb75da8fd6a3c5a29dd506e92f7099fe6e91bffd5020bb13bc221d415b470f6` |
+| `api-gateway.glb` | Front-facing violet aperture with three compact cyan packets entering along the Z axis | `e4534e5a076ff59b8a00d987d8628e0ef58da90b9b47167636b96fca324ebd66` |
+| `route53.glb` | Violet signpost and matching raised 53 badge, with taller graphite nickel arrows | `70317a2fa3dd0c4cb909cb718065bec2882e5af529b18c8c11d7fbd73bdbf03f` |
 | `../cloudflare/dns.glb` | Matching violet cloud signpost with graphite nickel arrows | `f2a0e1314a290e0088ab4ccf2b5207d0acafe5ee8a47648d7758e03da178626b` |
-| `lambda-permission.glb` | Mandarin certificate with an overhanging Lambda emblem and matching ribbon | `9d827890c3e21f12edab2a808efe84e8ea65875ebe4904886f564beeb7d24e27` |
-| `lambda.glb` | Split orange Lambda | `e5ad016aeb5e8667d15572dedd6710cb9eb3ef3c856a4f3bbbbd77d42baac13f` |
-| `s3.glb` | Green bucket with stored objects | `4245276248537e897fb5f28de1f86f1943ccffc17fc5d2ffe3933c99c9e539cb` |
-| `iam.glb` | Scalloped ruby permission seal with an ivory check mark and two notched ribbons | `653084edec32bb6ed0888b5500113ac0fc2359ab79e4bc6be1a383799aece8dc` |
-| `kms.glb` | Three red keys with a collar | `e8bdfb3456319afc1deedb203bf1089ba8ba3c286455427299a7b54373e77c4f` |
-| `dynamodb.glb` | Database with paired puzzle pieces | `7e21c14745790f4b0c77fcb27801346bab90eaa82787907133ec779a608e610e` |
-| `rds.glb` | Database with linked tables | `8351ec50a9c0498bc6cf4ee2fe3fbf0cd55555f3ea6fe11293c97e5f414c1a48` |
-| `neptune.glb` | Database with a three-node graph | `4c7dfd2367f48a35c47377256157dcb8665c62c91b326942768fca99fa7368af` |
+| `lambda-permission.glb` | Mandarin certificate with an overhanging Lambda emblem and matching ribbon | `d61898372668c0734bb5f6df4239e3e25236930ba3fb7bbb8ae4cae8f833a08e` |
+| `lambda.glb` | Split orange Lambda | `893bceaf00f6ef8eed2457bc5db13d53bf096bed74a5d13149dd99765264d9ad` |
+| `s3.glb` | Green bucket with stored objects | `24cce854f78f58483081bd1e2a702985b47bfd491f000ac2ec8045fb1f4fda2f` |
+| `iam.glb` | Scalloped ruby permission seal with an ivory check mark and two notched ribbons | `8ac243083235abca3d4d28bf2b393fa716f7ca38cf5562bf437d675fa08cd8a8` |
+| `kms.glb` | Three red keys with a collar | `ea423b86149b73b41b184422d88f7d98f84821681b27499679ec1f640882d311` |
+| `dynamodb.glb` | Database with paired puzzle pieces | `7e9ba3f1f64143e5b9cba15b86625419cfd1f1fca4c584af2c15d586d50c76c0` |
+| `rds.glb` | Database with linked tables | `9cb03eb5963e1afd9208dd72aa1b8f4accdcbc22c9184c9f550619e88d9e151b` |
+| `neptune.glb` | Database with a three-node graph | `eef99aa3c0ba2176acbbbe5ef60f7d9afece1b434bf4693c44c33dfd4bbf9216` |
 
 All meshes and materials are embedded in the GLBs. The manuscript includes embedded textures for the fine scratches and woven binding. The models require no external buffers or textures, decompression extensions, or network resources. A glTF renderer
 with `KHR_materials_transmission` and `KHR_materials_volume` support is needed to
