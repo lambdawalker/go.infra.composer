@@ -44,6 +44,7 @@
     SecretVersion:"Sets the protected configuration value", LogGroup:"Stores diagnostic logs",
     EventRule:"Schedules or responds to background events", EventTarget:"Routes a background event to its handler"
   })[type.split(":").at(-1)] || "Deployment resource for this application";
+  let selectionExplicit=false;
   const state = { selected:null, expanded:new Set(), filterKey:null, detailOpen:true, progressOpen:true, progressKey:null, progressTarget:null, deploymentView:"application", inventory:null, plan:[], nodes:[], roots:[], reportRun:null };
   const ownerLabel = artifact => artifact.feature || artifact.owner?.split("/").at(-1) || state.inventory?.repository?.split("/").at(-1) || "Project";
   let ownerFilter = "", ownerScope = "", ownerCounts = new Map(), driftRenderKey = "";
@@ -52,7 +53,7 @@
     navigation:$("topology-navigation"),axes:$("topology-axes"),box:$("topology-box"),
     stage:$("topology-stage"),canvas:$("topology-canvas"),tooltip:$("topology-tooltip"),
     message:$("topology-message"),selectedLabel:$("topology-selected"),
-    list:$("topology-list"),search:$("topology-search"),count:$("topology-count"),fit:$("topology-fit"),arrows:$("topology-arrows"),focus:$("topology-focus"),platformOpacity:$("topology-opacity"),glassTransparency:$("topology-glass"),
+    platformNumber:$("topology-opacity-number"),search:$("topology-search"),fit:$("topology-fit"),arrows:$("topology-arrows"),focus:$("topology-focus"),platformOpacity:$("topology-opacity"),glassTransparency:$("topology-glass"),
     changesOnly:$("topology-changes"),trace:$("topology-trace"),relationship:$("topology-relationship"),
     frameButton:$("topology-frame"),branchButton:$("topology-branch"),labels:$("topology-labels"),
     iconSettings:$("topology-icon-settings"),iconDialog:$("topology-icon-dialog"),iconRows:$("topology-icon-rows"),
@@ -106,7 +107,7 @@
   function buildInventory(view) {
     const inventory = view.inventory || {artifacts:[]};
     const scope = [inventory.repository, inventory.project, inventory.environment, inventory.account, inventory.region, inventory.backend, inventory.stack].join("\0");
-    if (scope !== ownerScope) ownerFilter = "";
+    if (scope !== ownerScope) {ownerFilter = "";selectionExplicit=false;}
     ownerScope = scope;
     const resources = new Map();
     const nodes = (inventory.artifacts || []).map((raw, id) => ({...raw, id, children:[], parentNode:null, action:view.reviewed ? "same" : operation(raw.action), symbol:symbolFor(raw.type || "")}));
@@ -147,7 +148,9 @@
       for (const change of state.plan) ownerCounts.get(ownerLabel(change.node)).changes++;
     }
     if (!ownerCounts.has(ownerFilter)) ownerFilter = "";
-    state.selected = resources.get(state.selected?.key) || state.plan[0]?.node || nodes[0] || null;
+    const previous=resources.get(state.selected?.key);
+    selectionExplicit=selectionExplicit&&Boolean(previous);
+    state.selected = (selectionExplicit && previous) || window.defaultTopologyHost(state.roots) || previous || state.plan[0]?.node || nodes[0] || null;
     topology.setArtifacts(nodes,inventory.project || inventory.repository || "");
     topology.setSelection(state.selected?.key);
   }
@@ -222,7 +225,7 @@
     if (!a.children.length) box.append(el("p", "No subartifacts", "muted"));
     else { const list=el("ul","","detail-tree"); for (const child of a.children) { const item=el("li"); const button=el("button",child.name || child.key,"detail-tree-entry"); button.type="button"; button.onclick=()=>select(child); item.append(button);list.append(item); }box.append(list); }
   }
-  function select(a, reveal=false) { state.selected=a; for(let p=a.parentNode;p;p=p.parentNode) state.expanded.add(p.key); if(reveal) toggleDetails(true); details(); tree(); changes(); topology.setSelection(a.key); }
+  function select(a, reveal=false) { selectionExplicit=true;state.selected=a; for(let p=a.parentNode;p;p=p.parentNode) state.expanded.add(p.key); if(reveal) toggleDetails(true); details(); tree(); changes(); topology.setSelection(a.key); }
   function navigateToArtifact(artifact) {
     if (ownerFilter && ownerLabel(artifact) !== ownerFilter) {
       ownerFilter = "";

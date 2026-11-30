@@ -24,6 +24,10 @@
 
   // Both views consume this forest. Keep the original Pulumi parent available
   // for details even when an AWS attachment introduces another display level.
+  function defaultHost(nodes){
+    return nodes.find(n=>n.component&&!n.parent&&!n.attachment&&n.type?.split(":").at(-1).toLowerCase()==="testhost");
+  }
+
   function hierarchy(artifacts) {
     const byKey = new Map(artifacts.map(a => [a.key,a]));
     const parents = new Map();
@@ -64,6 +68,8 @@
         offsets.push([extent*Math.cos(angle),extent*Math.sin(angle)]);
       }
     }
+    // Keep equal types in neighboring angular sectors across concentric rings.
+    if(members.length>7)offsets.sort(([ax,az],[bx,bz])=>Math.atan2(az,ax)-Math.atan2(bz,bx)||Math.hypot(ax,az)-Math.hypot(bx,bz));
     // The apothem must enclose the outermost model and its edge clearance.
     const radius = Math.max(tileRadius,(extent+1.3)/hexApothem);
     return {members,offsets,radius,x:0,z:0};
@@ -72,7 +78,7 @@
   // Measure descendants first. Each branch has an angular sector wide enough
   // for its entire subtree, so a wider landing can move its parent outwards.
   function planBranch(item) {
-    const children = item.children.slice().sort((a,b)=>a.key.localeCompare(b.key));
+    const children = item.children.slice().sort((a,b)=>a.type.localeCompare(b.type)||a.key.localeCompare(b.key));
     const leaves = children.filter(child=>!child.children.length);
     const branches = children.filter(child=>child.children.length);
     const center = leaves.length ? leafTile(leaves) : null;
@@ -369,7 +375,7 @@
     ["aws:acm/certificate",certificateIcons]
   ]);
 
-  function createArtifactTopology({stage,canvas,tooltip,message,selectedLabel,list,search,count,fit,changesOnly,trace,relationship,frameButton,branchButton,labels,iconSettings,iconDialog,iconRows,arrows,focus,platformOpacity,glassTransparency,navigation,axes,box,onSelect,loadGLTF,emptyMessage="Select the deployment target to view its artifacts."}) {
+  function createArtifactTopology({stage,canvas,tooltip,message,selectedLabel,search,platformNumber,fit,changesOnly,trace,relationship,frameButton,branchButton,labels,iconSettings,iconDialog,iconRows,arrows,focus,platformOpacity,glassTransparency,navigation,axes,box,onSelect,loadGLTF,emptyMessage="Select the deployment target to view its artifacts."}) {
     let items=[],byKey=new Map(),selectedKey="",active=false,drawQueued=false,pointer=null;
     const openingYaw=-.18,openingPitch=.24,pitchLimit=Math.PI/2-.00001;
     let mode="orbit",yaw=openingYaw,pitch=openingPitch,distance=30,target=[0,0,0],contextLost=false,disposed=false;
@@ -416,7 +422,7 @@
       iconChoices.clear();iconRowsSignature="";collapsed.clear();
       for(const [key,input] of Object.entries(controls)){
         if(key==="arrows"||key==="focus")input.checked=true;
-        else {input.value=key==="platform"?"4.75":"50";if(input.nextElementSibling)input.nextElementSibling.value=input.value+"%";}
+        else {input.value=key==="platform"?"4.75":"50";syncSlider(input);}
       }
       updateGlass();
       if(!scope)return;
@@ -432,7 +438,7 @@
           else if(key==="arrows"||key==="focus")controls[key].checked=value==="true";
           else if(key==="glass"||key==="platform"){
             const slider=controls[key];slider.value=value;
-            if(slider.nextElementSibling)slider.nextElementSibling.value=value+"%";
+            syncSlider(slider);
             slider.setAttribute("aria-valuetext",value+"%");
           }
         }
@@ -443,9 +449,26 @@
       listen(input,"change",()=>savePreference(key,key==="arrows"||key==="focus"?input.checked:input.value));
     listen(arrows,"change",()=>requestDraw());
     listen(focus,"change",()=>requestDraw());
+    function syncSlider(slider){
+      if(slider===platformOpacity){
+        if(platformNumber)platformNumber.value=slider.value;
+      }else if(slider.nextElementSibling)slider.nextElementSibling.value=slider.value+"%";
+    }
+    if(platformNumber){
+      const applyNumber=()=>{
+        if(platformNumber.value==="")return;
+        platformOpacity.value=platformNumber.value;
+        platformOpacity.setAttribute("aria-valuetext",platformOpacity.value+"%");
+        requestDraw();
+      };
+      listen(platformNumber,"input",applyNumber);
+      listen(platformNumber,"change",()=>{
+        applyNumber();syncSlider(platformOpacity);savePreference("platform",platformOpacity.value);
+      });
+    }
     for(const slider of [platformOpacity,glassTransparency]){
       listen(slider,"input",()=>{
-        if(slider.nextElementSibling)slider.nextElementSibling.value=slider.value+"%";
+        syncSlider(slider);
         slider.setAttribute("aria-valuetext",slider.value+"%");
         requestDraw();
       });
@@ -560,8 +583,8 @@
     function updateMessage() {
       navigation.hidden=!items.length||!renderer||contextLost;
       if(!items.length)setMessage(emptyMessage);
-      else if(contextLost)setMessage("3D view is temporarily unavailable. Select an artifact from the list below.");
-      else if(!renderer)setMessage("3D view is unavailable here. Select an artifact from the list below.");
+      else if(contextLost)setMessage("3D view is temporarily unavailable. Use the artifact tree to select a resource.");
+      else if(!renderer)setMessage("3D view is unavailable here. Use the artifact tree to select a resource.");
       else if(items.some(item=>loadingModels.has(pathFor(item))))setMessage("Loading resource models…");
       else if(items.some(item=>failedModels.has(pathFor(item))))setMessage("Some resource models could not be loaded. Those artifacts use basic shapes.");
       else setMessage("");
@@ -721,6 +744,10 @@
         mesh.add(outline);scene.add(mesh);shelves.set(level,{mesh,outline,keys});
       }
     }
+    function updateHitBox(node){
+      node.visual.updateWorldMatrix(true,true);
+      node.hitBox.setFromObject(node.visual);
+    }
     function syncArtifacts() {
       if(!scene)return;
       const T=runtime.THREE,keys=new Set(items.map(item=>item.key));
@@ -734,7 +761,7 @@
         if(!node) {
           const group=new T.Group();group.userData.artifactKey=item.key;
           const visual=fallbackFor(item.category);applyGlassTransparency(visual,Number(glassTransparency.value),originalGlass);group.add(visual);scene.add(group);
-          edgesDirty=true;node={group,visual,path,category:item.category};nodes.set(item.key,node);
+          edgesDirty=true;node={group,visual,path,category:item.category,hitBox:new T.Box3()};nodes.set(item.key,node);
           if(path) {
             const current=node;
             loadModel(path).then(template=>{
@@ -742,13 +769,13 @@
               if(!template||disposed||nodes.get(item.key)!==current)return;
               current.group.remove(current.visual);
               current.visual=template.clone(true);applyGlassTransparency(current.visual,Number(glassTransparency.value),originalGlass);current.group.add(current.visual); edgesDirty=true;
-              renderer.shadowMap.needsUpdate=true;requestDraw();
+              updateHitBox(current);renderer.shadowMap.needsUpdate=true;requestDraw();
             });
           }
         }
         const p=node.group.position;
         if (node.attachment!==item.attachment || node.parent!==item.parent || p.x!==item.position[0] || p.y!==item.position[1] || p.z!==item.position[2]) {
-          p.set(...item.position);node.parent=item.parent;node.attachment=item.attachment;edgesDirty=true;
+          p.set(...item.position);node.parent=item.parent;node.attachment=item.attachment;updateHitBox(node);edgesDirty=true;
         }
       }
       syncShelves();
@@ -797,7 +824,7 @@
     if(frameButton)listen(frameButton,"click",frameSelection);
     if(branchButton)listen(branchButton,"click",()=>{
       if(collapsed.has(selectedKey))collapsed.delete(selectedKey);else collapsed.add(selectedKey);
-      rebuildCollapsed();renderList();
+      rebuildCollapsed();updateSelection();
     });
     function updateVisibility() {
       if(!scene)return;
@@ -900,7 +927,7 @@
       search.value="";
       if(changesOnly.checked&&!changeKeys.has(key))changesOnly.checked=false;
       onSelect(key);
-      renderList();
+      updateSelection();
       frameSelection();
     }
     function showRelationships(){
@@ -951,22 +978,7 @@
           labels.append(label);
         }
       }else if(selected)selectedLabel.textContent=selected.name;
-      for(const button of list.querySelectorAll("button"))button.setAttribute("aria-current",String(button.dataset.key===selectedKey));
       updateVisibility();requestDraw();
-    }
-    function renderList() {
-      const query=search.value.trim().toLowerCase();list.replaceChildren();
-      const visible=items.filter(item=>matchesArtifact(item,query)&&(!changesOnly.checked||changeKeys.has(item.key)));
-      count.textContent=items.length?`${visible.length} of ${items.length}`:"0";
-      if(items.length&&!visible.length){const empty=document.createElement("li");empty.textContent=changesOnly.checked&&!changeKeys.size?"No planned changes.":"No artifacts match this search.";empty.className="topology-empty";list.append(empty);}
-      for(const item of visible){const li=document.createElement("li"),button=document.createElement("button");
-        button.type="button";button.dataset.key=item.key;button.title=item.name;
-        button.setAttribute("aria-label",`${item.name}, ${categories[item.category].label}, ${item.action}`);
-        const marker=document.createElement("i");marker.className="topology-key "+item.category;marker.setAttribute("aria-hidden","true");
-        const name=document.createElement("span");name.className="topology-list-text";name.textContent=item.name;
-        const kind=document.createElement("span");kind.className="topology-list-kind";kind.textContent=changesOnly.checked&&changeMarks.has(item.action)?changeMarks.get(item.action)+" "+item.action:categories[item.category].label;
-        button.append(marker,name,kind);button.onclick=()=>query?reveal(item.key):onSelect(item.key);li.append(button);list.append(li);}
-      updateSelection();
     }
     function setArtifacts(artifacts,scope="") {
       if(projectScope!==scope)switchProject(scope);
@@ -979,7 +991,7 @@
           !source.dependencies.includes(destination.key):destination.parent!==source.key))inspected=null;
       }rebuildCollapsed();syncIconSettings();
       if(!byKey.has(selectedKey))selectedKey="";
-      canvas.hidden=!items.length||!renderer;syncArtifacts();renderList();
+      canvas.hidden=!items.length||!renderer;syncArtifacts();updateSelection();
       if(previousStructure!==items.map(a=>a.key+"\0"+a.parent).join("\n"))fitView();else requestDraw();
       if(!items.length||renderer)updateMessage();
     }
@@ -1012,7 +1024,21 @@
         }
         for(let object=hit.object;object;object=object.parent)if(object.userData.artifactKey)return byKey.get(object.userData.artifactKey)||null;
       }
-      return null;
+      // Keep pick volumes outside the scene graph so they never affect glass, shadows or routing.
+      const T=runtime.THREE,box=new T.Box3(),point=new T.Vector3();
+      let closest=Infinity,selected=null;
+      for(const [key,node] of nodes){
+        if(!node.group.visible)continue;
+        const depth=-camera.worldToLocal(node.hitBox.getCenter(point)).z;
+        if(depth<=0)continue;
+        const pixelSize=2*depth*cropSize*Math.tan(camera.fov*Math.PI/360)/rect.height;
+        box.copy(node.hitBox).expandByScalar(Math.min(.55,Math.max(.09,6*pixelSize)));
+        if(raycaster.ray.intersectBox(box,point)){
+          const distance=raycaster.ray.origin.distanceToSquared(point);
+          if(distance<closest){closest=distance;selected=byKey.get(key);}
+        }
+      }
+      return selected;
     }
     // Screen deltas are in CSS pixels. Use the plane through the orbit target.
     function offsetTarget(origin,dx,dy){
@@ -1136,12 +1162,14 @@
     listen(changesOnly,"change",()=>{
       inspected=null;edgesDirty=true;
       if(changesOnly.checked)for(const key of changeKeys)collapsed.delete(key);
-      rebuildCollapsed();renderList();fitView();
+      rebuildCollapsed();updateSelection();fitView();
     });
     listen(search,"keydown",event=>{
-      if(event.key==="Enter"){const first=list.querySelector("button");if(first){event.preventDefault();reveal(first.dataset.key);}}
+      if(event.key==="Enter"){const query=search.value.trim().toLowerCase();
+        const first=query&&items.find(item=>matchesArtifact(item,query)&&(!changesOnly.checked||changeKeys.has(item.key)));
+        if(first){event.preventDefault();reveal(first.key);}}
     });
-    listen(search,"input",()=>{renderList();updateVisibility();requestDraw();});listen(fit,"click",fitView);
+    listen(search,"input",updateSelection);listen(fit,"click",fitView);
     function disposeTemplate(template) {
       const geometries=new Set(),materials=new Set(),textures=new Set();
       template.traverse(object=>{if(object.geometry)geometries.add(object.geometry);
@@ -1161,6 +1189,7 @@
   if(typeof window!=="undefined"){
     window.createArtifactTopology=createArtifactTopology;
     window.artifactHierarchy=hierarchy;
+    window.defaultTopologyHost=defaultHost;
   }
   if(typeof module!=="undefined"&&module.exports)module.exports={tracePairs,previewKeys,categoryFor,layoutArtifacts,perspective,lookAt,multiply,project,modelPathFor,matchesArtifact,visibleEdges,selectionFamily,projectedPerimeter};
 })();

@@ -47,7 +47,7 @@ th,td { padding:5px; border-bottom:1px solid var(--line) }
 .icon { height:22px; width:22px; vertical-align:middle; margin-right:7px; color:var(--blue); fill:none; stroke:currentColor; stroke-width:1.5 }
 .status { font-size:11px; padding:2px 5px; border:1px solid currentColor; border-radius:4px }
 .symbols { position:absolute; width:0; height:0 }
-.preview-workspace .topology-panel { padding:0 }
+.preview-workspace .topology-panel:not([hidden]) {padding:0;min-height:calc(100dvh - 8rem)}
 @media(max-width:800px) {
  .layout { display:grid; grid-template-columns:minmax(0,1fr) }
  .main { grid-row:1; padding:0 12px 12px }
