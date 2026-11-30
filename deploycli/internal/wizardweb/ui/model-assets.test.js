@@ -129,6 +129,7 @@ const customLandmarks = {
   "aws/cloudwatch.glb": ["Ticker housing", "Left raised rim", "Right raised rim", "Glass bottom plate", "Feed slot", "Feed roller"],
   "aws/cognito.glb": ["Swept ruby-glass leg", "Spindle", "Fluted thumbwheel", "Profile card 01", "Profile card 34", "Profile head", "Profile shoulders"],
   "aws/dynamodb.glb": ["Key puzzle piece", "Value puzzle piece"],
+  "aws/eventbridge-rule.glb": ["Perforated postage glass", "Flying envelope", "Postal sun", "Cancellation wave 1"],
   "aws/eventbridge.glb": ["Continuous fork deck", "Center slot", "Entry envelope", "Second entry envelope", "Left exit envelope", "Right exit envelope"],
   "aws/iam-role.glb": ["Plain sculpted face", "Side swept hair", "Tailored jacket", "Ivory V shirt"],
   "aws/iam.glb": ["Scalloped ruby seal", "Inset ruby face", "Raised ivory check", "Left ribbon tail", "Right ribbon tail"],

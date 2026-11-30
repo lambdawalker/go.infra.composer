@@ -34,7 +34,7 @@
     if (service === "apigatewayv2" && /^authorizer$/i.test(resource) && variant === "jwt") return "/icons/aws/api-gateway-jwt.svg";
     if (service === "lambda" && /^permission$/i.test(resource)) return "/icons/aws/lambda-permission.svg";
     const icon = service === "cloudwatch" ?
-      (/^eventRule$/i.test(resource) ? "eventbridge" : "cloudwatch") :
+      (/^eventRule$/i.test(resource) ? "eventbridge-rule" : /^eventBus$/i.test(resource) ? "eventbridge" : "cloudwatch") :
       (Object.hasOwn(services, service) ? services[service] : "");
     return icon ? "/icons/aws/" + icon + ".svg" : "";
   }

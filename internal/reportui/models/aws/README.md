@@ -9,6 +9,7 @@ For engraved certificate icons, use one shared accent glass material for the fra
 | Local file | Design | SHA-256 |
 | --- | --- | --- |
 | `../random/random-bytes.glb` | Tipped octagonal teal glass cup with three amber dice | `072515bbdc26cceef257913e95bc51b9eef9c042be214525ccda14c7cdb27333` |
+| `eventbridge-rule.glb` | Perforated rose-glass postage stamp with an amber envelope and ruby cancellation marks | `0cf36c98b5ffd0c4b81d325df07561f04f4f0683ecd5eabe569b97956b9163cd` |
 | `eventbridge-target.glb` | Open raspberry glass mail slot with a matching full-size nickel flap and portrait amber envelope | `11f9bc7acbfcaa04a24fedea42ecf2bbf992c601972be62b75b912fb640f23f1` |
 | `cognito-user-pool-client.glb` | Stepped indigo certificate with a person silhouette and open gear | `cd411e57bbbd4a25f491bc83cbe73cc851eea34f6eebc2033c6e3955dcbffb2f` |
 | `api-gateway-stage.glb` | Tall nickel direction pole with engraved dev, qa and prod glass signs | `468cdfb1f22ede803a2e74da67626e2c85f185f63b32086f1846888007ea729c` |

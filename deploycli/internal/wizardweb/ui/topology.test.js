@@ -66,7 +66,7 @@ test("chooses the same AWS service for the 3D model and artifact icon", () => {
     "aws:rds/instance:Instance":"rds", "aws:neptune/cluster:Cluster":"neptune",
     "aws:dynamodb/table:Table":"dynamodb", "aws:apigatewayv2/authorizer:Authorizer":"api-gateway",
     "aws:acm/certificate:Certificate":"acm", "aws:cloudwatch/logGroup:LogGroup":"cloudwatch",
-    "aws:cloudwatch/eventRule:EventRule":"eventbridge", "aws:cloudwatch:EventTarget":"eventbridge-target",
+    "aws:cloudwatch/eventRule:EventRule":"eventbridge-rule", "aws:cloudwatch:EventTarget":"eventbridge-target",
     "aws:cloudwatch/eventTarget:EventTarget":"eventbridge-target",
     "aws:cognito/userPool:UserPool":"cognito", "aws:cognito/userPoolClient:UserPoolClient":"cognito-user-pool-client",
     "aws:apigatewayv2/stage:Stage":"api-gateway-stage",
@@ -166,8 +166,8 @@ function topologyHarness({failRenderer=false,reducedMotion=false}={}) {
   }};
   context.wizardAWSIconFor=awsIconFor;
   vm.runInNewContext(fs.readFileSync(path.join(__dirname,"../../../../internal/reportui/topology.js"),"utf8"),context);
-  const elements=Object.fromEntries(["stage","canvas","tooltip","message","selectedLabel","list","search","count","fit","changesOnly","trace","relationship","frameButton","branchButton","iconSettings","iconDialog","iconRows","arrows","focus","platformOpacity","glassTransparency","navigation","axes","box"].map(key=>[key,new Element()]));
-  elements.arrows.checked=true;elements.focus.checked=true;elements.platformOpacity.value="4.75";elements.glassTransparency.value="50";
+  const elements=Object.fromEntries(["stage","canvas","tooltip","message","selectedLabel","list","search","count","spacing","changesOnly","trace","relationship","frameButton","branchButton","iconSettings","iconDialog","iconRows","arrows","focus","platformOpacity","glassTransparency","navigation","axes","box"].map(key=>[key,new Element()]));
+  elements.spacing.value="100";elements.arrows.checked=true;elements.focus.checked=true;elements.platformOpacity.value="4.75";elements.glassTransparency.value="50";
   elements.navigation.append(elements.axes);
   const selected=[];
   const topology=context.createArtifactTopology({...elements,onSelect:key=>selected.push(key)});
@@ -755,4 +755,26 @@ test("a wide family stays close to the smaller branches around the host", () => 
   const nearest=Math.min(...others.map(n=>Math.hypot(n.shelf.x-wide.shelf.x,n.shelf.z-wide.shelf.z)));
   const radii=(wide.children[0].shelf.width+others[0].children[0].shelf.width)/2;
   assert.ok(nearest>=radii && nearest<radii*1.5);
+});
+
+test("icon spacing moves siblings and resizes their floor without changing the selection or camera", () => {
+  const h=topologyHarness();
+  h.topology.setArtifacts([{key:"host"},{key:"a",parent:"host"},{key:"b",parent:"host"}]);
+  h.topology.activate();h.topology.setSelection("a");h.flush();
+  const [a,b]=h.artifactNodes().filter(node=>node.userData.artifactKey!=="host");
+  const camera=h.renders.at(-1).camera.position.clone();
+  const width=()=>{
+    const floor=h.renders.at(-1).scene.getObjectByName("Resource floor");
+    floor.geometry.computeBoundingBox();
+    return floor.geometry.boundingBox.max.x-floor.geometry.boundingBox.min.x;
+  };
+  const distance=a.position.distanceTo(b.position),floorWidth=width();
+  for(const percent of [180,70,100]){
+    h.elements.spacing.value=String(percent);h.elements.spacing.emit("input");h.flush();
+    assert.ok(Math.abs(a.position.distanceTo(b.position)-distance*percent/100)<1e-8);
+    assert.equal(Math.sign(width()-floorWidth),Math.sign(percent-100));
+    assert.ok(h.renders.at(-1).camera.position.equals(camera));
+    assert.equal(h.elements.selectedLabel.textContent,"a");
+  }
+  h.topology.dispose();
 });

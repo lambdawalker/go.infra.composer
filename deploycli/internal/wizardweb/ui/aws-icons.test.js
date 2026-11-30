@@ -32,7 +32,8 @@ test("maps the email verification and discovery AWS resource families", () => {
     "aws:secretsmanager:SecretVersion": "secret-version",
     "aws:ses/emailIdentity:EmailIdentity": "ses",
     "aws:cloudwatch/logGroup:LogGroup": "cloudwatch",
-    "aws:cloudwatch/eventRule:EventRule": "eventbridge",
+    "aws:cloudwatch/eventRule:EventRule": "eventbridge-rule",
+    "aws:cloudwatch/eventBus:EventBus": "eventbridge",
     "aws:cloudwatch/eventTarget:EventTarget": "eventbridge-target"
   };
   for (const [type, icon] of Object.entries(cases)) {
@@ -45,7 +46,7 @@ test("maps recorded state buckets and legacy abbreviated AWS types", () => {
     "aws:s3/bucketObjectv2:BucketObjectv2", "aws:s3/bucketPolicy:BucketPolicy"]) {
     assert.equal(awsIconFor(type), "/icons/aws/s3.svg", type);
   }
-  assert.equal(awsIconFor("aws:cloudwatch:EventRule"), "/icons/aws/eventbridge.svg");
+  assert.equal(awsIconFor("aws:cloudwatch:EventRule"), "/icons/aws/eventbridge-rule.svg");
   assert.equal(awsIconFor("aws:apigatewayv2:Authorizer", "jwt"), "/icons/aws/api-gateway-jwt.svg");
   assert.equal(awsIconFor("aws:apigatewayv2:Authorizer"), "/icons/aws/api-gateway.svg");
   const shortened = {
