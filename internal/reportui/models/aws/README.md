@@ -19,7 +19,7 @@ For engraved certificate icons, use one shared accent glass material for the fra
 | `cognito.glb` | Classic Rotary user directory with 34 frosted cards, a raised ruby profile and curved glass supports | `9e0a61b6565368cbe8a59f3d41c5306cd7080fd8aa551ee2163fa427f3be6b27` |
 | `cloudwatch.glb` | Raspberry glass ticker with recessed dots and message lines in darker ivory glass | `3fb61a297bf02dae3f3769ff5ba1d9842e636542d32a8bcc9470b01c337fe0d4` |
 | `acm.glb` | Engraved glass TLS certificate with a sapphire frame, raised TLS letters and ribbon seal | `1ad620958e9a3a65958274ca39eb0236a62ef83c0805a3003b5bb0a8abb43152` |
-| `iam-role.glb` | Male bust with swept chestnut hair, graphite glass jacket and ivory shirt | `10369afbb9aa245e4d52563831f081a39e0b174b3d52985b93169c4aa3137c4f` |
+| `iam-role.glb` | Glass bust with a honey-amber face, chestnut hair and smoky blue jacket | `f57415239910a9a7b1e69a3f6c40557759502a9db59ee0657b83bcaff5b933d4` |
 | `iam-policy.glb` | Ruby certificate with a person silhouette extending below the frame and a ribbon | `69831b16cf89e2941bbdac98151611cf0f9156ac2eeb351fca603bb7d105bd02` |
 | `acm-validation.glb` | ACM certificate validation plaque with emerald frame, ACM and matching ribbon | `8a9454a3ac81a57e2fb8060d4dbb2da366fd297db96eeda13bc02f0d9c3bac90` |
 | `api-gateway-domain-name.glb` | Faceted amethyst hostname sign with recessed www lettering on a perpendicular nickel bracket | `499e30c3147f09fc7c47e4c01e662fc101e98201c92c671d49521c76f3dc7a1a` |

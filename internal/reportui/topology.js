@@ -84,12 +84,28 @@
     const center = leaves.length ? leafTile(leaves) : null;
     const tiles = center ? [center] : [];
     let height = leaves.length ? 1 : 0;
+    const plans = branches.map(planBranch);
+    // Fit the branching families around a common inner circle. Wider families
+    // take a larger angle instead of being pushed to a distant equal-width slot.
+    const padded = plans.map(plan=>plan.radius+branchGap/2);
+    let inner = center ? center.radius+branchGap/2 : 0;
+    const halfAngle = (radius,innerRadius)=>Math.asin(radius/(innerRadius+radius));
+    const angleSum = innerRadius=>padded.reduce((sum,r)=>sum+halfAngle(r,innerRadius),0);
+    if (angleSum(inner)>Math.PI) {
+      let low=inner, high=Math.max(...padded)*branches.length;
+      for (let i=0;i<32;i++) {
+        const mid=(low+high)/2;
+        if (angleSum(mid)>Math.PI) low=mid;
+        else high=mid;
+      }
+      inner=high;
+    }
+    const slack = branches.length ? (2*Math.PI-2*angleSum(inner))/branches.length : 0;
+    let angle = Math.PI;
     for (const [index,child] of branches.entries()) {
-      const plan = planBranch(child);
-      const angle = Math.PI + 2*Math.PI*index/branches.length;
-      const inner = center ? center.radius+branchGap+plan.radius : 0;
-      const outer = branches.length>1 ? (plan.radius+branchGap/2)/Math.sin(Math.PI/branches.length) : 0;
-      const distance = Math.max(inner,outer);
+      const plan=plans[index], half=halfAngle(padded[index],inner);
+      if (index) angle+=halfAngle(padded[index-1],inner)+slack+half;
+      const distance=branches.length===1 && !center ? 0 : inner+padded[index];
       tiles.push({members:[child],offsets:[[0,0]],radius:tileRadius,
         x:distance*Math.cos(angle),z:distance*Math.sin(angle),plan});
       height = Math.max(height,1+plan.height);

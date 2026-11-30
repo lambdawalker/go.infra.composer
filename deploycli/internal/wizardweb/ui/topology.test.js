@@ -713,3 +713,17 @@ test("traces recorded dependencies across roots and retains change ancestors", (
   assert.deepEqual(tracePairs(items,byKey.get("key"),"in"),[["worker","key"]]);
   assert.deepEqual([...previewKeys(items,byKey)],["worker","app"]);
 });
+
+test("a wide family stays close to the smaller branches around the host", () => {
+  const inventory=[{key:"host"}];
+  for(let i=0;i<12;i++){
+    const key="branch"+i;
+    inventory.push({key,parent:"host"});
+    for(let j=0;j<(i===0?24:1);j++)inventory.push({key:key+"-"+j,parent:key});
+  }
+  const [host]=layoutArtifacts(inventory);
+  const [wide,...others]=host.children;
+  const nearest=Math.min(...others.map(n=>Math.hypot(n.shelf.x-wide.shelf.x,n.shelf.z-wide.shelf.z)));
+  const radii=(wide.children[0].shelf.width+others[0].children[0].shelf.width)/2;
+  assert.ok(nearest>=radii && nearest<radii*1.5);
+});
