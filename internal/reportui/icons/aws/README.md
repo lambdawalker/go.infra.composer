@@ -10,7 +10,7 @@ The clevis and pin is custom artwork for API Gateway integrations.
 The sealed manuscript is custom artwork for Secrets Manager secret versions.
 The sextant is custom artwork for API Gateway v2 routes.
 The other fourteen SVGs are AWS service icons downloaded from
-[AWS Fundamentals](https://awsfundamentals.com/aws-icons), which identifies the
+[AWS Icons](https://aws-icons.com/), which identifies the
 [AWS Architecture Icons](https://aws.amazon.com/architecture/icons/) package as
 their source. The artwork is owned by Amazon Web Services, Inc.; consult AWS's
 icon terms before reusing it elsewhere.
