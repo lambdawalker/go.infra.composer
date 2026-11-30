@@ -14,7 +14,7 @@ For engraved certificate icons, use one shared accent glass material for the fra
 | `cognito-user-pool-client.glb` | Stepped red certificate with a person silhouette and open gear | `ed5e2ddebaa62fe332b48d7dc297c8bfa9d7fb3e69b33279080528e58b89f03c` |
 | `api-gateway-stage.glb` | Tall nickel direction pole with engraved dev, qa and prod glass signs | `6b207cb21d685d2d2524410c5c6853b05d453a64fd6e3bbb1f205db1b776885a` |
 | `ses.glb` | Engraved glass sender certificate with a red frame, envelope and ribbon | `ecbcac3577781c262d2dfc8b871b2d8ca3193daefe63031e2eee057bd73d171f` |
-| `secret-version.glb` | Scratched rose glass manuscript with translucent garnet edges, a woven teal binding and ruby wax seal | `8aa791cff37ed8fb62408ee5ac6bb43731b1ab61fad4827a4790a626b91` |
+| `secret-version.glb` | Scratched rose glass manuscript with translucent garnet edges, a woven teal binding and ruby wax seal | `f509c40ff65ad652e41d75ae2b324b55d211a77dd8f7f795e8f6e195fa516027` |
 | `secretsmanager.glb` | Ruby glass vault with an exterior three-spoke handle and a frosted cyan secret cartridge | `08d6459a618833bdde5456f31edc57ae554d5678117a511757a858b5a5905323` |
 | `eventbridge.glb` | Raspberry-glass fork with two queued entry envelopes and an amber envelope midway along each of two exits | `2b672d321d00a78a6e14df64b31c6f81c647a89087c868239d6c51278d880431` |
 | `cognito.glb` | Classic Rotary user directory with 34 frosted cards, a raised ruby profile and curved glass supports | `cc5b8d544c475bb379971ab0116062a1de2a4f3978592b6bab4b619ed4eb0c02` |

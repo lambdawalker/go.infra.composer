@@ -704,7 +704,18 @@
           const extent=Math.max(size.x,size.y,size.z);
           if(!Number.isFinite(extent)||extent<=0)throw Error("Empty model");
           centered.position.copy(bounds.getCenter(new T.Vector3())).multiplyScalar(-1);
-          gltf.scene.traverse(object=>{if(object.isMesh)object.castShadow=true;});
+          gltf.scene.traverse(object=>{
+            if(!object.isMesh)return;
+            object.castShadow=true;
+            if(!path.startsWith("/models/aws/"))return;
+            for(const m of Array.isArray(object.material)?object.material:[object.material]){
+              if(!(m.transmission>0)||!m.emissive||m.emissive.getHex()!==0)continue;
+              // Keep the service pigment legible against a dark editor backdrop.
+              // Use a small color floor only for strongly pigmented glass.
+              const c=m.color,high=Math.max(c.r,c.g,c.b),low=Math.min(c.r,c.g,c.b);
+              if(high-low>high*.45)m.emissive.copy(c).multiplyScalar(.12);
+            }
+          });
           const displaySize=path==="/models/aws/eventbridge.glb"?1.98:1.7;
           centered.add(gltf.scene);template.add(centered);template.scale.setScalar(displaySize/extent);
           template.position.y=-.895+size.y*displaySize/(2*extent);
