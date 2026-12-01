@@ -38,15 +38,19 @@ func (c providerCredentials) fields() []wizardweb.Field {
 	return []wizardweb.Field{
 		{
 			Name: cloudflareField, Group: "Credentials", Label: "Cloudflare API token", Kind: "password",
-			Saved: c.configured(cloudflareField),
+			Saved: c.Cloudflare != "",
 			Help:  "Used for Cloudflare DNS. Leave blank to keep the existing credential.",
 		},
 		{
 			Name: githubField, Group: "Credentials", Label: "GitHub token", Kind: "password",
-			Saved: c.configured(githubField),
+			Saved: c.GitHub != "",
 			Help:  "Used for GitHub deployment setup. Leave blank to keep the existing credential or sign in with GitHub CLI.",
 		},
 	}
+}
+
+func (c providerCredentials) savedFields() map[string]bool {
+	return map[string]bool{cloudflareField: c.Cloudflare != "", githubField: c.GitHub != ""}
 }
 
 func (c providerCredentials) configured(field string) bool {

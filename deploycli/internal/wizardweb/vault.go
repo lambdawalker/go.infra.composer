@@ -47,27 +47,20 @@ func (s *Session) VaultPassphrase(ctx context.Context, create ...bool) (string, 
 		}
 	}
 	creating := len(create) > 0 && create[0]
-	label := "Unlock local vault"
+	var passphrase string
+	var err error
 	if creating {
-		label = "Create local vault password"
-		s.Note("Choose a password to protect deployment credentials on this computer. This is separate from the Pulumi stack passphrase. Keep it for future runs.")
+		passphrase, err = s.AskPassphrasePair(ctx, "Create local vault password",
+			"Keep this password to unlock saved deployment credentials. The Pulumi stack has its own passphrase.", "Create vault")
+	} else {
+		passphrase, err = s.Ask(ctx, Prompt{Kind: "secret", Label: "Unlock local vault"})
 	}
-	passphrase, err := s.Ask(ctx, Prompt{Kind: "secret", Label: label})
 	if err != nil {
 		return "", err
 	}
 	passphrase = strings.TrimSpace(passphrase)
 	if passphrase == "" {
 		return "", errors.New("vault passphrase required")
-	}
-	if creating {
-		confirmation, err := s.Ask(ctx, Prompt{Kind: "secret", Label: "Confirm new vault password"})
-		if err != nil {
-			return "", err
-		}
-		if strings.TrimSpace(confirmation) != passphrase {
-			return "", errors.New("vault passwords do not match; no vault was created; return to Actions and try again")
-		}
 	}
 	var salt [16]byte
 	if _, err := rand.Read(salt[:]); err != nil {
@@ -87,6 +80,16 @@ func (s *Session) VaultPassphrase(ctx context.Context, create ...bool) (string, 
 	s.protect(passphrase)
 	s.touchVault()
 	return passphrase, nil
+}
+
+// AskPassphrasePair asks for a passphrase and its confirmation in one modal.
+// Only the validated passphrase leaves the prompt handler.
+func (s *Session) AskPassphrasePair(ctx context.Context, label, message, submitLabel string) (string, error) {
+	answer, err := s.ask(ctx, Prompt{Kind: "passphrase-pair", Label: label, Message: message, SubmitLabel: submitLabel})
+	if answer.Value == nil {
+		return "", err
+	}
+	return *answer.Value, err
 }
 
 // touchVault starts or extends the deadline. The caller holds the mutex.
@@ -168,8 +171,12 @@ func (s *Session) ForgetVault() {
 	}
 	if s.vault.unlocked != nil {
 		close(s.vault.unlocked)
-		s.view.Revision++
 	}
 	clear(s.vault.verifier)
 	s.vault = vaultSession{}
+	s.savedPasswords = nil
+	for i := range s.view.SettingsFields {
+		s.view.SettingsFields[i].Saved = false
+	}
+	s.view.Revision++
 }

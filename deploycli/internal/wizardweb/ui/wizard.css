@@ -125,6 +125,18 @@ form .button { justify-self: start; }
 .settings-group[data-group="Project inputs"] .field-help,
 .settings-group[data-group="Project inputs"] .field-error { grid-column: 2; }
 .settings-field label { font-weight: 600; }
+.settings-label { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
+.vault-saved-ribbon {
+  display: inline-block; padding: 2px 11px 2px 7px; border-left: 2px solid #80c491;
+  background: #225b40; color: #e0ffec; font-size: .7rem; font-weight: 650; line-height: 1.4;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 5px) 50%, 100% 100%, 0 100%);
+}
+:root[data-theme="light"] .vault-saved-ribbon { border-left-color: #238057; background: #d5efdf; color: #17633f; }
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) .vault-saved-ribbon { border-left-color: #238057; background: #d5efdf; color: #17633f; }
+}
+.passphrase-pair-form .problem { margin: 0; }
+.passphrase-tools { justify-content: flex-end; }
 .settings-field input[readonly] { background: var(--page); color: var(--hint); }
 .settings-field [aria-invalid="true"] { border-color: var(--red); }
 .field-help, .field-error { font-size: .84rem; color: var(--hint); overflow-wrap: anywhere; }

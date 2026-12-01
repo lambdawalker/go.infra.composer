@@ -126,7 +126,11 @@ function renderVaultLock(locked) {
     resetCountdown();
     window.renderEnvironmentMenu?.(null);
     renderDeploymentDirectories({});
-    document.querySelectorAll('#wizard input[type="password"], #preview-workspace input[type="password"]').forEach(field => { field.value = ""; });
+    document.querySelectorAll('#wizard input[type="password"], #preview-workspace input[type="password"], #interaction [data-passphrase]').forEach(field => {
+      field.value = "";
+      field.type = "password";
+    });
+    if (current?.prompt?.kind === "passphrase-pair") panelKey = "";
     window.setWizardDialog?.("vault");
     input.focus();
   } else {
@@ -257,7 +261,7 @@ async function answer(prompt, value, action) {
   const controls = document.querySelectorAll("#interaction button, #prompt-actions button");
   controls.forEach((control) => { control.disabled = true; });
   try {
-    const payload = prompt.kind === "form" ? {id: prompt.id, values: value, action} : {id: prompt.id, value};
+    const payload = ["form", "passphrase-pair"].includes(prompt.kind) ? {id: prompt.id, values: value, action} : {id: prompt.id, value};
     const response = await post("/api/answer", payload);
     if (!response.ok && response.status !== 409) throw new Error("The wizard couldn’t accept this response.");
     await refresh();
@@ -310,6 +314,89 @@ function renderSingleInput(container, prompt) {
   });
   container.append(form);
   field.focus();
+}
+
+const passphraseOnsets = "b c d f g h j k l m n p r s t v w z bl br cl cr dr fl fr gl gr pl pr sk sl st tr tw".split(" ");
+const passphraseVowels = "a e i o u ai ea oo".split(" ");
+const passphraseCodas = "b c d f g k l m n p r s t v ck nd nt sh st th".split(" ");
+
+function generatePassphrase() {
+  const random = new Uint16Array(1);
+  const pick = parts => {
+    const limit = Math.floor(65536 / parts.length) * parts.length;
+    do {
+      crypto.getRandomValues(random);
+    } while (random[0] >= limit);
+    return parts[random[0] % parts.length];
+  };
+  // Use independent syllable parts and reject biased samples, as in the Android wizard.
+  return Array.from({length: 25}, () => pick(passphraseOnsets) + pick(passphraseVowels) + pick(passphraseCodas)).join(" ");
+}
+
+function renderPassphrasePair(container, prompt) {
+  const form = node("form", "", "passphrase-pair-form");
+  const addField = (id, title) => {
+    const row = node("div", "", "settings-field");
+    const label = node("label", title);
+    label.htmlFor = id;
+    const input = node("input");
+    input.id = id;
+    input.type = "password";
+    input.required = true;
+    input.maxLength = 4096;
+    input.autocomplete = "new-password";
+    input.spellcheck = false;
+    input.dataset.passphrase = "";
+    row.append(label, input);
+    form.append(row);
+    return input;
+  };
+  const passphrase = addField("new-passphrase", "Passphrase");
+  const confirmation = addField("confirm-passphrase", "Confirm passphrase");
+  const tools = node("div", "", "buttons passphrase-tools");
+  const generate = button("Generate passphrase", "outline small");
+  const reveal = button("Show passphrases", "outline small");
+  reveal.setAttribute("aria-controls", "new-passphrase confirm-passphrase");
+  reveal.setAttribute("aria-pressed", "false");
+  tools.append(generate, reveal);
+  const error = node("p", "", "problem");
+  error.id = "passphrase-error";
+  error.setAttribute("role", "alert");
+  error.hidden = true;
+  confirmation.setAttribute("aria-describedby", error.id);
+  form.append(tools, error);
+  const showError = message => {
+    error.textContent = message;
+    error.hidden = !message;
+    if (message) confirmation.setAttribute("aria-invalid", "true");
+    else confirmation.removeAttribute("aria-invalid");
+  };
+  generate.addEventListener("click", () => {
+    passphrase.value = confirmation.value = generatePassphrase();
+    showError("");
+  });
+  reveal.addEventListener("click", () => {
+    const visible = passphrase.type === "password";
+    passphrase.type = confirmation.type = visible ? "text" : "password";
+    reveal.textContent = visible ? "Hide passphrases" : "Show passphrases";
+    reveal.setAttribute("aria-pressed", String(visible));
+  });
+  form.addEventListener("input", () => showError(""));
+  addSubmit(form, prompt.submitLabel);
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+    const value = passphrase.value.trim();
+    const repeated = confirmation.value.trim();
+    if (!value || value !== repeated) {
+      showError(!value ? "Enter a passphrase." : "The passphrases do not match.");
+      (!value ? passphrase : confirmation).focus();
+      return;
+    }
+    passphrase.value = confirmation.value = "";
+    answer(prompt, {passphrase: value, confirmation: repeated});
+  });
+  container.append(form);
+  passphrase.focus();
 }
 
 function renderTeardown(container, prompt) {
@@ -405,6 +492,15 @@ function updateActionTarget(view) {
   get("action-target-hint").hidden = !needsTarget;
 }
 
+function settingsLabel(field, id) {
+  const label = node("label", field.label);
+  label.htmlFor = id;
+  if (!field.saved) return label;
+  const row = node("div", "", "settings-label");
+  row.append(label, node("span", "Saved in vault", "vault-saved-ribbon"));
+  return row;
+}
+
 function renderSettings(container, prompt) {
   const form = node("form", "", "wide-form settings-form");
   form.noValidate = true;
@@ -422,8 +518,6 @@ function renderSettings(container, prompt) {
     const row = node("div", "", "settings-field");
     row.dataset.field = field.name;
     const id = "setting-" + index;
-    const label = node("label", field.label);
-    label.htmlFor = id;
     let control;
     if (field.kind === "select" || field.options?.length) {
       control = node("select");
@@ -449,7 +543,7 @@ function renderSettings(container, prompt) {
     } else {
       control.name = field.name;
     }
-    row.append(label, control);
+    row.append(settingsLabel(field, id), control);
     const descriptions = [];
     if (field.help) {
       const help = node("div", field.help, "field-help");
@@ -626,9 +720,7 @@ function renderStandbyWorkspace(view) {
           }
           const row = node("div", "", "settings-field");
           row.dataset.field = field.name;
-          const label = node("label", field.label);
           const id = "standby-setting-" + index;
-          label.htmlFor = id;
           let control;
           if (field.kind === "select" || field.options?.length) {
             control = node("select");
@@ -648,7 +740,7 @@ function renderStandbyWorkspace(view) {
           }
           control.id = id;
           control.disabled = true;
-          row.append(label, control);
+          row.append(settingsLabel(field, id), control);
           if (field.help) row.append(node("div", field.help, "field-help"));
           if (field.action) {
             const action = button(field.action.label, "outline small");
@@ -767,6 +859,8 @@ function renderPrompt(view) {
     renderSettings(content, prompt);
   } else if (prompt.kind === "teardown") {
     renderTeardown(content, prompt);
+  } else if (prompt.kind === "passphrase-pair") {
+    renderPassphrasePair(content, prompt);
   } else if (prompt.kind === "confirm") {
     for (const option of prompt.options) {
       const control = button(option.label, option.value === "yes" ? "primary" : "outline");

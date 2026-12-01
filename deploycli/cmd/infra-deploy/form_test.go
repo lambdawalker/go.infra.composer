@@ -72,10 +72,11 @@ func TestAcceptedSettingsKeepSubmittedAndResolvedFields(t *testing.T) {
 	}
 	f := deploymentForm{
 		project: "demo", target: Settings{Environment: "dev", Profile: "default", Region: "us-east-2"},
-		profiles:    []wizardweb.Option{{Value: "default", Label: "default"}},
-		inputs:      spec.inputFlags(flag.NewFlagSet("test", flag.ContinueOnError)),
-		defaults:    map[string]string{"Sender": "old", "Domain": "old.example.test"},
-		credentials: providerCredentials{Cloudflare: "stored-secret"},
+		profiles:         []wizardweb.Option{{Value: "default", Label: "default"}},
+		inputs:           spec.inputFlags(flag.NewFlagSet("test", flag.ContinueOnError)),
+		defaults:         map[string]string{"Sender": "old", "Domain": "old.example.test"},
+		credentials:      providerCredentials{Cloudflare: "stored-secret"},
+		vaultCredentials: providerCredentials{Cloudflare: "stored-secret"},
 	}
 	values := map[string]string{
 		"profile": "default", "region": "us-east-2", "account": "auto", "backend": "s3://example/state",
