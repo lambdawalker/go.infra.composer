@@ -45,6 +45,24 @@ func TestCredentialStorageAndFormMask(t *testing.T) {
 	}
 }
 
+func TestProviderCredentialMarkersTrackOnlyVaultValues(t *testing.T) {
+	t.Setenv("CLOUDFLARE_API_TOKEN", "environment-only-token")
+	form := deploymentForm{vaultCredentials: providerCredentials{GitHub: "saved-token"}}
+	form.credentials = form.vaultCredentials
+	if !form.credentials.configured(cloudflareField) {
+		t.Fatal("environment token was not available for deployment")
+	}
+	form.credentials.takeFormValues(map[string]string{cloudflareField: "unsaved-replacement"})
+	for _, field := range form.acceptedFields(nil) {
+		if field.Name == cloudflareField && field.Saved {
+			t.Fatal("environment or draft value was presented as saved")
+		}
+		if field.Name == githubField && (!field.Saved || field.Value != "") {
+			t.Fatal("vault value did not get a marker or was exposed")
+		}
+	}
+}
+
 func TestProviderCredentialsAreScopedToTheirCommands(t *testing.T) {
 	t.Setenv("CLOUDFLARE_API_TOKEN", "")
 	t.Setenv("GH_TOKEN", "")

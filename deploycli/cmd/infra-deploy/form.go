@@ -13,19 +13,20 @@ import (
 )
 
 type deploymentForm struct {
-	project, action string
-	root            string
-	canConfigureSSO bool
-	target, saved   Settings
-	profiles        []wizardweb.Option
-	canCreateBucket bool
-	memory          int
-	hasMemory       bool
-	github          *githubOptions
-	configureGitHub bool
-	inputs          featureInputs
-	defaults        map[string]string
-	credentials     providerCredentials
+	project, action  string
+	root             string
+	canConfigureSSO  bool
+	target, saved    Settings
+	profiles         []wizardweb.Option
+	canCreateBucket  bool
+	memory           int
+	hasMemory        bool
+	github           *githubOptions
+	configureGitHub  bool
+	inputs           featureInputs
+	defaults         map[string]string
+	credentials      providerCredentials
+	vaultCredentials providerCredentials
 }
 
 func (f *deploymentForm) collect(ctx context.Context, issues map[string]string, check func(Settings) (string, error)) error {
@@ -84,7 +85,6 @@ func (f *deploymentForm) collect(ctx context.Context, issues map[string]string, 
 		for i := range fields {
 			field := &fields[i]
 			if field.Kind == "password" {
-				field.Saved = f.credentials.configured(field.Name)
 				continue
 			}
 			if value, ok := replies[field.Name]; ok {
@@ -180,7 +180,7 @@ func (f deploymentForm) fields() []wizardweb.Field {
 	if f.github != nil {
 		fields = append(fields, f.github.formFields(f.action == "github-setup", f.configureGitHub)...)
 	}
-	return append(fields, f.credentials.fields()...)
+	return append(fields, f.vaultCredentials.fields()...)
 }
 
 // acceptedFields keeps the submitted inputs visible after the form closes.

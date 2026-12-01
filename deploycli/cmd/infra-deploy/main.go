@@ -152,19 +152,9 @@ func vault(ctx context.Context, path, pass string) (string, error) {
 		defer clear(plain)
 		return string(plain), nil
 	}
-	pulumiPass, e := wizard(ctx).secret("Pulumi passphrase (use the existing passphrase for an existing stack):")
+	pulumiPass, e := wizard(ctx).pulumiPassphrase()
 	if e != nil {
 		return "", e
-	}
-	if pulumiPass == "" {
-		return "", errors.New("Pulumi passphrase required")
-	}
-	again, e := wizard(ctx).secret("Confirm Pulumi passphrase:")
-	if e != nil {
-		return "", e
-	}
-	if again != pulumiPass {
-		return "", errors.New("passphrases differ")
 	}
 	nonce := make([]byte, g.NonceSize())
 	if _, e = rand.Read(nonce); e != nil {
@@ -487,6 +477,15 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 					return err
 				}
 				vaultPassphrase, e = ui.browser.VaultPassphrase(ctx, create)
+				if e == nil {
+					selected := ui.browser.Environment()
+					if cli.spec.validEnvironment(selected) {
+						path := filepath.Join(root, ".deploy", "environments", selected, "credentials.bin")
+						if credentials, err := readCredentials(path, vaultPassphrase); err == nil {
+							ui.browser.SetPasswordSaved(credentials.savedFields())
+						}
+					}
+				}
 			} else {
 				vaultPassphrase, e = ui.secret("Local vault passphrase")
 			}
@@ -691,10 +690,7 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 		defer restorePassphrase()
 		if ui.browser != nil {
 			ui.browser.Protect(pass, credentials.Cloudflare, credentials.GitHub)
-			ui.browser.SetPasswordSaved(map[string]bool{
-				cloudflareField: credentials.configured(cloudflareField),
-				githubField:     credentials.configured(githubField),
-			})
+			ui.browser.SetPasswordSaved(credentials.savedFields())
 		}
 	}
 	if *action == wizardweb.DriftAction {
@@ -758,7 +754,7 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 			project: projectName, action: *action, root: root, saved: saved, profiles: profiles, canConfigureSSO: profileSetupTerminal(),
 			target:          Settings{Version: 1, Environment: *env, Profile: *profile, Region: *region, Account: *account, Backend: *backend},
 			canCreateBucket: canCreateBucket, memory: *memory, hasMemory: cli.spec.Memory != 0,
-			credentials: credentials,
+			credentials: credentials, vaultCredentials: credentials,
 		}
 		if form.target.Profile == "" {
 			form.target.Profile = profileDefault
@@ -977,6 +973,9 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 	if submittedCredentials != credentials {
 		if err := saveCredentials(credentialPath, vaultPassphrase, submittedCredentials); err != nil {
 			return fmt.Errorf("save provider credentials: %w", err)
+		}
+		if ui.browser != nil {
+			ui.browser.SetPasswordSaved(submittedCredentials.savedFields())
 		}
 	}
 	vaultPassphrase = ""

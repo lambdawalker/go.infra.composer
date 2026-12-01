@@ -131,41 +131,37 @@ func TestCreateVaultPasswordInBrowser(t *testing.T) {
 				done := make(chan result, 1)
 				go func() { pass, err := session.VaultPassphrase(ctx, true); done <- result{pass, err} }()
 				synctest.Wait()
-				first := session.view.Prompt
-				if first == nil || first.Kind != "secret" || first.Label != "Create local vault password" {
-					t.Fatal("missing create password prompt")
+				prompt := session.view.Prompt
+				if prompt == nil || prompt.Kind != "passphrase-pair" || prompt.Label != "Create local vault password" || prompt.SubmitLabel != "Create vault" {
+					t.Fatal("missing combined create password prompt")
 				}
 				password := "new-test-password"
-				if !session.answer(first.ID, reply{Value: &password}) {
-					t.Fatal("password rejected")
-				}
-				synctest.Wait()
-				confirmation := session.view.Prompt
-				if confirmation == nil || confirmation.Kind != "secret" || confirmation.Label != "Confirm new vault password" {
-					t.Fatal("missing confirmation")
-				}
-				raw, _ := json.Marshal(session.view)
-				if strings.Contains(string(raw), password) {
-					t.Fatal("password leaked into view")
-				}
-				if session.vault.passphrase != "" {
-					t.Fatal("cached before confirmation")
+				if scenario == "mismatch" {
+					if session.answer(prompt.ID, reply{Values: map[string]string{"passphrase": password, "confirmation": "different"}}) {
+						t.Fatal("mismatched confirmation was accepted")
+					}
+					if session.view.Prompt == nil || session.view.Prompt.ID != prompt.ID || session.vault.passphrase != "" {
+						t.Fatal("mismatch dismissed the prompt or cached a password")
+					}
+					raw, _ := json.Marshal(session.view)
+					if strings.Contains(string(raw), password) {
+						t.Fatal("rejected password leaked into view")
+					}
 				}
 				if scenario == "cancel" {
 					cancel()
-				} else {
-					answer := password
-					if scenario == "mismatch" {
-						answer = "different"
-					}
-					session.answer(confirmation.ID, reply{Value: &answer})
-				}
-				got := <-done
-				if scenario != "match" {
-					if got.err == nil || session.vault.passphrase != "" {
-						t.Fatal("failed setup cached password")
+					if got := <-done; got.err == nil || session.vault.passphrase != "" {
+						t.Fatal("cancelled setup cached a password")
 					}
 					return
+				}
+				if !session.answer(prompt.ID, reply{Values: map[string]string{"passphrase": password, "confirmation": password}}) {
+					t.Fatal("matching passphrases rejected")
+				}
+				got := <-done
+				raw, _ := json.Marshal(session.snapshot())
+				if strings.Contains(string(raw), password) {
+					t.Fatal("accepted password leaked into view")
 				}
 				if got.err != nil || got.pass != password {
 					t.Fatal(got.err)
