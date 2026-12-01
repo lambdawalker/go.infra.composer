@@ -103,6 +103,15 @@
 .preview-workspace .editor-panel #panel form {max-width:none}
 .preview-workspace #inputs-panel #panel .panel-heading {position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;padding:0;border:0}
 .preview-workspace #inputs-panel #panel .panel-body {padding-top:0}
+.preview-workspace .deployment-directories {margin:0 0 14px;border:1px solid var(--line);border-radius:6px;background:var(--elevated)}
+.preview-workspace .deployment-directories summary {padding:11px 12px;cursor:pointer;font-size:13px;font-weight:650}
+.preview-workspace .deployment-directories ul {margin:0;padding:0 12px;list-style:none}
+.preview-workspace .deployment-directories li {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;padding:9px 0;border-top:1px solid var(--line)}
+.preview-workspace .deployment-directories :is(strong,code,small) {display:block}
+.preview-workspace .deployment-directories strong {font-size:12px}
+.preview-workspace .deployment-directories code {margin:3px 0;overflow-wrap:anywhere;font-size:11px}
+.preview-workspace .deployment-directories small {color:var(--muted);font-size:11px}
+.preview-workspace .deployment-directories [role="status"] {margin:0 12px 10px;font-size:12px}
 .preview-workspace .standby-note {margin:0 0 12px;color:var(--muted);font-size:11px}
 .preview-workspace .standby-form {width:100%;gap:12px}
 .preview-workspace .standby-form .settings-group {padding:10px 12px 12px;border-radius:5px;gap:10px 12px}

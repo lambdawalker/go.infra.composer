@@ -215,6 +215,8 @@ func (s *Session) handler(host, key string) http.Handler {
 			s.topologyPreferences(w, r)
 		case r.Method == http.MethodGet && r.URL.Path == "/api/deployment-history/report":
 			s.downloadHistoryReport(w, r)
+		case r.Method == http.MethodPost && r.URL.Path == "/api/deployment-directories/open":
+			s.openDeploymentDirectory(w, r)
 		case r.Method == http.MethodGet && r.URL.Path == "/api/state":
 			current := s.snapshot()
 			after, _ := strconv.ParseUint(r.URL.Query().Get("after"), 10, 64)

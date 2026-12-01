@@ -17,8 +17,9 @@ func TestEnvironmentSelectionOnlyChangesTheIdleTarget(t *testing.T) {
 			return EnvironmentTarget{}, errors.New("Invalid target")
 		}
 		return EnvironmentTarget{
-			Inventory: reporting.Report{Scope: reporting.Scope{Environment: "qa", Stack: "test-qa"}},
-			Fields:    []Field{{Name: "account", Value: "123456789012"}},
+			Inventory:   reporting.Report{Scope: reporting.Scope{Environment: "qa", Stack: "test-qa"}},
+			Fields:      []Field{{Name: "account", Value: "123456789012"}},
+			Directories: []DeploymentDirectory{{ID: "environment", Label: "QA records", Path: "qa"}},
 		}, nil
 	})
 	id := s.view.Revision
@@ -42,6 +43,9 @@ func TestEnvironmentSelectionOnlyChangesTheIdleTarget(t *testing.T) {
 	view := s.snapshot()
 	if view.Environment != "qa" || view.Inventory.Stack != "test-qa" || view.SettingsFields[0].Name != "account" {
 		t.Fatalf("environment view did not switch atomically: %+v", view)
+	}
+	if len(view.Folders) != 1 || view.Folders[0].Path != "qa" {
+		t.Fatalf("selected environment did not get its own folders: %+v", view.Folders)
 	}
 	if status := post("/api/answer", "secret", answer); status != http.StatusConflict {
 		t.Fatalf("stale action from before the switch returned %d", status)

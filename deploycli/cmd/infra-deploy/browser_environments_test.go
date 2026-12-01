@@ -50,6 +50,20 @@ func TestBrowserEnvironmentsUseScopedDeploymentReceipts(t *testing.T) {
 	if err != nil || target.Inventory.Scope.Environment != "qa" || target.Inventory.Scope.Stack != cli.spec.stackName(project.Name, "qa") {
 		t.Fatalf("opened target = %+v, err = %v", target.Inventory.Scope, err)
 	}
+	folders := map[string]string{}
+	for _, directory := range target.Directories {
+		folders[directory.ID] = directory.Path
+	}
+	for id, want := range map[string]string{
+		"project":     central,
+		"environment": filepath.Join(central, "environments", "qa"),
+		"vault":       filepath.Join(root, ".deploy", "environments", "qa"),
+		"reports":     filepath.Join(root, ".deploy", "reports", "qa"),
+	} {
+		if folders[id] != want {
+			t.Errorf("folder %s = %q, want %q", id, folders[id], want)
+		}
+	}
 	target, err = cli.resolveBrowserEnvironment(root, "", "new", "sandbox")
 	if err != nil || target.Inventory.Scope.Environment != "sandbox" || target.Inventory.Scope.Account != "" {
 		t.Fatalf("new target inherited a different environment: %+v, %v", target.Inventory.Scope, err)

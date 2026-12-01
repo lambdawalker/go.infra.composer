@@ -124,6 +124,7 @@ type view struct {
 	ActionOptions       []Option                 `json:"actionOptions,omitempty"`
 	ActionDefault       string                   `json:"actionDefault,omitempty"`
 	Environment         string                   `json:"environment,omitempty"`
+	Folders             []DeploymentDirectory    `json:"deploymentDirectories,omitempty"`
 	DeploymentHistory   []DeploymentHistoryEntry `json:"deploymentHistory,omitempty"`
 	Environments        []Environment            `json:"environments,omitempty"`
 	OpenEnvironments    []string                 `json:"openEnvironments,omitempty"`
@@ -623,6 +624,10 @@ func (s *Session) snapshot() view {
 	v.Visited = slices.Clone(v.Visited)
 	v.Substeps = slices.Clone(v.Substeps)
 	v.SettingsFields = cloneFields(v.SettingsFields)
+	v.Folders = slices.Clone(v.Folders)
+	for i := range v.Folders {
+		v.Folders[i].Path = s.redact(v.Folders[i].Path)
+	}
 	v.ActionOptions = slices.Clone(v.ActionOptions)
 	v.Environments = slices.Clone(v.Environments)
 	v.OpenEnvironments = slices.Clone(v.OpenEnvironments)
@@ -674,6 +679,7 @@ func (s *Session) resetForActions() {
 		Run: s.view.Run + 1, Revision: s.view.Revision + 1, Title: s.view.Title,
 		Phase: "settings", PhaseTitle: "Getting ready", Status: "running",
 		SettingsFields: s.view.SettingsFields, ActionOptions: s.view.ActionOptions, ActionDefault: s.view.ActionDefault,
+		Folders:     s.view.Folders,
 		Environment: s.view.Environment, Environments: s.view.Environments,
 		OpenEnvironments: s.view.OpenEnvironments, CanRemoveAll: s.view.CanRemoveAll,
 	}

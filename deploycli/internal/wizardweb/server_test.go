@@ -46,6 +46,37 @@ func TestInventoryExposesSafeFieldsAndClearsBetweenRuns(t *testing.T) {
 	}
 }
 
+func TestOpenDeploymentFolderRejectsUnregisteredAndStaleTargets(t *testing.T) {
+	s := newSession("test", func() {})
+	s.ConfigureEnvironments("dev", nil, false, nil)
+	s.SetDeploymentDirectories([]DeploymentDirectory{{ID: "environment", Path: t.TempDir() + "/pending"}})
+	handler := s.handler(testHost, "secret")
+	const endpoint = "/api/deployment-directories/open"
+	for _, tc := range []struct {
+		token, body string
+		want        int
+	}{
+		{"", `{"id":"environment","environment":"dev"}`, http.StatusUnauthorized},
+		{"secret", `{"id":"environment","environment":"dev","path":"/"}`, http.StatusBadRequest},
+		{"secret", `{"id":"../../","environment":"dev"}`, http.StatusNotFound},
+		{"secret", `{"id":"environment","environment":"qa"}`, http.StatusConflict},
+		{"secret", `{"id":"environment","environment":"dev"}`, http.StatusNotFound},
+	} {
+		result := request(handler, http.MethodPost, endpoint, testHost, "http://"+testHost, tc.token, tc.body)
+		if result.Code != tc.want {
+			t.Fatalf("POST %s returned %d, want %d", tc.body, result.Code, tc.want)
+		}
+	}
+	s.vault.unlocked = make(chan struct{})
+	if s.snapshot().Folders != nil {
+		t.Fatal("locked session exposed deployment folders")
+	}
+	if got := request(handler, http.MethodPost, endpoint, testHost, "http://"+testHost, "secret",
+		`{"id":"environment","environment":"dev"}`).Code; got != http.StatusConflict {
+		t.Fatalf("locked open returned %d", got)
+	}
+}
+
 func TestSettingsAndActionsSnapshotsStaySafeAcrossRuns(t *testing.T) {
 	s := newSession("test wizard", func() {})
 	s.Protect("private-token")
