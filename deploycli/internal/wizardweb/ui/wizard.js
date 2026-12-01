@@ -363,6 +363,8 @@ function renderTeardown(container, prompt) {
   container.append(form);
 }
 
+const projectActions = new Set(["deploy-index", "register-index"]);
+
 function renderActions(container, prompt) {
   const form = node("form", "", "wide-form");
   const grid = node("fieldset", "", "action-grid");
@@ -391,7 +393,7 @@ function renderActions(container, prompt) {
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     const action = new FormData(form).get("action");
-    if (current.environment && action) answer(prompt, action);
+    if (action && (current.environment || projectActions.has(action))) answer(prompt, action);
   });
   container.append(form);
 }
@@ -400,8 +402,9 @@ function updateActionTarget(view) {
   if (view?.prompt?.kind !== "actions") return;
   const submit = get("wizard-continue");
   if (!submit) return;
-  const needsTarget = !view.environment;
-  submit.disabled = needsTarget || !submit.form?.querySelector('input[name="action"]:checked') || answeringPrompt === view.prompt.id;
+  const selection = submit.form?.querySelector('input[name="action"]:checked');
+  const needsTarget = !view.environment && !projectActions.has(selection?.value);
+  submit.disabled = needsTarget || !selection || answeringPrompt === view.prompt.id;
   get("action-target-hint").hidden = !needsTarget;
 }
 

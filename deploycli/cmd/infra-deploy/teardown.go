@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/lambdawalker/go.infra.composer/deploycli/internal/wizardweb"
 )
@@ -16,9 +17,10 @@ import (
 type teardownBatchKey struct{}
 
 type teardownBatch struct {
-	project   string
-	workspace string
-	targets   map[string]Settings
+	project         string
+	workspace       string
+	vaultPassphrase string
+	targets         map[string]Settings
 }
 
 type stackTeardown struct {
@@ -112,7 +114,7 @@ func (plan stackTeardown) destroy(stack string, run func(...string) error) error
 
 // destroyAll works through the normal single-environment teardown path so each
 // entry is retired before its own stack is destroyed. The shared index is last.
-func (cli deployCLI) destroyAll(ctx context.Context, project, indexBackend string, ci bool) error {
+func (cli deployCLI) destroyAll(ctx context.Context, project, indexBackend, vaultPassphrase string, ci bool) error {
 	if ci {
 		return errors.New("all-environments teardown requires interactive confirmation")
 	}
@@ -120,6 +122,25 @@ func (cli deployCLI) destroyAll(ctx context.Context, project, indexBackend strin
 		return errors.New("this repository has no declared shared discovery stack")
 	}
 	ui := wizard(ctx)
+	root, err := os.Getwd()
+	if err != nil {
+		return err
+	}
+	name, local, central, err := cli.projectPaths(ctx, root, project, false)
+	if err != nil {
+		return err
+	}
+	var shared sharedIndexRecord
+	if cli.spec.DeploymentRegistry {
+		shared, err = cli.savedSharedIndex(central, name)
+		if err != nil {
+			return fmt.Errorf("read saved shared index: %w", err)
+		}
+		if indexBackend != "" && indexBackend != shared.Backend {
+			return errors.New("S3 backend differs from saved shared index")
+		}
+		indexBackend = shared.Backend
+	}
 	if !validBackend(indexBackend) {
 		var err error
 		indexBackend, err = ui.input("Shared discovery index S3 state URL", "", "")
@@ -130,16 +151,8 @@ func (cli deployCLI) destroyAll(ctx context.Context, project, indexBackend strin
 			return errors.New("enter the existing s3://bucket/prefix for the shared discovery index")
 		}
 	}
-	root, err := os.Getwd()
-	if err != nil {
-		return err
-	}
-	name, local, central, err := cli.projectPaths(ctx, root, project, false)
-	if err != nil {
-		return err
-	}
-	batch := &teardownBatch{project: name, workspace: local, targets: make(map[string]Settings)}
-	if ui.browser != nil {
+	batch := &teardownBatch{project: name, workspace: local, vaultPassphrase: vaultPassphrase, targets: make(map[string]Settings)}
+	if ui.browser != nil || cli.spec.DeploymentRegistry {
 		unlock, err := operationLock(filepath.Join(local, "workspace.lock"))
 		if err != nil {
 			return err
@@ -147,7 +160,7 @@ func (cli deployCLI) destroyAll(ctx context.Context, project, indexBackend strin
 		defer unlock()
 	}
 	dirs, err := os.ReadDir(filepath.Join(central, "environments"))
-	if err != nil {
+	if err != nil && !(shared.Version != 0 && errors.Is(err, os.ErrNotExist)) {
 		return fmt.Errorf("list saved environments: %w", err)
 	}
 	var environments []string
@@ -160,7 +173,13 @@ func (cli deployCLI) destroyAll(ctx context.Context, project, indexBackend strin
 			return fmt.Errorf("invalid saved environment name %q", dir.Name())
 		}
 		var saved Settings
-		b, err := os.ReadFile(filepath.Join(central, "environments", dir.Name(), "settings.json"))
+		private := filepath.Join(central, "environments", dir.Name())
+		b, err := os.ReadFile(filepath.Join(private, "settings.json"))
+		if shared.Version != 0 && errors.Is(err, os.ErrNotExist) {
+			if _, stackErr := os.Stat(filepath.Join(private, "stack.json")); errors.Is(stackErr, os.ErrNotExist) {
+				continue
+			}
+		}
 		if err != nil || json.Unmarshal(b, &saved) != nil || saved.Version != 1 || saved.Environment != dir.Name() ||
 			!validBackend(saved.Backend) || (ui.browser != nil &&
 			(!pattern(`^\d{12}$`, saved.Account) || !validRegion(saved.Region) || saved.Profile == "")) {
@@ -170,15 +189,31 @@ func (cli deployCLI) destroyAll(ctx context.Context, project, indexBackend strin
 		batch.targets[dir.Name()] = saved
 		if indexAccess.Account == "" {
 			indexAccess = saved
-		} else if indexAccess.Account != saved.Account || indexAccess.Region != saved.Region {
+		} else if indexAccess.Account != saved.Account || (shared.Version == 0 && indexAccess.Region != saved.Region) {
 			return errors.New("saved environments span multiple AWS accounts or regions; remove them individually")
 		}
 	}
 	slices.Sort(environments)
-	if len(environments) == 0 {
+	if len(environments) == 0 && shared.Version == 0 {
 		return errors.New("no saved deployment environments found")
 	}
-	indexPassphrase, err := ui.secret("Shared discovery index Pulumi passphrase")
+	var indexPassphrase string
+	if shared.Version != 0 {
+		if indexAccess.Account != "" && indexAccess.Account != shared.Account {
+			return errors.New("shared index and environments use different AWS accounts")
+		}
+		indexAccess = Settings{Profile: shared.Profile, Region: shared.Region, Account: shared.Account}
+		indexPassphrase, err = vault(ctx, filepath.Join(central, "shared", "vault.bin"), vaultPassphrase)
+		if err == nil {
+			credentials, loadErr := readCredentials(filepath.Join(central, "shared", "credentials.bin"), vaultPassphrase)
+			if loadErr != nil {
+				return loadErr
+			}
+			ctx = context.WithValue(ctx, credentialsKey{}, credentials)
+		}
+	} else {
+		indexPassphrase, err = ui.secret("Shared discovery index Pulumi passphrase")
+	}
 	if err != nil {
 		return err
 	}
@@ -199,7 +234,11 @@ func (cli deployCLI) destroyAll(ctx context.Context, project, indexBackend strin
 		return err
 	}
 	defer restoreAWS()
-	index := cli.spec.DiscoveryStack
+	index := *cli.spec.DiscoveryStack
+	if shared.Version != 0 {
+		index.Stack = shared.Stack
+		ctx = withPulumiTarget(ctx, shared.Backend, filepath.Join(central, "shared", "Pulumi.yaml"))
+	}
 	indexDir := filepath.Join(root, index.PulumiDir)
 	indexBucket, _, _ := strings.Cut(strings.TrimPrefix(indexBackend, "s3://"), "/")
 	if err := command(ctx, root, "aws", "s3api", "head-bucket", "--bucket", indexBucket, "--expected-bucket-owner", indexAccess.Account); err != nil {
@@ -212,7 +251,7 @@ func (cli deployCLI) destroyAll(ctx context.Context, project, indexBackend strin
 	if err != nil {
 		return err
 	}
-	if err := requireDiscoveryStack(raw, *index); err != nil {
+	if err := requireDiscoveryStack(raw, index); err != nil {
 		return err
 	}
 	indexPlan, err := inspectStackTeardown(ctx, indexDir, index.PulumiProject, index.Stack)
@@ -245,8 +284,10 @@ func (cli deployCLI) destroyAll(ctx context.Context, project, indexBackend strin
 			return err
 		}
 		ctx = context.WithValue(ctx, teardownBatchKey{}, batch)
-	} else if err := ui.deliberate("Type the project name to approve all environments and index teardown", name); err != nil {
+	} else if err := ui.deliberate("Type the deployment name to approve all environments and index teardown", name); err != nil {
 		return err
+	} else if cli.spec.DeploymentRegistry {
+		ctx = context.WithValue(ctx, teardownBatchKey{}, batch)
 	}
 	for _, environment := range environments {
 		ui.note("Removing environment " + environment)
@@ -269,7 +310,7 @@ func (cli deployCLI) destroyAll(ctx context.Context, project, indexBackend strin
 	if err != nil {
 		return err
 	}
-	if err := requireDiscoveryStack(raw, *index); err != nil {
+	if err := requireDiscoveryStack(raw, index); err != nil {
 		return err
 	}
 	indexPlan, err = inspectStackTeardown(indexCtx, indexDir, index.PulumiProject, stack)
@@ -277,9 +318,16 @@ func (cli deployCLI) destroyAll(ctx context.Context, project, indexBackend strin
 		return err
 	}
 	ui.phase("apply", "Remove shared discovery index")
-	return indexPlan.destroy(stack, func(args ...string) error {
+	if err := indexPlan.destroy(stack, func(args ...string) error {
 		return command(indexCtx, indexDir, append([]string{"pulumi"}, args...)...)
-	})
+	}); err != nil {
+		return err
+	}
+	if shared.Version != 0 {
+		shared.URL, shared.ExecutionARN, shared.AppliedAt = "", "", time.Time{}
+		return saveDeploymentJSON(filepath.Join(central, "shared", "index.json"), shared)
+	}
+	return nil
 }
 
 func requireDiscoveryStack(raw []byte, index discoveryStackSpec) error {

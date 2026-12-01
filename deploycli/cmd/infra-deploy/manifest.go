@@ -22,6 +22,7 @@ type manifest struct {
 	Repository           string
 	Feature              string
 	DefaultProject       string
+	DeploymentRegistry   bool
 	PulumiProject        string
 	PulumiDir            string
 	StackPrefix          string

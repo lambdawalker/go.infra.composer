@@ -12,7 +12,11 @@ import (
 // Errors are not evidence that a vault is absent.
 func newBrowserVault(root, legacy string) (bool, error) {
 	found := false
-	for _, dir := range []string{filepath.Join(root, ".deploy"), legacy} {
+	dirs := []string{legacy}
+	if root != "" {
+		dirs = append(dirs, filepath.Join(root, ".deploy"))
+	}
+	for _, dir := range dirs {
 		if _, err := os.Stat(dir); os.IsNotExist(err) {
 			continue
 		} else if err != nil {

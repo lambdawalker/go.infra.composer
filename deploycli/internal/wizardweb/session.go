@@ -338,7 +338,8 @@ func (s *Session) answer(id uint64, answer reply) bool {
 		return false
 	}
 	if prompt.Kind == "actions" {
-		if s.resolveEnvironment != nil && s.view.Environment == "" {
+		if s.resolveEnvironment != nil && s.view.Environment == "" &&
+			(answer.Value == nil || (*answer.Value != "deploy-index" && *answer.Value != "register-index")) {
 			return false
 		}
 		if answer.Value == nil || *answer.Value == ProjectTeardownAction || !slices.ContainsFunc(prompt.Options, func(option Option) bool {

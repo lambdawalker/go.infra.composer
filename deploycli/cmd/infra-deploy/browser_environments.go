@@ -42,7 +42,7 @@ func (cli deployCLI) browserEnvironments(root, requestedProject string) ([]wizar
 		return nil, err
 	}
 	composerDir := filepath.Join(home, ".infra-composer")
-	project := registeredProject(root, composerDir, requestedProject)
+	project := cli.spec.registeredProject(root, composerDir, requestedProject)
 	if project == "" {
 		return nil, nil
 	}
@@ -124,7 +124,7 @@ func (cli deployCLI) browserEnvironmentTarget(root, project, name string) wizard
 		Inventory: report, Source: source,
 		Drift:       cli.savedDrift(root, project, report.Scope),
 		Fields:      cli.startupSettingsFields(root, project, name, report, source),
-		History:     deploymentHistory(filepath.Join(root, ".deploy"), report.Scope),
+		History:     deploymentHistory(cli.browserDataPath(root, project), report.Scope),
 		Directories: cli.browserDeploymentDirectories(root, project, name),
 	}
 }

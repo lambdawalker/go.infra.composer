@@ -450,3 +450,32 @@ names such as `dev`, `qa` and `prod` and their OIDC trust/protection rules.
 discovery index. Its URL must be an allowlisted stack output. It runs only after
 apply; failure reports **applied, readiness failed**. The applied receipt remains
 an apply fact, not an end-to-end acceptance claim.
+
+## Named deployments
+
+Manifests can set `"DeploymentRegistry": true` to use the named-deployment
+wizard. On an unbound checkout, the wizard lists the deployments registered
+for that repository on this computer. Select an existing deployment or create
+one using the suggested repository name plus a random animal. Use
+`--project <deployment-name>` to attach explicitly or to start another
+deployment. Each name has its own stack names, even when several deployments
+share an S3 bucket.
+
+The registry is under `~/.infra-composer/_deployments/`. Deployment data is
+under `~/.infra-composer/<deployment-name>/`. The checkout holds only the
+deployment pointer and reproducible build artifacts. In the central directory,
+`environments/` holds target settings, encrypted Pulumi configuration and
+vault files, stack receipts, outputs, and discovery settings. The
+`shared/` directory holds the corresponding records for the discovery stack,
+and `reports/` holds deployment reports. GitHub setup records stay with the
+environment. AWS credentials come from the saved AWS profile and the wizard
+still requires the operator's vault unlock password.
+
+Use **Deploy shared index** to provision its stack, or **Register existing
+shared index** to record a previously deployed index. These actions can also
+be run using `--action deploy-index` and `--action register-index`. The deploy
+action can bootstrap a new state bucket or use an existing S3 backend, builds
+the repository's Lambda archive, and applies a reviewed Pulumi plan. A
+registered index uses the stack's existing passphrase and public outputs.
+Environment deployments use the saved index URL for publication. **Remove All
+Environments and Index** uses the saved index backend and encrypted passphrase.

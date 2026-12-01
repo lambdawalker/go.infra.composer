@@ -29,7 +29,7 @@ func (cli deployCLI) savedDrift(root, requestedProject string, scope reporting.S
 		return reporting.Report{}
 	}
 	composerDir := filepath.Join(home, ".infra-composer")
-	project := registeredProject(root, composerDir, requestedProject)
+	project := cli.spec.registeredProject(root, composerDir, requestedProject)
 	if project == "" {
 		return reporting.Report{}
 	}

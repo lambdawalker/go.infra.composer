@@ -26,6 +26,9 @@ type prepareBuildSpec struct {
 
 func (m manifest) buildRoot(root string) string { return filepath.Join(root, m.BuildWorkingDir) }
 func (m manifest) stackName(project, environment string) string {
+	if m.DeploymentRegistry {
+		return deploymentSlug(project) + "-" + environment
+	}
 	return strings.ReplaceAll(m.StackPrefix, "{project}", project) + environment
 }
 func (m manifest) validEnvironment(environment string) bool {
