@@ -74,14 +74,14 @@ infra-deploy --action preview --environment dev
 
 Run `--help` from that checkout to see its commands and input flags. Plain
 terminal use defaults to deploy. After the interface choice, the wizard asks
-for the local vault passphrase before collecting settings. On a fresh checkout, the browser shows **Create local vault password** and
-**Confirm new vault password** before continuing. Both are hidden password
-fields with no timer. A mismatch or cancellation creates no vault and caches no
-password. Existing local or supported legacy vaults show **Unlock local vault**
-instead; they are never reset by first-run setup. The confirmed password is
-reused across actions until the session locks or ends. On first use, enter the
-separate Pulumi passphrase for the stack. The terminal wizard also confirms a
-newly created vault passphrase.
+for the local vault passphrase before collecting settings. On a fresh checkout,
+**Create local vault password** shows both password fields in one untimed
+dialog. **Generate passphrase** fills both fields with a 25-word passphrase.
+**Show passphrases** reveals it so you can store it. A mismatch stays in the
+dialog. Existing local or supported legacy vaults use **Unlock local vault**.
+The unlocked browser session reuses the password until it locks or ends.
+The separate Pulumi passphrase uses the same paired dialog in the browser.
+Enter the original passphrase when attaching to an existing stack.
 
 The review screen displays nonsecret values before AWS or GitHub sign-in.
 Use Tab and Enter to open an editable field. Smaller terminals show a numbered
@@ -128,7 +128,8 @@ the current browser tab when you reload.
 Vault and stack passphrases use password fields. The **Credentials** panel
 accepts Cloudflare and GitHub tokens. After you confirm the AWS account, new
 tokens are encrypted locally with the vault passphrase for that project and
-environment. Later runs show `*****` as a placeholder. Leave the field blank
+environment. A green **Saved in vault** ribbon identifies saved credentials
+while the password field stays blank. Leave the field blank
 to keep the existing token or enter a new value to replace it. Saved tokens
 are used for the corresponding tool in preference to its environment token.
 Noninteractive runs continue to use their externally supplied credentials. With

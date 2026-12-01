@@ -90,6 +90,28 @@ func (w interaction) secret(label string) (string, error) {
 	return value, err
 }
 
+func (w interaction) pulumiPassphrase() (string, error) {
+	if w.browser != nil {
+		return w.browser.AskPassphrasePair(w.ctx, "Set Pulumi passphrase",
+			"Use the existing passphrase if this stack already exists. For a new stack, you can generate one.", "Save passphrase")
+	}
+	passphrase, err := w.secret("Pulumi passphrase (use the existing passphrase for an existing stack):")
+	if err != nil {
+		return "", err
+	}
+	if passphrase == "" {
+		return "", errors.New("Pulumi passphrase required")
+	}
+	confirmation, err := w.secret("Confirm Pulumi passphrase:")
+	if err != nil {
+		return "", err
+	}
+	if confirmation != passphrase {
+		return "", errors.New("passphrases differ")
+	}
+	return passphrase, nil
+}
+
 func (w interaction) choose(label, approveLabel string, def bool, browserCountdown int, details ...string) (bool, error) {
 	if w.browser == nil {
 		heading(label)

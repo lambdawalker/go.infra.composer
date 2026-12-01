@@ -4,6 +4,7 @@ package wizardweb
 import (
 	"context"
 	"errors"
+	"maps"
 	"slices"
 	"strings"
 	"sync"
@@ -39,6 +40,7 @@ type Prompt struct {
 	Default          string                              `json:"default,omitempty"`
 	CountdownSeconds int                                 `json:"countdownSeconds,omitempty"`
 	Message          string                              `json:"message,omitempty"`
+	SubmitLabel      string                              `json:"submitLabel,omitempty"`
 	Options          []Option                            `json:"options,omitempty"`
 	Fields           []Field                             `json:"fields,omitempty"`
 	PreviewFields    []string                            `json:"previewFields,omitempty"`
@@ -151,6 +153,7 @@ type Session struct {
 	instanceID           string
 	repository           string
 	vault                vaultSession
+	savedPasswords       map[string]map[string]bool
 	mu                   sync.Mutex
 	view                 view
 	response             chan reply
@@ -212,10 +215,14 @@ func (s *Session) SetSettingsFields(fields []Field) {
 
 func (s *Session) setSettingsFields(fields []Field) {
 	copy := cloneFields(fields)
+	saved := s.savedPasswords[s.view.Environment]
 	for i := range copy {
 		field := &copy[i]
 		if field.Kind == "password" {
 			field.Value = ""
+			if stored, ok := saved[field.Name]; ok {
+				field.Saved = stored
+			}
 		} else {
 			field.Value = s.redact(field.Value)
 		}
@@ -241,13 +248,11 @@ func (s *Session) setSettingsFields(fields []Field) {
 func (s *Session) SetPasswordSaved(saved map[string]bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	for i := range s.view.SettingsFields {
-		field := &s.view.SettingsFields[i]
-		if field.Kind == "password" {
-			field.Value = ""
-			field.Saved = saved[field.Name]
-		}
+	if s.savedPasswords == nil {
+		s.savedPasswords = make(map[string]map[string]bool)
 	}
+	s.savedPasswords[s.view.Environment] = maps.Clone(saved)
+	s.setSettingsFields(s.view.SettingsFields)
 	s.view.Revision++
 }
 
@@ -337,6 +342,17 @@ func (s *Session) answer(id uint64, answer reply) bool {
 		*answer.Value != prompt.Teardown.expectedAnswer()) {
 		return false
 	}
+	if prompt.Kind == "passphrase-pair" {
+		passphrase := strings.TrimSpace(answer.Values["passphrase"])
+		confirmation := strings.TrimSpace(answer.Values["confirmation"])
+		if answer.Value != nil || answer.Action != "" || len(answer.Values) != 2 ||
+			passphrase == "" || passphrase != confirmation || !validAnswer(passphrase) {
+			return false
+		}
+		s.protect(passphrase)
+		s.submitReply(reply{Value: &passphrase})
+		return true
+	}
 	if prompt.Kind == "actions" {
 		if s.resolveEnvironment != nil && s.view.Environment == "" &&
 			(answer.Value == nil || (*answer.Value != "deploy-index" && *answer.Value != "register-index")) {
@@ -379,7 +395,6 @@ func (s *Session) answer(id uint64, answer reply) bool {
 			if value, ok := answer.Values[field.Name]; ok {
 				if field.Kind == "password" {
 					field.Value = ""
-					field.Saved = field.Saved || value != ""
 				} else {
 					field.Value = s.redact(value)
 				}
