@@ -358,13 +358,23 @@ function renderPassphrasePair(container, prompt) {
   const reveal = button("Show passphrases", "outline small");
   reveal.setAttribute("aria-controls", "new-passphrase confirm-passphrase");
   reveal.setAttribute("aria-pressed", "false");
-  tools.append(generate, reveal);
+  const copy = button("Copy passphrase", "outline small");
+  copy.disabled = true;
+  tools.append(generate, reveal, copy);
+  const copyStatus = node("div", "", "field-help");
+  copyStatus.setAttribute("role", "status");
+  copyStatus.hidden = true;
   const error = node("p", "", "problem");
   error.id = "passphrase-error";
   error.setAttribute("role", "alert");
   error.hidden = true;
   confirmation.setAttribute("aria-describedby", error.id);
-  form.append(tools, error);
+  form.append(tools, copyStatus, error);
+  const resetCopy = () => {
+    copy.disabled = !passphrase.value.trim();
+    copyStatus.hidden = true;
+    copyStatus.textContent = "";
+  };
   const showError = message => {
     error.textContent = message;
     error.hidden = !message;
@@ -373,6 +383,7 @@ function renderPassphrasePair(container, prompt) {
   };
   generate.addEventListener("click", () => {
     passphrase.value = confirmation.value = generatePassphrase();
+    resetCopy();
     showError("");
   });
   reveal.addEventListener("click", () => {
@@ -381,9 +392,32 @@ function renderPassphrasePair(container, prompt) {
     reveal.textContent = visible ? "Hide passphrases" : "Show passphrases";
     reveal.setAttribute("aria-pressed", String(visible));
   });
+  copy.addEventListener("click", async () => {
+    const value = passphrase.value.trim();
+    if (!value) return;
+    let message;
+    try {
+      await navigator.clipboard.writeText(value);
+      message = "Passphrase copied.";
+    } catch {
+      if (passphrase.value.trim() !== value) return;
+      if (passphrase.type === "password") {
+        reveal.focus();
+        message = "Clipboard access is unavailable. Show the passphrase to copy it manually.";
+      } else {
+        passphrase.focus();
+        passphrase.select();
+        message = "Press Ctrl+C or Command+C to copy the selected passphrase.";
+      }
+    }
+    if (passphrase.value.trim() !== value) return;
+    copyStatus.hidden = false;
+    copyStatus.textContent = message;
+  });
+  passphrase.addEventListener("input", resetCopy);
   form.addEventListener("input", () => showError(""));
   addSubmit(form, prompt.submitLabel);
-  form.addEventListener("submit", event => {
+  form.addEventListener("submit", async event => {
     event.preventDefault();
     const value = passphrase.value.trim();
     const repeated = confirmation.value.trim();
@@ -393,7 +427,9 @@ function renderPassphrasePair(container, prompt) {
       return;
     }
     passphrase.value = confirmation.value = "";
-    answer(prompt, {passphrase: value, confirmation: repeated});
+    resetCopy();
+    await answer(prompt, {passphrase: value, confirmation: repeated});
+    copy.disabled = !passphrase.value.trim();
   });
   container.append(form);
   passphrase.focus();
