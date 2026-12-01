@@ -507,6 +507,9 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 	if *action == "destroy-all" {
 		return cli.destroyAll(ctx, *project, *indexBackend, *ci)
 	}
+	if *action == "destroy" && *ci {
+		return errors.New("interactive teardown confirmation required")
+	}
 	if ui.browser != nil && !*terminal && *exportPath == "" {
 		selected := ui.browser.Environment()
 		if selected == "" {
@@ -1164,18 +1167,23 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 		}
 	}
 	if *action == "destroy" {
-		if *ci {
-			return errors.New("interactive teardown confirmation required")
+		teardown, err := inspectStackTeardown(ctx, dir, cli.spec.PulumiProject, stack)
+		if err != nil {
+			return err
+		}
+		ctx, err = teardown.withDNSCredentials(ctx, "Environment")
+		if err != nil {
+			return err
 		}
 		ui.heading("Destroy this stack?")
 		ui.detail("Stack", stack)
-		ui.note("This removes stack resources; protected resources can still block deletion.")
+		ui.note("This clears Pulumi protection and permanently removes resources managed by this stack.")
 		switch {
 		case ui.browser != nil && batch == nil:
 			target := wizardweb.TeardownTarget{
 				Title: "Remove environment " + *env, Name: projectName + " / " + *env,
 				Targets: []string{fmt.Sprintf("%s · AWS %s · %s", stack, *account, *region)},
-				Effects: []string{"Pulumi will permanently delete resources managed by this stack. Protected resources can block removal."},
+				Effects: []string{"Composer will clear Pulumi protection and permanently delete resources managed by this stack."},
 				Intent:  "I want to remove this environment", Final: "Remove this environment", Type: stack,
 			}
 			if index != nil {
@@ -1199,7 +1207,9 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 				return fmt.Errorf("discovery retirement failed: %w", err)
 			}
 		}
-		if err := command(ctx, dir, "pulumi", "destroy", "--stack", stack, "--yes"); err != nil {
+		if err := teardown.destroy(stack, func(args ...string) error {
+			return command(ctx, dir, append([]string{"pulumi"}, args...)...)
+		}); err != nil {
 			return err
 		}
 		if err := os.Remove(filepath.Join(private, "applied.json")); err != nil && !errors.Is(err, os.ErrNotExist) {

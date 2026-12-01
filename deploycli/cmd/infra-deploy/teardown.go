@@ -21,6 +21,95 @@ type teardownBatch struct {
 	targets   map[string]Settings
 }
 
+type stackTeardown struct {
+	protected  []string
+	cloudflare bool
+}
+
+func inspectStackTeardown(ctx context.Context, dir, project, stack string) (stackTeardown, error) {
+	raw, err := outputIn(ctx, dir, "pulumi", "stack", "export", "--stack", stack, "--non-interactive")
+	if err != nil {
+		return stackTeardown{}, fmt.Errorf("inspect stack before teardown: %w", err)
+	}
+	defer clear(raw)
+	return readStackTeardown(raw, project, stack)
+}
+
+func readStackTeardown(raw []byte, project, stack string) (stackTeardown, error) {
+	var state struct {
+		Deployment *struct {
+			Pending   []json.RawMessage `json:"pending_operations"`
+			Resources []struct {
+				URN, Type         string
+				Protect, External bool
+			}
+		}
+	}
+	if err := json.Unmarshal(raw, &state); err != nil || state.Deployment == nil {
+		return stackTeardown{}, errors.New("invalid Pulumi stack export")
+	}
+	if len(state.Deployment.Pending) != 0 {
+		return stackTeardown{}, errors.New("reconcile pending Pulumi operations before removing this stack")
+	}
+	prefix := "urn:pulumi:" + stack + "::" + project + "::"
+	var plan stackTeardown
+	for _, resource := range state.Deployment.Resources {
+		if !strings.HasPrefix(resource.URN, prefix) || resource.Type == "" {
+			return stackTeardown{}, errors.New("Pulumi stack export contains a resource outside the selected stack or project")
+		}
+		if resource.External {
+			continue
+		}
+		if resource.Protect {
+			plan.protected = append(plan.protected, resource.URN)
+		}
+		if strings.HasPrefix(resource.Type, "cloudflare:") {
+			plan.cloudflare = true
+		}
+	}
+	return plan, nil
+}
+
+func (plan stackTeardown) withDNSCredentials(ctx context.Context, label string) (context.Context, error) {
+	credentials := credentialsFrom(ctx)
+	if !plan.cloudflare || credentials.configured(cloudflareField) {
+		return ctx, nil
+	}
+	ui := wizard(ctx)
+	const help = "Leave blank to use Pulumi provider configuration."
+	if ui.browser != nil {
+		values, _, err := ui.browser.AskForm(ctx, wizardweb.Prompt{
+			Label:  label + " DNS credentials",
+			Fields: []wizardweb.Field{{Name: cloudflareField, Label: "Cloudflare API token", Kind: "password", Help: help}},
+		})
+		if err != nil {
+			return ctx, err
+		}
+		credentials.takeFormValues(values)
+		ui.browser.Protect(credentials.Cloudflare)
+		return context.WithValue(ctx, credentialsKey{}, credentials), nil
+	}
+	token, err := ui.secret(label + " Cloudflare API token. " + help)
+	if err != nil {
+		return ctx, err
+	}
+	credentials.Cloudflare = token
+	return context.WithValue(ctx, credentialsKey{}, credentials), nil
+}
+
+// destroy runs only after confirmation and any required discovery retirement.
+func (plan stackTeardown) destroy(stack string, run func(...string) error) error {
+	for _, urn := range plan.protected {
+		if err := run("state", "unprotect", urn, "--stack", stack, "--yes", "--non-interactive"); err != nil {
+			return fmt.Errorf("remove Pulumi protection for %s: %w", urn, err)
+		}
+	}
+	if err := run("destroy", "--stack", stack, "--yes", "--non-interactive"); err != nil {
+		return fmt.Errorf("destroy stack %s: %w", stack, err)
+	}
+	return nil
+}
+
 // destroyAll works through the normal single-environment teardown path so each
 // entry is retired before its own stack is destroyed. The shared index is last.
 func (cli deployCLI) destroyAll(ctx context.Context, project, indexBackend string, ci bool) error {
@@ -112,6 +201,10 @@ func (cli deployCLI) destroyAll(ctx context.Context, project, indexBackend strin
 	defer restoreAWS()
 	index := cli.spec.DiscoveryStack
 	indexDir := filepath.Join(root, index.PulumiDir)
+	indexBucket, _, _ := strings.Cut(strings.TrimPrefix(indexBackend, "s3://"), "/")
+	if err := command(ctx, root, "aws", "s3api", "head-bucket", "--bucket", indexBucket, "--expected-bucket-owner", indexAccess.Account); err != nil {
+		return fmt.Errorf("verify shared index state bucket ownership: %w", err)
+	}
 	if err := command(ctx, indexDir, "pulumi", "login", indexBackend, "--non-interactive"); err != nil {
 		return err
 	}
@@ -120,6 +213,14 @@ func (cli deployCLI) destroyAll(ctx context.Context, project, indexBackend strin
 		return err
 	}
 	if err := requireDiscoveryStack(raw, *index); err != nil {
+		return err
+	}
+	indexPlan, err := inspectStackTeardown(ctx, indexDir, index.PulumiProject, index.Stack)
+	if err != nil {
+		return err
+	}
+	indexCtx, err := indexPlan.withDNSCredentials(ctx, "Shared discovery index")
+	if err != nil {
 		return err
 	}
 	ui.note("Environments: " + strings.Join(environments, ", "))
@@ -135,7 +236,7 @@ func (cli deployCLI) destroyAll(ctx context.Context, project, indexBackend strin
 			Title: "Remove all environments and index", Name: name,
 			Targets: targets,
 			Effects: []string{
-				fmt.Sprintf("Pulumi will permanently delete resources managed by the listed stacks in AWS account %s, region %s.", indexAccess.Account, indexAccess.Region),
+				fmt.Sprintf("Composer will clear Pulumi protection and delete resources managed by the listed stacks in AWS account %s, region %s.", indexAccess.Account, indexAccess.Region),
 				"Composer will retire each environment from discovery and remove the shared index after every environment succeeds.",
 				"If an environment cannot be removed, teardown stops before removing the index.",
 			},
@@ -171,8 +272,14 @@ func (cli deployCLI) destroyAll(ctx context.Context, project, indexBackend strin
 	if err := requireDiscoveryStack(raw, *index); err != nil {
 		return err
 	}
+	indexPlan, err = inspectStackTeardown(indexCtx, indexDir, index.PulumiProject, stack)
+	if err != nil {
+		return err
+	}
 	ui.phase("apply", "Remove shared discovery index")
-	return command(ctx, indexDir, "pulumi", "destroy", "--stack", stack, "--yes")
+	return indexPlan.destroy(stack, func(args ...string) error {
+		return command(indexCtx, indexDir, append([]string{"pulumi"}, args...)...)
+	})
 }
 
 func requireDiscoveryStack(raw []byte, index discoveryStackSpec) error {

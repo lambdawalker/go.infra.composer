@@ -189,7 +189,11 @@ for the operation to exit and release its local locks before offering another
 action. The open web session reuses the vault passphrase across actions.
 
 The action cards apply to the selected environment. **Remove this environment**
-retires it from the discovery index before destroying its Pulumi stack.
+retires it from the discovery index, clears Pulumi protection for resources
+managed by the selected stack, and destroys them. The wizard reads the existing
+stack state, so teardown does not require a new artifact build. It uses the
+saved or supplied Cloudflare credential when the stack includes Cloudflare DNS.
+Pulumi keeps the empty stack and state backend available for a subsequent deploy.
 For projects with a shared discovery index, choose **Remove All Environments
 and Index** from the main menu while at the Actions screen. This verifies the
 declared shared index and its existing S3 state URL first. In the browser,
@@ -199,7 +203,10 @@ the full list of stacks and the shared index. Closing the review cancels the
 operation. The terminal still asks for the project and individual stack names
 for project-wide removal. Composer destroys the index after all saved environments
 succeed. If any teardown fails, the wizard stops for recovery and a retry.
-The shared index requires its own Pulumi passphrase.
+The shared index requires its own Pulumi passphrase. If the index uses
+Cloudflare, use a token with edit access to its DNS zone. A failed destroy
+keeps the stack available for retry. If Pulumi reports pending operations,
+reconcile them before retrying so their resource identities are known.
 
 Removing GitHub configuration targets the selected environment's saved GitHub
 deployment record. It deletes its GitHub environment and its secrets,
