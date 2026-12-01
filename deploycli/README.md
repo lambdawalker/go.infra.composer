@@ -194,6 +194,11 @@ managed by the selected stack, and destroys them. The wizard reads the existing
 stack state, so teardown does not require a new artifact build. It uses the
 saved or supplied Cloudflare credential when the stack includes Cloudflare DNS.
 Pulumi keeps the empty stack and state backend available for a subsequent deploy.
+
+In the browser, open **Settings → Deployment folders** to find the project and
+selected environment records, encrypted vault files, reports, build artifacts,
+and Pulumi configuration. **Open folder** launches the file manager on the
+machine running the wizard. The paths are also shown for use in headless sessions.
 For projects with a shared discovery index, choose **Remove All Environments
 and Index** from the main menu while at the Actions screen. This verifies the
 declared shared index and its existing S3 state URL first. In the browser,

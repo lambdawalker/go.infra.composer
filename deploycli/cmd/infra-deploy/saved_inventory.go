@@ -133,6 +133,7 @@ func (cli deployCLI) publishSavedInventory(session *wizardweb.Session, root, pro
 	session.SetDrift(cli.savedDrift(root, project, report.Scope))
 	session.SetDeploymentHistory(deploymentHistory(filepath.Join(root, ".deploy"), report.Scope))
 	session.SetSettingsFields(cli.startupSettingsFields(root, project, env, report, source))
+	session.SetDeploymentDirectories(cli.browserDeploymentDirectories(root, project, env))
 }
 
 // startupSettingsFields is a read-only form schema for the workspace before an

@@ -13,11 +13,12 @@ type Environment struct {
 }
 
 type EnvironmentTarget struct {
-	Inventory reporting.Report
-	Drift     reporting.Report
-	Source    string
-	Fields    []Field
-	History   []DeploymentHistoryRecord
+	Inventory   reporting.Report
+	Drift       reporting.Report
+	Source      string
+	Fields      []Field
+	History     []DeploymentHistoryRecord
+	Directories []DeploymentDirectory
 }
 
 var errEnvironmentUnavailable = errors.New("Choose an environment from the action menu.")
@@ -44,6 +45,9 @@ func (s *Session) ConfigureEnvironments(selected string, options []Environment, 
 // openEnvironment tracks tabs in the order they were first opened.
 // The caller holds the session mutex.
 func (s *Session) openEnvironment(name string) {
+	if name != s.view.Environment {
+		s.view.Folders = nil
+	}
 	s.view.Environment = name
 	if name != "" && !slices.Contains(s.view.OpenEnvironments, name) {
 		s.view.OpenEnvironments = append(s.view.OpenEnvironments, name)
@@ -81,6 +85,7 @@ func (s *Session) selectEnvironment(id uint64, mode, name string) error {
 	s.setDrift(target.Drift)
 	s.setDeploymentHistory(target.History)
 	s.setSettingsFields(target.Fields)
+	s.view.Folders = slices.Clone(target.Directories)
 	if onMenu && prompt.Kind == "environment" {
 		s.submitReply(reply{Value: &name})
 		return nil

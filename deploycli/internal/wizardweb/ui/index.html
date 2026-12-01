@@ -103,7 +103,15 @@
           </div>
         </section>
         <section class="tab-panel editor-panel" id="actions-panel" role="tabpanel" aria-labelledby="actions-tab" tabindex="0" hidden><div id="actions-slot"></div><div id="actions-standby" aria-label="Available deployment actions"></div></section>
-        <section class="tab-panel editor-panel" id="inputs-panel" role="tabpanel" aria-labelledby="inputs-tab" tabindex="0"><div id="inputs-slot"></div><div id="settings-standby" aria-label="Deployment settings"></div></section>
+        <section class="tab-panel editor-panel" id="inputs-panel" role="tabpanel" aria-labelledby="inputs-tab" tabindex="0">
+          <details class="deployment-directories" id="deployment-directories" hidden>
+            <summary>Deployment folders</summary>
+            <ul id="deployment-directory-list"></ul>
+            <p id="deployment-directory-status" role="status" hidden></p>
+          </details>
+          <div id="inputs-slot"></div>
+          <div id="settings-standby" aria-label="Deployment settings"></div>
+        </section>
         {{template "topology.html" .}}
         <section class="tab-panel console-panel" id="console-panel" role="tabpanel" aria-labelledby="console-tab" tabindex="0" hidden><div class="console-intro"><div><h2>Process output</h2><p>Recent wizard activity</p></div><span class="badge same" id="console-status"></span></div><div class="console-shell"><div class="console-toolbar"><span>All stages · <span id="line-count">0</span> lines</span><button class="console-action" id="wrap-output" type="button" aria-pressed="false">Wrap lines</button></div><div class="console-output" id="console-output" role="log" aria-label="Recent process output"></div></div></section>
       </div>

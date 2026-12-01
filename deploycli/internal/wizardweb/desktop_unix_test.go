@@ -3,10 +3,35 @@
 package wizardweb
 
 import (
+	"net/http"
 	"os"
 	"path/filepath"
 	"testing"
 )
+
+func TestOpenDeploymentFolderUsesLocalFileManager(t *testing.T) {
+	bin := t.TempDir()
+	target := filepath.Join(t.TempDir(), "local reports")
+	if err := os.Mkdir(target, 0700); err != nil {
+		t.Fatal(err)
+	}
+	log := filepath.Join(bin, "opened")
+	t.Setenv("PATH", bin)
+	t.Setenv("DISPLAY", ":1")
+	t.Setenv("FOLDER_TEST_LOG", log)
+	if err := os.WriteFile(filepath.Join(bin, "xdg-open"), []byte("#!/bin/sh\nprintf '%s' \"$1\" > \"$FOLDER_TEST_LOG\"\n"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	s := newSession("test", func() {})
+	s.ConfigureEnvironments("dev", nil, false, nil)
+	s.SetDeploymentDirectories([]DeploymentDirectory{{ID: "reports", Path: target}})
+	result := request(s.handler(testHost, "secret"), http.MethodPost, "/api/deployment-directories/open",
+		testHost, "http://"+testHost, "secret", `{"id":"reports","environment":"dev"}`)
+	opened, err := os.ReadFile(log)
+	if result.Code != http.StatusNoContent || err != nil || string(opened) != target {
+		t.Fatalf("status=%d, opened=%q, err=%v", result.Code, opened, err)
+	}
+}
 
 func TestDesktopAvailable(t *testing.T) {
 	for _, tc := range []struct {

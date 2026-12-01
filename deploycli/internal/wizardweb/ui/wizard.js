@@ -125,6 +125,7 @@ function renderVaultLock(locked) {
   if (locked) {
     resetCountdown();
     window.renderEnvironmentMenu?.(null);
+    renderDeploymentDirectories({});
     document.querySelectorAll('#wizard input[type="password"], #preview-workspace input[type="password"]').forEach(field => { field.value = ""; });
     window.setWizardDialog?.("vault");
     input.focus();
@@ -545,11 +546,58 @@ function renderSettings(container, prompt) {
   if (hasErrors) form.querySelector('[aria-invalid="true"]')?.focus();
 }
 
+const deploymentFolders = get("deployment-directories");
+let deploymentFoldersKey = "";
+deploymentFolders.addEventListener("toggle", () => {
+  if (deploymentFolders.open) pauseCountdown();
+});
+
+function renderDeploymentDirectories(view) {
+  const directories = view.deploymentDirectories || [];
+  const environment = view.environment || "";
+  const key = JSON.stringify([environment, directories]);
+  if (key === deploymentFoldersKey) return;
+  deploymentFoldersKey = key;
+  deploymentFolders.hidden = directories.length === 0;
+  const status = get("deployment-directory-status");
+  status.hidden = true;
+  status.textContent = "";
+  get("deployment-directory-list").replaceChildren(...directories.map(directory => {
+    const row = node("li");
+    const info = node("div");
+    info.append(node("strong", directory.label), node("code", directory.path), node("small", directory.description));
+    const open = button("Open folder", "outline small");
+    open.setAttribute("aria-label", "Open " + directory.label);
+    open.addEventListener("click", async () => {
+      pauseCountdown();
+      open.disabled = true;
+      status.classList.remove("problem");
+      status.textContent = "Opening " + directory.label + "…";
+      status.hidden = false;
+      try {
+        const response = await post("/api/deployment-directories/open", {id: directory.id, environment});
+        if (!response.ok) throw new Error((await response.text()).trim());
+        if (open.isConnected) status.textContent = "Opened " + directory.label + ".";
+      } catch (err) {
+        if (open.isConnected) {
+          status.classList.add("problem");
+          status.textContent = err.message || "Couldn’t open the folder.";
+        }
+      } finally {
+        open.disabled = false;
+      }
+    });
+    row.append(info, open);
+    return row;
+  }));
+}
+
 // Keep the same fields and action cards visible outside their active prompts.
 // These controls are deliberately disabled: only the current prompt may submit.
 let standbySettingsKey = "";
 let standbyActionsKey = "";
 function renderStandbyWorkspace(view) {
+  renderDeploymentDirectories(view);
   const settings = get("settings-standby");
   const actions = get("actions-standby");
   const editing = view.prompt?.kind === "form";
