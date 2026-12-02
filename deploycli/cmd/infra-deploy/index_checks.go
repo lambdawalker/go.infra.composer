@@ -5,15 +5,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
-	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
 
 	"github.com/lambdawalker/go.infra.composer/deploycli/internal/wizardweb"
-	"github.com/lambdawalker/go.infra.composer/discovery"
 )
 
 type indexOutputs struct{ DiscoveryURL, DiscoveryRegion, DiscoveryExecutionARN string }
@@ -31,24 +28,6 @@ func readIndexOutputs(ctx context.Context, dir string, record sharedIndexRecord)
 	return outputs, (discoveryTarget{URL: outputs.DiscoveryURL, Region: outputs.DiscoveryRegion}).validate()
 }
 
-func probeIndex(ctx context.Context, endpoint string) error {
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
-	if err != nil {
-		return err
-	}
-	client := &http.Client{Timeout: 12 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	response, err := client.Do(request)
-	if err != nil {
-		return errors.New("shared index endpoint is unavailable; check its status and retry")
-	}
-	defer response.Body.Close()
-	var index discovery.Index
-	if response.StatusCode != http.StatusOK || json.NewDecoder(io.LimitReader(response.Body, 1<<20)).Decode(&index) != nil || index.SchemaVersion != 1 || index.Environments == nil {
-		return errors.New("shared index endpoint did not return a valid environment directory")
-	}
-	return nil
-}
-
 func verifySharedIndex(ctx context.Context, dir string, record sharedIndexRecord) error {
 	if _, err := inspectStackTeardown(ctx, dir, record.PulumiProject, record.Stack); err != nil {
 		return err
@@ -63,7 +42,7 @@ func verifySharedIndex(ctx context.Context, dir string, record sharedIndexRecord
 	return probeIndex(ctx, record.URL)
 }
 
-func completeSharedIndex(ctx context.Context, dir, private string, record *sharedIndexRecord) error {
+func completeSharedIndex(ctx context.Context, dir, private string, record *sharedIndexRecord, probe func(context.Context, string) error) error {
 	if _, err := inspectStackTeardown(ctx, dir, record.PulumiProject, record.Stack); err != nil {
 		return err
 	}
@@ -71,16 +50,27 @@ func completeSharedIndex(ctx context.Context, dir, private string, record *share
 	if err != nil {
 		return err
 	}
-	record.CheckedAt = time.Now().UTC()
-	if err := probeIndex(ctx, outputs.DiscoveryURL); err != nil {
-		return err
-	}
 	record.URL, record.ExecutionARN = outputs.DiscoveryURL, outputs.DiscoveryExecutionARN
-	if record.AppliedAt.IsZero() || record.Status == "deploying" {
+	if record.AppliedAt.IsZero() {
 		record.AppliedAt = time.Now().UTC()
 	}
+	// Retain the deployed target before checking DNS or application readiness.
+	// A failed probe must not hide outputs needed for recovery and teardown.
+	record.Status, record.LastError = "checking", ""
+	if err := saveDeploymentJSON(filepath.Join(private, "outputs.json"), outputs); err != nil {
+		return err
+	}
+	if err := saveDeploymentJSON(filepath.Join(private, "index.json"), record); err != nil {
+		return err
+	}
+	err = probe(ctx, outputs.DiscoveryURL)
+	record.CheckedAt = time.Now().UTC()
+	if err != nil {
+		record.Status, record.LastError = "failed", indexFailureMessage(err)
+		return errors.Join(err, saveDeploymentJSON(filepath.Join(private, "index.json"), record))
+	}
 	record.Status, record.LastError = "ready", ""
-	return saveDeploymentJSON(filepath.Join(private, "outputs.json"), outputs)
+	return saveDeploymentJSON(filepath.Join(private, "index.json"), record)
 }
 
 func (cli deployCLI) collectIndexSettings(ctx context.Context, root, private, passphrase string, record *sharedIndexRecord, backend, profile, region, account string, deploy bool) error {

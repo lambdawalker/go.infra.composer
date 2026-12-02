@@ -33,7 +33,7 @@ elif name == 'pulumi':
         if os.getenv('MOCK_LIST_FAIL'): sys.exit(10)
         emit([{'name':os.environ['MOCK_STACK']}])
     elif args[:2] == ['stack','export']: emit({'deployment':{'resources':[]}})
-    elif args[:2] == ['stack','output']: emit({'bucket':'inputs','function':'benchmark','secret':'never-export'})
+    elif args[:2] == ['stack','output']: emit(json.loads(os.environ['MOCK_INDEX_OUTPUTS']) if os.getenv('MOCK_INDEX_OUTPUTS') else {'bucket':'inputs','function':'benchmark','secret':'never-export'})
     elif args[:2] == ['config','--json']: emit({})
     elif args[0] == 'preview':
         if os.getenv('MOCK_PREVIEW_FAIL'): sys.exit(11)

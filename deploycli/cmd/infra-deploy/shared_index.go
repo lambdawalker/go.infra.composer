@@ -110,7 +110,7 @@ func (cli deployCLI) configureSharedIndex(ctx context.Context, root, deployment,
 	var attempt *featureReport
 	defer func() {
 		if runErr != nil {
-			record.Status, record.LastError = "failed", "Index operation failed. Review the operation log and retry."
+			record.Status, record.LastError = "failed", indexFailureMessage(runErr)
 			runErr = errors.Join(runErr, saveDeploymentJSON(filepath.Join(private, "settings.json"), record))
 			if recordOwned && validBackend(record.Backend) && record.Account != "" {
 				runErr = errors.Join(runErr, saveDeploymentJSON(filepath.Join(private, "index.json"), record))
@@ -336,10 +336,7 @@ func (cli deployCLI) configureSharedIndex(ctx context.Context, root, deployment,
 			record.Status = previousStatus
 			return saveDeploymentJSON(path, record)
 		}
-		if err := completeSharedIndex(ctx, dir, private, &record); err != nil {
-			return err
-		}
-		return saveDeploymentJSON(path, record)
+		return completeSharedIndex(ctx, dir, private, &record, probeIndex)
 	}
 
 	if deploy {
@@ -412,12 +409,14 @@ func (cli deployCLI) configureSharedIndex(ctx context.Context, root, deployment,
 			return err
 		}
 		attempt.applyCompleted = true
+		record.AppliedAt = time.Now().UTC()
+		record.Status = "checking"
+		if err := saveDeploymentJSON(path, record); err != nil {
+			return err
+		}
 	}
 	ui.phase("apply", "Verify shared index")
-	if err := completeSharedIndex(ctx, dir, private, &record); err != nil {
-		return err
-	}
-	return saveDeploymentJSON(path, record)
+	return completeSharedIndex(ctx, dir, private, &record, awaitIndex)
 }
 
 func validateSharedIndexClaim(registry string, record sharedIndexRecord) error {
