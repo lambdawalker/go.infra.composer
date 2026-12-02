@@ -501,6 +501,20 @@ remote stack, outputs, and discovery endpoint before environment preparation.
 A failed check sends the browser to the index workspace. **Check index status**
 verifies recovery and enables the environment actions again.
 
+After a successful index apply, verification retries transient DNS, connection,
+HTTP 404/429, and server failures for up to two minutes. Each request is bounded
+and cancellation stops the wait. Certificate failures, access denial, redirects,
+and invalid directory responses fail immediately. Diagnostics identify the
+endpoint and failure category; HTTP errors include their status and the API
+Gateway request ID when available. Response bodies and raw transport errors are
+not saved in the nonsecret registry.
+
+The applied timestamp and validated stack outputs are retained before endpoint
+verification, even if it fails. An unhealthy index still blocks environment
+deployment. Once the endpoint is healthy, **Check index status** restores
+readiness without another preview or apply. Changes to Lambda code or
+infrastructure require deploying the index before checking its status again.
+
 Index actions are also available as `--action deploy-index`, `preview-index`,
 `register-index`, `status-index`, `report-index`, and `destroy-index`.
 Index setup accepts `--index-backend s3://bucket/prefix` or `new`, builds the

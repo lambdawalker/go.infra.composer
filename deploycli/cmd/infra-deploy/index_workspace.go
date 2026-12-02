@@ -193,7 +193,7 @@ func (cli deployCLI) checkIndexPrerequisite(ctx context.Context, root, central, 
 		record.CheckedAt = time.Now().UTC()
 		record.Status, record.LastError = "ready", ""
 		if runErr != nil {
-			record.Status, record.LastError = "failed", "Index verification failed. Open Shared index and run Check index status to retry."
+			record.Status, record.LastError = "failed", indexFailureMessage(runErr)
 		}
 		runErr = errors.Join(runErr, saveDeploymentJSON(filepath.Join(private, "index.json"), record))
 		if session := wizard(ctx).browser; session != nil {
