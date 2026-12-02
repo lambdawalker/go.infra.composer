@@ -214,7 +214,12 @@ func (cli deployCLI) configureSharedIndex(ctx context.Context, root, deployment,
 	if cli.spec.DeploymentDomain {
 		credentialPath = filepath.Join(central, "credentials.bin")
 	}
-	credentials, err := readCredentials(credentialPath, passphrase)
+	var credentials providerCredentials
+	if cli.spec.DeploymentDomain {
+		credentials, err = readDeploymentCredentials(central, private, passphrase)
+	} else {
+		credentials, err = readCredentials(credentialPath, passphrase)
+	}
 	if err != nil {
 		return err
 	}

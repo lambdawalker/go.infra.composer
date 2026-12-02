@@ -479,6 +479,22 @@ index** to establish the prerequisite. Settings show the state bucket, prefix,
 full S3 URL, AWS target, stack identity, public endpoint, and saved vault marker.
 The S3 fields have copy controls and a link to the AWS Console.
 
+The local vault password unlocks saved credentials; it is separate from each
+stack's Pulumi passphrase. If credential unlock fails during deployment
+configuration, the browser clears the rejected password and opens another unlock
+dialog with the failing file's path. Canceling leaves the existing file intact.
+Other vault authentication failures also clear the cached password before the
+next action. A wrong password, damaged encrypted data, or a vault copied to a
+different path can fail authentication: vaults are bound to their original paths.
+Do not delete a vault to recover from this error; use its original local password
+and location, or restore a backup at that location.
+
+When present, the deployment's `credentials.bin` is authoritative. Retained
+per-stack credential files are read only as a fallback when that file is absent,
+including during teardown. Before creating deployment-wide credentials on an
+older deployment, the wizard validates the password against an existing vault
+without modifying it, preventing an accidental second password.
+
 Environment setup, previews, deployment, and GitHub deployment configuration
 require a deployed index. The CLI checks its saved identity and verifies the
 remote stack, outputs, and discovery endpoint before environment preparation.

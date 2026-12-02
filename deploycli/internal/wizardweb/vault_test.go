@@ -3,6 +3,7 @@ package wizardweb
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -114,6 +115,64 @@ func TestVaultPassphraseIdleLock(t *testing.T) {
 			t.Fatal("wizard did not relock after the next idle interval")
 		}
 	})
+}
+
+func TestRetryVaultPassphraseClearsRejectedCandidate(t *testing.T) {
+	for _, scenario := range []string{"corrected", "cancel"} {
+		t.Run(scenario, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				ctx, cancel := context.WithCancel(t.Context())
+				defer cancel()
+				session := newSession("Vault retry", cancel)
+				defer session.ForgetVault()
+				type result struct {
+					value string
+					err   error
+				}
+				done := make(chan result, 1)
+				go func() { value, err := session.VaultPassphrase(ctx); done <- result{value, err} }()
+				synctest.Wait()
+				wrong := "rejected-password"
+				if !session.answer(session.view.Prompt.ID, reply{Value: &wrong}) {
+					t.Fatal("initial prompt was not answered")
+				}
+				if got := <-done; got.err != nil {
+					t.Fatal(got.err)
+				}
+				session.SetCommonPasswordSaved(map[string]bool{"credential.cloudflare": true})
+				go func() {
+					value, err := session.RetryVaultPassphrase(ctx, "Cannot unlock saved credentials at /fixture/credentials.bin. Enter the original local vault password.")
+					done <- result{value, err}
+				}()
+				synctest.Wait()
+				prompt := session.view.Prompt
+				if prompt == nil || prompt.Kind != "secret" || !strings.Contains(prompt.Message, "/fixture/credentials.bin") || session.vault.passphrase != "" || len(session.vault.verifier) != 0 || session.commonPasswords != nil {
+					t.Fatal("rejected candidate or saved markers survived retry")
+				}
+				if scenario == "cancel" {
+					cancel()
+					if got := <-done; !errors.Is(got.err, context.Canceled) || session.vault.passphrase != "" {
+						t.Fatal("canceled retry retained a password", got.err)
+					}
+					return
+				}
+				correct := "original-correct-password"
+				if !session.answer(prompt.ID, reply{Value: &correct}) {
+					t.Fatal("corrected password was not accepted")
+				}
+				if got := <-done; got.err != nil || got.value != correct {
+					t.Fatal("retry did not return corrected password", got.err)
+				}
+				if got, err := session.VaultPassphrase(ctx); err != nil || got != correct {
+					t.Fatal("rejected password was reused", err)
+				}
+				raw, _ := json.Marshal(session.snapshot())
+				if strings.Contains(string(raw), wrong) || strings.Contains(string(raw), correct) {
+					t.Fatal("password exposed in UI state")
+				}
+			})
+		})
+	}
 }
 
 func TestCreateVaultPasswordInBrowser(t *testing.T) {

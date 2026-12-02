@@ -94,22 +94,21 @@ func (cli deployCLI) deploymentDomainSession(ctx context.Context, root, deployme
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return ctx, err
 	}
-	credentials, err := readCredentials(filepath.Join(central, "credentials.bin"), pass)
+	credentials, err := readDeploymentCredentials(central, filepath.Join(central, "shared"), pass)
 	if err != nil {
 		return ctx, err
 	}
-	// Carry forward credentials from the original shared-index vault on upgrade.
-	legacy, err := readCredentials(filepath.Join(central, "shared", "credentials.bin"), pass)
-	if err != nil {
-		return ctx, err
-	}
-	credentials = mergeCredentials(legacy, credentials)
 	if configure && (domain.Version == 0 || force) {
 		unlock, err := operationLock(filepath.Join(central, "workspace.lock"))
 		if err != nil {
 			return ctx, err
 		}
 		defer unlock()
+		// Do not create a credential vault with a mistyped password when an older
+		// deployment already has encrypted Pulumi passphrases.
+		if err := verifyExistingDeploymentVault(central, pass); err != nil {
+			return ctx, err
+		}
 		domain, credentials, err = collectDeploymentDomain(ctx, domain, credentials)
 		if err != nil {
 			return ctx, err
