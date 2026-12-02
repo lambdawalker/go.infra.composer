@@ -37,7 +37,7 @@ func (d deploymentDomain) validate() error {
 		return errors.New("select Cloudflare or AWS Route 53")
 	}
 	if !validInput("domain", d.Domain) || !strings.Contains(d.Domain, ".") || len(d.Domain) > 190 {
-		return errors.New("enter an existing public DNS zone such as example.com, without a URL or wildcard")
+		return errors.New("enter a base domain such as demo.test.example.com, without a URL or wildcard")
 	}
 	if d.ZoneID != "" && ((d.Provider == "cloudflare" && !pattern(`^[a-fA-F0-9]{32}$`, d.ZoneID)) || (d.Provider == "route53" && !pattern(`^Z[A-Z0-9]+$`, d.ZoneID))) {
 		return errors.New("enter a valid DNS zone ID or leave it blank for automatic lookup")
@@ -142,8 +142,8 @@ func collectDeploymentDomain(ctx context.Context, current deploymentDomain, cred
 			fields := []wizardweb.Field{
 				{Name: "dns-provider", Group: "Domain", Label: "Domain provider", Kind: "select", Value: current.Provider,
 					Options: []wizardweb.Option{{Value: "route53", Label: "AWS Route 53"}, {Value: "cloudflare", Label: "Cloudflare"}}},
-				{Name: "base-domain", Group: "Domain", Label: "Base domain", Value: current.Domain, Help: "Existing public DNS zone, such as example.com. The index and each environment get a separate hostname beneath it."},
-				{Name: "dns-zone-id", Group: "Domain", Label: "DNS zone ID (optional)", Value: current.ZoneID, Help: "Leave blank to look up the zone by its base domain when deploying."},
+				{Name: "base-domain", Group: "Domain", Label: "Base domain", Value: current.Domain, Help: "Domain or subdomain, such as demo.test.example.com. The index and each environment get a separate hostname beneath it; its public DNS zone may be example.com."},
+				{Name: "dns-zone-id", Group: "Domain", Label: "DNS zone ID (optional)", Value: current.ZoneID, Help: "Optional ID of the public DNS zone containing this domain. Leave blank to find the closest matching zone when deploying."},
 				{Name: "route53-auth", Group: "Domain", Label: "Route 53 authentication", Value: "Uses the stack’s AWS SSO profile.", ReadOnly: true, WhenField: "dns-provider", WhenValue: "route53"},
 			}
 			secretFields := credentials.fields()
@@ -151,7 +151,7 @@ func collectDeploymentDomain(ctx context.Context, current deploymentDomain, cred
 				secretFields[i].Saved = saved[secretFields[i].Name]
 			}
 			secretFields[0].WhenField, secretFields[0].WhenValue = "dns-provider", "cloudflare"
-			secretFields[0].Help = "Token with Zone Read and DNS Edit access to this domain. Leave blank to keep the saved token."
+			secretFields[0].Help = "Token with Zone Read and DNS Edit access to the containing zone (for example, example.com). Leave blank to keep the saved token."
 			secretFields[1].Help = "Optional shared GitHub token. Leave blank to keep the saved value."
 			fields = append(fields, secretFields...)
 			var err error
@@ -216,7 +216,7 @@ func (cli deployCLI) domainFields(root, deployment, environment string) []wizard
 		{Name: "dns-provider", Group: "Domain", Label: "Domain provider", Value: provider, ReadOnly: true},
 		{Name: "base-domain", Group: "Domain", Label: "Base domain", Value: domain.Domain, ReadOnly: true},
 		{Name: "hostname", Group: "Domain", Label: "Stack hostname", Value: domain.hostname(deployment, environment), ReadOnly: true},
-		{Name: "dns-zone-id", Group: "Domain", Label: "DNS zone ID", Value: domain.ZoneID, ReadOnly: true, Help: "Blank uses a lookup by base domain."},
+		{Name: "dns-zone-id", Group: "Domain", Label: "DNS zone ID", Value: domain.ZoneID, ReadOnly: true, Help: "Blank finds the closest public DNS zone containing the base domain."},
 	}
 }
 
