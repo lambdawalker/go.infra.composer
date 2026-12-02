@@ -66,6 +66,12 @@ func TestDeploymentDomainAndSharedSecretsSurviveClone(t *testing.T) {
 	if err := saveCredentials(filepath.Join(central, "credentials.bin"), "vault-pass", shared); err != nil {
 		t.Fatal(err)
 	}
+	if err := privateDirectory(filepath.Join(central, "shared")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(central, "shared", "credentials.bin"), []byte("unreadable retained legacy vault"), 0600); err != nil {
+		t.Fatal(err)
+	}
 	if _, _, _, err := cli.projectPaths(t.Context(), clone, deployment, false); err != nil {
 		t.Fatal(err)
 	}

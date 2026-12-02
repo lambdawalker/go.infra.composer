@@ -124,7 +124,13 @@ func (cli deployCLI) collectIndexSettings(ctx context.Context, root, private, pa
 	if cli.spec.DeploymentDomain {
 		credentialPath = filepath.Join(filepath.Dir(private), "credentials.bin")
 	}
-	storedCredentials, err := readCredentials(credentialPath, passphrase)
+	var storedCredentials providerCredentials
+	var err error
+	if cli.spec.DeploymentDomain {
+		storedCredentials, err = readDeploymentCredentials(filepath.Dir(private), private, passphrase)
+	} else {
+		storedCredentials, err = readCredentials(credentialPath, passphrase)
+	}
 	if err != nil {
 		return err
 	}

@@ -147,7 +147,7 @@ func vault(ctx context.Context, path, pass string) (string, error) {
 		}
 		plain, e := g.Open(nil, b[20:20+g.NonceSize()], b[20+g.NonceSize():], aad)
 		if e != nil {
-			return "", errors.New("vault unlock failed; existing file preserved")
+			return "", &vaultUnlockError{path: path, kind: "local"}
 		}
 		defer clear(plain)
 		return string(plain), nil
@@ -278,6 +278,12 @@ func (cli deployCLI) run() error {
 
 func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions bool) (runErr error) {
 	ui := wizard(ctx)
+	defer func() {
+		var failure *vaultUnlockError
+		if ui.browser != nil && errors.As(runErr, &failure) {
+			ui.browser.ForgetVault()
+		}
+	}()
 	batch, _ := ctx.Value(teardownBatchKey{}).(*teardownBatch)
 	fs := flag.NewFlagSet("infra-deploy", flag.ContinueOnError)
 	env := fs.String("environment", "", "isolated environment")
@@ -548,7 +554,11 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 	}
 	if cli.spec.DeploymentDomain && !*ci && *exportPath == "" && batch == nil {
 		configure := (!actionExplicit && !showActions) || requiresIndex(*action) || *action == "deploy-index" || *action == "preview-index"
-		ctx, e = cli.deploymentDomainSession(ctx, root, *project, vaultPassphrase, configure, false)
+		vaultPassphrase, e = retryVaultUnlock(ctx, vaultPassphrase, func(pass string) error {
+			var err error
+			ctx, err = cli.deploymentDomainSession(ctx, root, *project, pass, configure, false)
+			return err
+		})
 		if e != nil {
 			return e
 		}
@@ -563,7 +573,10 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 		if *ci {
 			return errors.New("configure the deployment domain in an interactive run")
 		}
-		_, err := cli.deploymentDomainSession(ctx, root, *project, vaultPassphrase, true, true)
+		_, err := retryVaultUnlock(ctx, vaultPassphrase, func(pass string) error {
+			_, err := cli.deploymentDomainSession(ctx, root, *project, pass, true, true)
+			return err
+		})
 		return err
 	}
 	if *action == "destroy-all" {
@@ -757,7 +770,11 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 		}
 		pass, err := loadProjectVault(ctx, vaultPath, legacyVault, vaultPassphrase)
 		if err == nil {
-			credentials, err = readCredentials(credentialPath, vaultPassphrase)
+			if cli.spec.DeploymentDomain {
+				credentials, err = readDeploymentCredentials(central, localEnv, vaultPassphrase)
+			} else {
+				credentials, err = readCredentials(credentialPath, vaultPassphrase)
+			}
 		}
 		if err != nil {
 			if ui.browser != nil {

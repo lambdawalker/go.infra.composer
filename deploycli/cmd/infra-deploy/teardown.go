@@ -205,7 +205,13 @@ func (cli deployCLI) destroyAll(ctx context.Context, project, indexBackend, vaul
 		indexAccess = Settings{Profile: shared.Profile, Region: shared.Region, Account: shared.Account}
 		indexPassphrase, err = vault(ctx, filepath.Join(central, "shared", "vault.bin"), vaultPassphrase)
 		if err == nil {
-			credentials, loadErr := readCredentials(filepath.Join(central, "shared", "credentials.bin"), vaultPassphrase)
+			var credentials providerCredentials
+			var loadErr error
+			if cli.spec.DeploymentDomain {
+				credentials, loadErr = readDeploymentCredentials(central, filepath.Join(central, "shared"), vaultPassphrase)
+			} else {
+				credentials, loadErr = readCredentials(filepath.Join(central, "shared", "credentials.bin"), vaultPassphrase)
+			}
 			if loadErr != nil {
 				return loadErr
 			}
