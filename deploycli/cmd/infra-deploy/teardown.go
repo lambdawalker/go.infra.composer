@@ -325,10 +325,16 @@ func (cli deployCLI) destroyAll(ctx context.Context, project, indexBackend, vaul
 	}
 	if shared.Version != 0 {
 		shared.URL, shared.ExecutionARN, shared.AppliedAt = "", "", time.Time{}
+		shared.Status, shared.LastError = "removed", ""
+		if ui.browser != nil {
+			defer cli.configureBrowserIndex(ui.browser, root, name, true)
+		}
 		return saveDeploymentJSON(filepath.Join(central, "shared", "index.json"), shared)
 	}
 	return nil
 }
+
+var errDiscoveryStackMissing = errors.New("shared discovery stack is missing from the selected S3 backend")
 
 func requireDiscoveryStack(raw []byte, index discoveryStackSpec) error {
 	var stacks []struct{ Name string }
@@ -341,5 +347,5 @@ func requireDiscoveryStack(raw []byte, index discoveryStackSpec) error {
 			return nil
 		}
 	}
-	return errors.New("shared discovery stack is missing from the selected S3 backend")
+	return errDiscoveryStackMissing
 }

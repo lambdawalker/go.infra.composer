@@ -472,11 +472,29 @@ and `reports/` holds deployment reports. GitHub setup records stay with the
 environment. AWS credentials come from the saved AWS profile and the wizard
 still requires the operator's vault unlock password.
 
-Use **Deploy shared index** to provision its stack, or **Register existing
-shared index** to record a previously deployed index. These actions can also
-be run using `--action deploy-index` and `--action register-index`. The deploy
-action can bootstrap a new state bucket or use an existing S3 backend, builds
-the repository's Lambda archive, and applies a reviewed Pulumi plan. A
-registered index uses the stack's existing passphrase and public outputs.
-Environment deployments use the saved index URL for publication. **Remove All
-Environments and Index** uses the saved index backend and encrypted passphrase.
+The **Shared index** tab appears first, including on a new deployment. Its
+**Actions**, **Settings**, **Topology**, and process output belong to the index
+stack. Use **Preview and deploy shared index** or **Register existing shared
+index** to establish the prerequisite. Settings show the state bucket, prefix,
+full S3 URL, AWS target, stack identity, public endpoint, and saved vault marker.
+The S3 fields have copy controls and a link to the AWS Console.
+
+Environment setup, previews, deployment, and GitHub deployment configuration
+require a deployed index. The CLI checks its saved identity and verifies the
+remote stack, outputs, and discovery endpoint before environment preparation.
+A failed check sends the browser to the index workspace. **Check index status**
+verifies recovery and enables the environment actions again.
+
+Index actions are also available as `--action deploy-index`, `preview-index`,
+`register-index`, `status-index`, `report-index`, and `destroy-index`.
+Index setup accepts `--index-backend s3://bucket/prefix` or `new`, builds the
+repository's Lambda archive, and applies the reviewed saved Pulumi plan.
+Registration saves the existing stack's configuration, passphrase, and outputs.
+Index settings, partial attempts, status, reports, and topology snapshots are
+stored under `~/.infra-composer/<deployment-name>/shared/` and are reused when
+another checkout attaches to that deployment.
+
+**Remove shared index** verifies that all recorded environment stacks are
+empty before asking for confirmation. **Remove All Environments and Index**
+removes environments first and the index last. Both retain the recorded S3
+state location for recovery and redeployment.

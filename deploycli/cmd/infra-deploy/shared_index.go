@@ -2,13 +2,14 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/lambdawalker/go.infra.composer/deploycli/internal/wizardweb"
 )
 
 type sharedIndexRecord struct {
@@ -17,6 +18,8 @@ type sharedIndexRecord struct {
 	Backend, Account, Region, Profile string
 	URL, ExecutionARN                 string
 	AppliedAt                         time.Time
+	Status, LastError                 string
+	CheckedAt, LastAttemptAt          time.Time
 }
 
 func (m manifest) sharedIndexSpec(deployment string) discoveryStackSpec {
@@ -65,7 +68,8 @@ func saveInitialPulumiConfig(program, private, stack string) error {
 	return os.Remove(initial)
 }
 
-func (cli deployCLI) configureSharedIndex(ctx context.Context, root, deployment, backend, profile, region, account, passphrase string, deploy bool) error {
+func (cli deployCLI) configureSharedIndex(ctx context.Context, root, deployment, backend, profile, region, account, passphrase string, action string) (runErr error) {
+	deploy := action == "deploy-index" || action == "preview-index"
 	_, _, central, err := cli.deploymentPaths(ctx, root, deployment, false)
 	if err != nil {
 		return err
@@ -82,9 +86,15 @@ func (cli deployCLI) configureSharedIndex(ctx context.Context, root, deployment,
 		return err
 	}
 	record, err := cli.savedSharedIndex(central, deployment)
+	recordOwned := err == nil
+	previousStatus := record.Status
+	record.LastAttemptAt = time.Now().UTC()
+	if errors.Is(err, os.ErrNotExist) && !deploy && action != "register-index" {
+		return errors.New("deploy or register the shared index first")
+	}
 	if errors.Is(err, os.ErrNotExist) {
-		record = sharedIndexRecord{Version: 1, Deployment: deployment, PulumiProject: spec.PulumiProject, Stack: spec.Stack}
-		if !deploy {
+		record = sharedIndexRecord{Version: 1, Deployment: deployment, PulumiProject: spec.PulumiProject, Stack: spec.Stack, LastAttemptAt: time.Now().UTC()}
+		if action == "register-index" {
 			record.Stack, err = ui.input("Existing shared stack name", cli.spec.DiscoveryStack.Stack, cli.spec.DiscoveryStack.Stack)
 			if err != nil {
 				return err
@@ -95,6 +105,29 @@ func (cli deployCLI) configureSharedIndex(ctx context.Context, root, deployment,
 		}
 	} else if err != nil {
 		return err
+	}
+
+	var attempt *featureReport
+	defer func() {
+		if runErr != nil {
+			record.Status, record.LastError = "failed", "Index operation failed. Review the operation log and retry."
+			runErr = errors.Join(runErr, saveDeploymentJSON(filepath.Join(private, "settings.json"), record))
+			if recordOwned && validBackend(record.Backend) && record.Account != "" {
+				runErr = errors.Join(runErr, saveDeploymentJSON(filepath.Join(private, "index.json"), record))
+			}
+		}
+		if ui.browser != nil {
+			cli.configureBrowserIndex(ui.browser, root, deployment, true)
+		}
+		if attempt != nil {
+			runErr = errors.Join(runErr, attempt.finish(ctx, runErr, false))
+			attempt.publish(ctx, false)
+		}
+	}()
+	if deploy || action == "register-index" {
+		if err := cli.collectIndexSettings(ctx, private, &record, backend, profile, region, account, deploy); err != nil {
+			return err
+		}
 	}
 	bind := func(value *string, supplied, label, fallback string) error {
 		if *value != "" {
@@ -154,6 +187,19 @@ func (cli deployCLI) configureSharedIndex(ctx context.Context, root, deployment,
 			return err
 		}
 	}
+	record.LastAttemptAt = time.Now().UTC()
+	if deploy {
+		record.Status = "deploying"
+	} else {
+		record.Status = "checking"
+	}
+	record.LastError = ""
+	if err := saveDeploymentJSON(filepath.Join(private, "settings.json"), record); err != nil {
+		return err
+	}
+	if ui.browser != nil {
+		cli.configureBrowserIndex(ui.browser, root, deployment, true)
+	}
 	vaultPath := filepath.Join(private, "vault.bin")
 	pulumiPass, err := vault(ctx, vaultPath, passphrase)
 	if err != nil {
@@ -193,6 +239,10 @@ func (cli deployCLI) configureSharedIndex(ctx context.Context, root, deployment,
 	if err := validateSharedIndexClaim(registry, record); err != nil {
 		return err
 	}
+	recordOwned = true
+	if err := saveDeploymentJSON(filepath.Join(private, "index.json"), record); err != nil {
+		return err
+	}
 	if err := run("login", record.Backend, "--non-interactive"); err != nil {
 		return err
 	}
@@ -219,16 +269,70 @@ func (cli deployCLI) configureSharedIndex(ctx context.Context, root, deployment,
 		stackRecord{Account: record.Account, Region: record.Region, Backend: record.Backend}, true, run, list); err != nil {
 		return err
 	}
-	if err := saveInitialPulumiConfig(dir, private, record.Stack); err != nil {
-		return err
+	reportCLI := cli.indexReportCLI()
+	operation := "report"
+	if action == "deploy-index" {
+		operation = "deploy"
 	}
-	if err := restoreStackConfig(func() ([]byte, error) {
-		cmd := toolCommand(ctx, "pulumi", "config", "refresh", "--force", "--stack", record.Stack, "--non-interactive")
-		cmd.Dir = dir
-		return cmd.CombinedOutput()
-	}); err != nil {
-		return err
+	if action == "preview-index" {
+		operation = "preview"
 	}
+	attempt = reportCLI.newFeatureReport(ctx, root, dir, record.Stack, private, private, Settings{Environment: "shared-index", Account: record.Account, Region: record.Region, Backend: record.Backend}, deployment, operation)
+	attempt.publish(ctx, false)
+	if action == "destroy-index" {
+		if err := cli.requireEmptyEnvironments(ctx, root, central, deployment, passphrase); err != nil {
+			return err
+		}
+		if err := run("login", record.Backend, "--non-interactive"); err != nil {
+			return err
+		}
+		plan, err := inspectStackTeardown(ctx, dir, spec.PulumiProject, record.Stack)
+		if err != nil {
+			return err
+		}
+		ctx, err = plan.withDNSCredentials(ctx, "Shared index")
+		if err != nil {
+			return err
+		}
+		if ui.browser != nil {
+			if err := ui.browser.ConfirmTeardown(ctx, wizardweb.TeardownTarget{Title: "Remove shared index", Name: deployment, Targets: []string{record.Stack}, Effects: []string{"Remove the shared index resources from AWS."}, Intent: "I want to remove the shared index", Final: "Remove shared index", Type: record.Stack}); err != nil {
+				return err
+			}
+		} else if err := ui.deliberate("Type the shared stack name to remove its index", record.Stack); err != nil {
+			return err
+		}
+		ui.phase("apply", "Remove shared index")
+		attempt.applied = true
+		if err := plan.destroy(record.Stack, run); err != nil {
+			return err
+		}
+		record.URL, record.ExecutionARN, record.AppliedAt = "", "", time.Time{}
+		record.Status = "removed"
+		return saveDeploymentJSON(path, record)
+	}
+	if deploy || action == "register-index" {
+		if err := saveInitialPulumiConfig(dir, private, record.Stack); err != nil {
+			return err
+		}
+		if err := restoreStackConfig(func() ([]byte, error) {
+			cmd := toolCommand(ctx, "pulumi", "config", "refresh", "--force", "--stack", record.Stack, "--non-interactive")
+			cmd.Dir = dir
+			return cmd.CombinedOutput()
+		}); err != nil {
+			return err
+		}
+	}
+	if !deploy {
+		if action == "report-index" {
+			record.Status = previousStatus
+			return saveDeploymentJSON(path, record)
+		}
+		if err := completeSharedIndex(ctx, dir, private, &record); err != nil {
+			return err
+		}
+		return saveDeploymentJSON(path, record)
+	}
+
 	if deploy {
 		archive, err := cli.build(ctx, root, false)
 		if err != nil {
@@ -250,12 +354,35 @@ func (cli deployCLI) configureSharedIndex(ctx context.Context, root, deployment,
 		}
 		file.Close()
 		defer os.Remove(file.Name())
-		if err := run("preview", "--stack", record.Stack, "--save-plan", file.Name(), "--non-interactive"); err != nil {
+		events, err := os.CreateTemp(private, "index-preview-*.json")
+		if err != nil {
+			return err
+		}
+		events.Close()
+		attempt.previewLog = events.Name()
+		ui.phase("preview", "Preview shared index")
+		if err := run("preview", "--stack", record.Stack, "--save-plan", file.Name(), "--event-log", attempt.previewLog, "--non-interactive"); err != nil {
 			return err
 		}
 		plan, err := os.ReadFile(file.Name())
 		if err != nil {
 			return err
+		}
+		attempt.publish(ctx, true, plan)
+		if ui.browser != nil {
+			if err := ui.preview(plan, reportCLI.spec, attempt.previewLog); err != nil {
+				return err
+			}
+		}
+		if action == "preview-index" {
+			record.Status = "setup"
+			if record.URL != "" && !record.AppliedAt.IsZero() {
+				record.Status = previousStatus
+				if record.Status == "" {
+					record.Status = "ready"
+				}
+			}
+			return saveDeploymentJSON(path, record)
 		}
 		if err := ui.deliberate("Type the shared stack name to apply its saved preview", record.Stack); err != nil {
 			return err
@@ -264,27 +391,18 @@ func (cli deployCLI) configureSharedIndex(ctx context.Context, root, deployment,
 		if err != nil || string(plan) != string(current) {
 			return errors.New("shared index preview changed after review")
 		}
+		ui.phase("apply", "Deploy shared index")
+		attempt.applied = true
 		if err := run("up", "--stack", record.Stack, "--plan", file.Name(), "--yes", "--non-interactive"); err != nil {
 			return err
 		}
+		attempt.applyCompleted = true
 	}
-	raw, err := outputIn(ctx, dir, "pulumi", "stack", "output", "--stack", record.Stack, "--json", "--non-interactive")
-	if err != nil {
+	ui.phase("apply", "Verify shared index")
+	if err := completeSharedIndex(ctx, dir, private, &record); err != nil {
 		return err
 	}
-	var outputs struct{ DiscoveryURL, DiscoveryRegion, DiscoveryExecutionARN string }
-	if err := json.Unmarshal(raw, &outputs); err != nil || outputs.DiscoveryRegion != record.Region ||
-		!strings.HasPrefix(outputs.DiscoveryExecutionARN, "arn:") || !strings.Contains(outputs.DiscoveryExecutionARN, ":execute-api:"+record.Region+":"+record.Account+":") {
-		return errors.New("shared stack outputs do not match the selected AWS account and region")
-	}
-	if err := (discoveryTarget{URL: outputs.DiscoveryURL, Region: outputs.DiscoveryRegion}).validate(); err != nil {
-		return err
-	}
-	record.URL, record.ExecutionARN, record.AppliedAt = outputs.DiscoveryURL, outputs.DiscoveryExecutionARN, time.Now().UTC()
-	if err := saveDeploymentJSON(path, record); err != nil {
-		return err
-	}
-	return saveDeploymentJSON(filepath.Join(private, "outputs.json"), outputs)
+	return saveDeploymentJSON(path, record)
 }
 
 func validateSharedIndexClaim(registry string, record sharedIndexRecord) error {
