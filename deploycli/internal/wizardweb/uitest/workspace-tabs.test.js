@@ -57,6 +57,8 @@ function workspace() {
     querySelectorAll() { return []; }
     addEventListener() {}
     focus() { focused = this; }
+    showModal() { this.open = true; }
+    close() { this.open = false; }
   }
 
   function get(id) {
@@ -71,6 +73,8 @@ function workspace() {
     tablist, get("preview-interaction-slot"), get("actions-slot"), get("inputs-slot")
   );
   get("wizard").append(get("panel"), get("sign-in"));
+  for (const id of ["prompt-actions", "sign-in-actions", "countdown", "stop"]) get("panel").append(get(id));
+  get("vault-lock").append(get("lock-panel"));
   get("search").value = "";
   get("filter").value = "all";
   for (const panel of panels) {
@@ -86,7 +90,7 @@ function workspace() {
   const document = {
     getElementById: get,
     createElement: () => new Element(),
-    querySelector: () => null,
+    querySelector: selector => selector === "#vault-lock .lock-panel" ? get("lock-panel") : null,
     get activeElement() { return focused; }
   };
   const window = {
@@ -165,5 +169,15 @@ test("switching from a result keeps the selected tab when Actions becomes ready"
 
   ui.update(shared, {run: 3});
   ui.update(shared, {run: 3}, prompt("actions", 4));
+  ui.expect("actions");
+});
+
+test("domain setup stays in a dialog without resetting the selected stack tab", () => {
+  const ui = workspace();
+  ui.update(shared, prompt("actions", 1));
+  ui.select("topology");
+  ui.update(shared, {prompt: {kind: "form", id: 2, modal: true}});
+  ui.expect("topology");
+  ui.update(shared, prompt("actions", 3));
   ui.expect("actions");
 });

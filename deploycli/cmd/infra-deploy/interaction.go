@@ -168,6 +168,9 @@ func (cli deployCLI) wizardActionOptions() []wizardweb.Option {
 	if cli.spec.DeploymentRegistry && cli.spec.DiscoveryStack != nil {
 		options = append(options, indexActions(sharedIndexRecord{})...)
 	}
+	if cli.spec.DeploymentDomain {
+		options = append(options, domainAction())
+	}
 	return options
 }
 

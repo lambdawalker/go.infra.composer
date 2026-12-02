@@ -51,3 +51,26 @@ func TestIndexTabScopesActionsInventoryAndHistory(t *testing.T) {
 		t.Fatal("index workspace did not restore")
 	}
 }
+
+func TestSharedCredentialRibbonsFollowEveryStackWithoutLeakingValues(t *testing.T) {
+	s := newSession("test", func() {})
+	s.SetCommonPasswordSaved(map[string]bool{"credential.cloudflare": true, "credential.github": true})
+	fields := []Field{{Name: "credential.cloudflare", Kind: "password", Value: "must-not-escape"}, {Name: "credential.github", Kind: "password"}, {Name: "pulumi-passphrase", Kind: "password"}}
+	s.ConfigureIndex(EnvironmentTarget{Fields: fields, Index: &SharedIndex{Status: "setup"}}, true)
+	for _, f := range s.snapshot().SettingsFields {
+		if f.Value != "" || (f.Name != "pulumi-passphrase" && !f.Saved) {
+			t.Fatalf("unsafe shared fields: %+v", f)
+		}
+	}
+	s.mu.Lock()
+	s.view.IndexSelected = false
+	s.view.Environment = "qa"
+	s.mu.Unlock()
+	s.SetPasswordSaved(map[string]bool{"credential.cloudflare": false, "pulumi-passphrase": true})
+	s.SetSettingsFields(fields)
+	for _, f := range s.snapshot().SettingsFields {
+		if f.Value != "" || !f.Saved {
+			t.Fatalf("missing environment ribbon: %+v", f)
+		}
+	}
+}

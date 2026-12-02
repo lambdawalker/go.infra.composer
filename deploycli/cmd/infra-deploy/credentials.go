@@ -37,12 +37,12 @@ func credentialsFrom(ctx context.Context) providerCredentials {
 func (c providerCredentials) fields() []wizardweb.Field {
 	return []wizardweb.Field{
 		{
-			Name: cloudflareField, Group: "Credentials", Label: "Cloudflare API token", Kind: "password",
+			Name: cloudflareField, Group: "Credentials and vault", Label: "Cloudflare API token", Kind: "password",
 			Saved: c.Cloudflare != "",
 			Help:  "Used for Cloudflare DNS. Leave blank to keep the existing credential.",
 		},
 		{
-			Name: githubField, Group: "Credentials", Label: "GitHub token", Kind: "password",
+			Name: githubField, Group: "Credentials and vault", Label: "GitHub token", Kind: "password",
 			Saved: c.GitHub != "",
 			Help:  "Used for GitHub deployment setup. Leave blank to keep the existing credential or sign in with GitHub CLI.",
 		},

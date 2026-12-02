@@ -209,7 +209,7 @@ func (cli deployCLI) destroyAll(ctx context.Context, project, indexBackend, vaul
 			if loadErr != nil {
 				return loadErr
 			}
-			ctx = context.WithValue(ctx, credentialsKey{}, credentials)
+			ctx = context.WithValue(ctx, credentialsKey{}, mergeCredentials(credentials, credentialsFrom(ctx)))
 		}
 	} else {
 		indexPassphrase, err = ui.secret("Shared discovery index Pulumi passphrase")

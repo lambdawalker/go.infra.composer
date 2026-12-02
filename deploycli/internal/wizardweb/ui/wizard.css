@@ -110,12 +110,17 @@ form .button { justify-self: start; }
 .action-title { font-weight: 700; }
 .action-description { grid-column: 2; color: var(--hint); font-size: .9rem; }
 .settings-group {
-  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr));
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 14px 16px; border: 1px solid var(--line); border-radius: 10px; padding: 13px 15px 16px;
 }
 .settings-group legend { padding: 0 6px; font-weight: 700; }
 .settings-field { display: grid; min-width: 0; align-content: start; gap: 4px; }
 .settings-field[data-field="backend"] { grid-column: 1 / -1; }
+.settings-field[data-field="index-backend"], .settings-field[data-field="last-error"] { grid-column: 1 / -1; }
+.settings-form { container-type: inline-size; container-name: settings; }
+@container settings (max-width: 850px) { .settings-group { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container settings (max-width: 560px) { .settings-group { grid-template-columns: minmax(0, 1fr); } }
+#workspace-dialog .settings-group { grid-template-columns: minmax(0, 1fr); }
 .settings-group[data-group="Project inputs"] { grid-template-columns: minmax(0, 1fr); }
 .settings-group[data-group="Project inputs"] .settings-field {
   grid-template-columns: minmax(140px, 1fr) minmax(0, 3fr);

@@ -426,7 +426,7 @@
     const kind=view.prompt?.kind;
     const choosingTarget=kind==="actions" || kind==="environment";
     const target=choosingTarget?$("actions-slot"):kind==="form"?$("inputs-slot"):slot;
-    const modal=kind && !choosingTarget && kind!=="form" ? (kind==="teardown" ? "teardown" : "prompt") :
+    const modal=kind && !choosingTarget && (kind!=="form" || view.prompt?.modal) ? (kind==="teardown" ? "teardown" : "prompt") :
       view.signIn ? "signIn" : null;
     setDialog(modal);
     if(!modal && panel.parentNode!==target) target.prepend(panel);
@@ -451,7 +451,7 @@
       if(choosingTarget) {
         if(!preserveTab) activate($("actions-tab"));
       }
-      else if(kind==="form") activate($("inputs-tab"));
+      else if(kind==="form" && !modal) activate($("inputs-tab"));
       else if(!modal && view.action) activate($("overview-tab"));
       if(kind || view.action || view.status !== "running") switchedRun = null;
       if(modal) (modal==="signIn" ? signIn : dialog.querySelector("input:not([type=hidden])") || dialog.querySelector("button"))?.focus();

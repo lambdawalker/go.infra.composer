@@ -19,18 +19,20 @@ type Option struct {
 }
 
 type Field struct {
-	Name     string   `json:"name"`
-	Group    string   `json:"group"`
-	Label    string   `json:"label"`
-	Value    string   `json:"value"`
-	Kind     string   `json:"kind"`
-	Saved    bool     `json:"saved,omitempty"`
-	Options  []Option `json:"options,omitempty"`
-	Action   *Option  `json:"action,omitempty"`
-	ReadOnly bool     `json:"readOnly,omitempty"`
-	Composed bool     `json:"composed,omitempty"`
-	Help     string   `json:"help,omitempty"`
-	Error    string   `json:"error,omitempty"`
+	Name      string   `json:"name"`
+	Group     string   `json:"group"`
+	Label     string   `json:"label"`
+	Value     string   `json:"value"`
+	Kind      string   `json:"kind"`
+	Saved     bool     `json:"saved,omitempty"`
+	Options   []Option `json:"options,omitempty"`
+	Action    *Option  `json:"action,omitempty"`
+	ReadOnly  bool     `json:"readOnly,omitempty"`
+	Composed  bool     `json:"composed,omitempty"`
+	Help      string   `json:"help,omitempty"`
+	Error     string   `json:"error,omitempty"`
+	WhenField string   `json:"whenField,omitempty"`
+	WhenValue string   `json:"whenValue,omitempty"`
 }
 
 type Prompt struct {
@@ -40,6 +42,7 @@ type Prompt struct {
 	Default          string                              `json:"default,omitempty"`
 	CountdownSeconds int                                 `json:"countdownSeconds,omitempty"`
 	Message          string                              `json:"message,omitempty"`
+	Modal            bool                                `json:"modal,omitempty"`
 	SubmitLabel      string                              `json:"submitLabel,omitempty"`
 	Options          []Option                            `json:"options,omitempty"`
 	Fields           []Field                             `json:"fields,omitempty"`
@@ -156,6 +159,7 @@ type Session struct {
 	repository           string
 	vault                vaultSession
 	savedPasswords       map[string]map[string]bool
+	commonPasswords      map[string]bool
 	mu                   sync.Mutex
 	view                 view
 	response             chan reply
@@ -225,6 +229,9 @@ func (s *Session) setSettingsFields(fields []Field) {
 			if stored, ok := saved[field.Name]; ok {
 				field.Saved = stored
 			}
+			if s.commonPasswords[field.Name] {
+				field.Saved = true
+			}
 		} else {
 			field.Value = s.redact(field.Value)
 		}
@@ -254,6 +261,15 @@ func (s *Session) SetPasswordSaved(saved map[string]bool) {
 		s.savedPasswords = make(map[string]map[string]bool)
 	}
 	s.savedPasswords[s.targetScope()] = maps.Clone(saved)
+	s.setSettingsFields(s.view.SettingsFields)
+	s.view.Revision++
+}
+
+// Shared credential markers apply to every stack; no decrypted values enter the view.
+func (s *Session) SetCommonPasswordSaved(saved map[string]bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.commonPasswords = maps.Clone(saved)
 	s.setSettingsFields(s.view.SettingsFields)
 	s.view.Revision++
 }

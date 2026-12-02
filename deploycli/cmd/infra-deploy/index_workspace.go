@@ -107,7 +107,18 @@ func (cli deployCLI) indexWorkspace(root, deployment string) wizardweb.Environme
 		bucket, prefix = parsed.Host, strings.TrimPrefix(parsed.Path, "/")
 	}
 	field := func(name, label, value string) wizardweb.Field {
-		return wizardweb.Field{Name: name, Group: "Shared index", Label: label, Value: value, ReadOnly: true}
+		group := "Deployment"
+		switch name {
+		case "profile", "account", "region":
+			group = "AWS SSO"
+		case "index-bucket", "index-prefix", "index-backend", "pulumi-project", "stack":
+			group = "Pulumi"
+		case "index-url":
+			group = "Endpoints"
+		case "status", "applied", "checked", "attempt", "last-error":
+			group = "Status"
+		}
+		return wizardweb.Field{Name: name, Group: group, Label: label, Value: value, ReadOnly: true}
 	}
 	fields := []wizardweb.Field{
 		field("deployment", "Deployment", deployment), field("status", "Index status", state.Status),
@@ -126,8 +137,9 @@ func (cli deployCLI) indexWorkspace(root, deployment string) wizardweb.Environme
 	if record.LastError != "" {
 		fields = append(fields, field("last-error", "Last error", record.LastError))
 	}
-	_, vaultErr := os.Stat(filepath.Join(private, "vault.bin"))
-	fields = append(fields, wizardweb.Field{Name: "index-passphrase", Group: "Vault", Label: "Pulumi passphrase", Kind: "password", Saved: vaultErr == nil, ReadOnly: true})
+	fields = append(fields, cli.domainFields(root, deployment, "")...)
+	fields = append(fields, (providerCredentials{}).fields()...)
+	fields = append(fields, pulumiPassphraseField(private))
 	scope := reporting.Scope{Repository: cli.owner(), Project: record.PulumiProject, Environment: "shared-index", Account: record.Account, Region: record.Region, Backend: record.Backend, Stack: record.Stack}
 	report := reporting.Report{Scope: scope}
 	source := "repository"
@@ -141,6 +153,9 @@ func (cli deployCLI) indexWorkspace(root, deployment string) wizardweb.Environme
 	actions := indexActions(record)
 	if record.Version == 0 || !validBackend(record.Backend) {
 		actions = actions[:3]
+	}
+	if cli.spec.DeploymentDomain {
+		actions = append(actions, domainAction())
 	}
 	return wizardweb.EnvironmentTarget{Inventory: report, Source: source, Fields: fields, Actions: actions, Index: state, History: deploymentHistory(private, scope), Directories: dirs}
 }

@@ -125,7 +125,7 @@ func (cli deployCLI) configureSharedIndex(ctx context.Context, root, deployment,
 		}
 	}()
 	if deploy || action == "register-index" {
-		if err := cli.collectIndexSettings(ctx, private, &record, backend, profile, region, account, deploy); err != nil {
+		if err := cli.collectIndexSettings(ctx, root, private, passphrase, &record, backend, profile, region, account, deploy); err != nil {
 			return err
 		}
 	}
@@ -211,10 +211,14 @@ func (cli deployCLI) configureSharedIndex(ctx context.Context, root, deployment,
 	}
 	defer reset()
 	credentialPath := filepath.Join(private, "credentials.bin")
+	if cli.spec.DeploymentDomain {
+		credentialPath = filepath.Join(central, "credentials.bin")
+	}
 	credentials, err := readCredentials(credentialPath, passphrase)
 	if err != nil {
 		return err
 	}
+	credentials = mergeCredentials(credentialsFrom(ctx), credentials)
 	if token := os.Getenv("CLOUDFLARE_API_TOKEN"); token != "" && token != credentials.Cloudflare {
 		credentials.Cloudflare = token
 		if err := saveCredentials(credentialPath, passphrase, credentials); err != nil {
@@ -343,7 +347,13 @@ func (cli deployCLI) configureSharedIndex(ctx context.Context, root, deployment,
 			return err
 		}
 		defer unlock()
-		for _, item := range [][2]string{{"aws:region", record.Region}, {"deploymentRegion", record.Region}, {"archive", archive}, {"deploymentName", deployment}} {
+		configuration := [][2]string{{"aws:region", record.Region}, {"deploymentRegion", record.Region}, {"archive", archive}, {"deploymentName", deployment}}
+		domainConfig, err := cli.domainConfig(ctx, deployment, "")
+		if err != nil {
+			return err
+		}
+		configuration = append(configuration, domainConfig...)
+		for _, item := range configuration {
 			if err := run("config", "set", "--stack", record.Stack, "--non-interactive", "--", item[0], item[1]); err != nil {
 				return err
 			}

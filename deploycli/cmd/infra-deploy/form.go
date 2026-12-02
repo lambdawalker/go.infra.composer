@@ -13,20 +13,22 @@ import (
 )
 
 type deploymentForm struct {
-	project, action  string
-	root             string
-	canConfigureSSO  bool
-	target, saved    Settings
-	profiles         []wizardweb.Option
-	canCreateBucket  bool
-	memory           int
-	hasMemory        bool
-	github           *githubOptions
-	configureGitHub  bool
-	inputs           featureInputs
-	defaults         map[string]string
-	credentials      providerCredentials
-	vaultCredentials providerCredentials
+	project, action               string
+	root                          string
+	canConfigureSSO               bool
+	target, saved                 Settings
+	profiles                      []wizardweb.Option
+	canCreateBucket               bool
+	memory                        int
+	hasMemory                     bool
+	github                        *githubOptions
+	configureGitHub               bool
+	inputs                        featureInputs
+	defaults                      map[string]string
+	credentials                   providerCredentials
+	vaultCredentials              providerCredentials
+	pulumiProject, stack, private string
+	domainFields                  []wizardweb.Field
 }
 
 func (f *deploymentForm) collect(ctx context.Context, issues map[string]string, check func(Settings) (string, error)) error {
@@ -139,15 +141,19 @@ func (f deploymentForm) fields() []wizardweb.Field {
 		}
 	}
 	fields := []wizardweb.Field{
-		{Name: "project", Group: "Target", Label: "Project", Value: f.project, ReadOnly: true},
+		{Name: "project", Group: "Deployment", Label: "Deployment", Value: f.project, ReadOnly: true},
 		f.profileField(),
-		{Name: "region", Group: "AWS", Label: "AWS region", Value: f.target.Region, ReadOnly: bound},
-		{Name: "account", Group: "AWS", Label: "AWS account", Value: f.target.Account, ReadOnly: bound,
+		{Name: "region", Group: "AWS SSO", Label: "AWS region", Value: f.target.Region, ReadOnly: bound},
+		{Name: "account", Group: "AWS SSO", Label: "AWS account", Value: f.target.Account, ReadOnly: bound,
 			Help: accountHelp},
-		{Name: "backend", Group: "AWS", Label: "S3 state URL", Value: f.target.Backend, ReadOnly: bound, Help: backendHelp},
+		{Name: "backend", Group: "Pulumi", Label: "S3 state URL", Value: f.target.Backend, ReadOnly: bound, Help: backendHelp},
 	}
+	if f.pulumiProject != "" {
+		fields = append(fields, wizardweb.Field{Name: "pulumi-project", Group: "Pulumi", Label: "Pulumi project", Value: f.pulumiProject, ReadOnly: true}, wizardweb.Field{Name: "stack", Group: "Pulumi", Label: "Pulumi stack", Value: f.stack, ReadOnly: true})
+	}
+	fields = append(fields, f.domainFields...)
 	if f.hasMemory {
-		fields = append(fields, wizardweb.Field{Name: "memory", Group: "AWS", Label: "Lambda memory (MB)", Value: strconv.Itoa(f.memory), Kind: "number", Help: "128–10,240 MB."})
+		fields = append(fields, wizardweb.Field{Name: "memory", Group: "Resources", Label: "Lambda memory (MB)", Value: strconv.Itoa(f.memory), Kind: "number", Help: "128–10,240 MB."})
 	}
 	for _, input := range f.inputs {
 		name := input.spec.Name
@@ -180,7 +186,11 @@ func (f deploymentForm) fields() []wizardweb.Field {
 	if f.github != nil {
 		fields = append(fields, f.github.formFields(f.action == "github-setup", f.configureGitHub)...)
 	}
-	return append(fields, f.vaultCredentials.fields()...)
+	fields = append(fields, f.vaultCredentials.fields()...)
+	if f.private != "" {
+		fields = append(fields, pulumiPassphraseField(f.private))
+	}
+	return fields
 }
 
 // acceptedFields keeps the submitted inputs visible after the form closes.
