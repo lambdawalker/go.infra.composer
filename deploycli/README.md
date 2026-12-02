@@ -498,3 +498,40 @@ another checkout attaches to that deployment.
 empty before asking for confirmation. **Remove All Environments and Index**
 removes environments first and the index last. Both retain the recorded S3
 state location for recovery and redeployment.
+
+### Deployment domain and shared credentials
+
+Named-deployment manifests with a `DiscoveryStack` can opt in to
+`"DeploymentDomain": true`. After creating or unlocking the local vault, the
+first interactive run opens a domain dialog before deployment actions. Select
+Cloudflare or AWS Route 53 and an existing public DNS zone (for example,
+`example.com`). Cloudflare requires a token with Zone Read and DNS Edit access;
+Route 53 uses each stack's AWS profile. An optional zone ID disambiguates zone
+lookup. The zone must be accessible to every stack's selected credentials.
+
+The wizard saves nonsecret domain settings in
+`~/.infra-composer/<deployment>/domain.json` and shared Cloudflare/GitHub tokens
+in the encrypted `credentials.bin` alongside it. Stack Pulumi passphrases remain
+in their own encrypted vaults. Blank token fields keep saved credentials.
+**Configure domain and credentials** reopens the dialog from either stack's
+Actions. Changes take effect when each stack is next deployed; updating a setting
+does not itself change DNS or infrastructure.
+
+Both Settings pages group Deployment, AWS SSO, Pulumi, Domain, and Credentials
+and vault separately. The domain panel shows the base domain and the stack's
+hostname. Saved credentials have a green ribbon without revealing their values.
+
+Consumer Pulumi programs must implement these reserved configuration keys:
+
+| Key | Value |
+| --- | --- |
+| `deploymentDNSProvider` | `cloudflare` or `route53` |
+| `deploymentDomain` | Base public DNS zone |
+| `deploymentDNSZoneID` | Optional zone ID; blank requests lookup |
+| `deploymentHostname` | `index-<deployment-slug>.<domain>` for shared; `env-<environment>-<deployment-slug>.<domain>` for environments |
+
+The slug includes a hash of the full deployment name, isolating multiple named
+deployments of the same repository. Tokens are supplied through process environment
+variables, never these Pulumi config keys. Existing consumers without this opt-in
+retain their project-specific DNS configuration. CI uses the saved nonsecret domain
+record and the usual provider secrets; it never opens an interactive domain dialog.

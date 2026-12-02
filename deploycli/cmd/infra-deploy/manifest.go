@@ -23,6 +23,7 @@ type manifest struct {
 	Feature              string
 	DefaultProject       string
 	DeploymentRegistry   bool
+	DeploymentDomain     bool
 	PulumiProject        string
 	PulumiDir            string
 	StackPrefix          string
@@ -116,6 +117,9 @@ func readManifest(root string) (manifest, error) {
 }
 
 func (m *manifest) validate() error {
+	if m.DeploymentDomain && (!m.DeploymentRegistry || m.DiscoveryStack == nil) {
+		return fmt.Errorf("DeploymentDomain requires a named deployment and shared discovery stack")
+	}
 	if m.DiscoveryStack != nil &&
 		(!repoPath(m.DiscoveryStack.PulumiDir) || !pattern(`^[a-z][a-z0-9-]{0,47}$`, m.DiscoveryStack.PulumiProject) ||
 			!pattern(`^[a-z][a-z0-9-]{0,47}$`, m.DiscoveryStack.Stack)) {
@@ -166,7 +170,7 @@ func (m *manifest) validate() error {
 		name := strings.ToLower(input.Name)
 		// Reserve all built-in flags and the corresponding Pulumi configuration keys.
 		if !pattern(`^[A-Za-z][A-Za-z0-9]*$`, input.Name) || seenFlags[name] ||
-			strings.Contains("|environment|action|profile|region|account|backend|approve|project|workers|memory|archive|server|terminal|deploymentproject|deploymentenvironment|version|composeinputs|h|help|", "|"+name+"|") {
+			strings.Contains("|environment|action|profile|region|account|backend|approve|project|workers|memory|archive|server|terminal|deploymentproject|deploymentenvironment|deploymentdnsprovider|deploymentdomain|deploymentdnszoneid|deploymenthostname|version|composeinputs|h|help|", "|"+name+"|") {
 			return fmt.Errorf("invalid or duplicate feature flag %q", name)
 		}
 		if input.Label == "" || !inputKind(input.Kind) {
@@ -193,7 +197,7 @@ func (m *manifest) validate() error {
 	}
 	for k := range m.ConfigDefaults {
 		if !pattern(`^[A-Za-z][A-Za-z0-9]*$`, k) || seenFlags[strings.ToLower(k)] ||
-			strings.Contains("|archive|memory|deploymentproject|deploymentenvironment|", "|"+strings.ToLower(k)+"|") {
+			strings.Contains("|archive|memory|deploymentproject|deploymentenvironment|deploymentdnsprovider|deploymentdomain|deploymentdnszoneid|deploymenthostname|", "|"+strings.ToLower(k)+"|") {
 			return fmt.Errorf("invalid Pulumi configuration default %q", k)
 		}
 	}

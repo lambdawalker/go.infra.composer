@@ -286,7 +286,7 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 		fs.StringVar(&discoveryURL, "discovery-index", os.Getenv("INFRA_DISCOVERY_INDEX_URL"), "HTTPS environment discovery index URL")
 		fs.StringVar(&discoveryRegion, "discovery-region", os.Getenv("INFRA_DISCOVERY_INDEX_REGION"), "AWS region hosting the discovery index")
 	}
-	action := fs.String("action", "", "setup, build, clean-cache, preview, deploy, status, drift, destroy, destroy-all, github-setup, github-teardown, report; shared index: deploy-index, register-index, preview-index, status-index, report-index, destroy-index (default: deploy interactively, preview in CI)")
+	action := fs.String("action", "", "setup, build, clean-cache, preview, deploy, status, drift, destroy, destroy-all, github-setup, github-teardown, report; domain: configure-domain; shared index: deploy-index, register-index, preview-index, status-index, report-index, destroy-index (default: deploy interactively, preview in CI)")
 	profile := fs.String("profile", "", "AWS SSO profile (omit in CI)")
 	region := fs.String("region", "", "AWS region")
 	account := fs.String("account", "", "expected AWS account")
@@ -349,6 +349,9 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 		return errors.New("--refresh-report requires --action report")
 	}
 	allowedActions := map[string]bool{"setup": true, "build": true, "clean-cache": true, "preview": true, "deploy": true, "status": true, "destroy": true, "destroy-all": true, "github-setup": true, "github-teardown": true, "report": true, wizardweb.DriftAction: true}
+	if cli.spec.DeploymentDomain {
+		allowedActions["configure-domain"] = true
+	}
 	if cli.spec.DeploymentRegistry && cli.spec.DiscoveryStack != nil {
 		for _, action := range indexActions(sharedIndexRecord{}) {
 			allowedActions[action.Value] = true
@@ -536,11 +539,32 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 			}
 		}
 	}
+	if cli.spec.DeploymentDomain && *ci {
+		domain, err := readDeploymentDomain(cli.browserDataPath(root, *project))
+		if err != nil && !errors.Is(err, os.ErrNotExist) {
+			return fmt.Errorf("load deployment domain: %w", err)
+		}
+		ctx = context.WithValue(ctx, deploymentDomainKey{}, domain)
+	}
+	if cli.spec.DeploymentDomain && !*ci && *exportPath == "" && batch == nil {
+		configure := (!actionExplicit && !showActions) || requiresIndex(*action) || *action == "deploy-index" || *action == "preview-index"
+		ctx, e = cli.deploymentDomainSession(ctx, root, *project, vaultPassphrase, configure, false)
+		if e != nil {
+			return e
+		}
+	}
 	if ui.browser != nil && !showActions && !actionExplicit && *exportPath == "" {
 		*action, e = ui.selectAction(cli.wizardActionOptions())
 		if e != nil {
 			return e
 		}
+	}
+	if *action == "configure-domain" {
+		if *ci {
+			return errors.New("configure the deployment domain in an interactive run")
+		}
+		_, err := cli.deploymentDomainSession(ctx, root, *project, vaultPassphrase, true, true)
+		return err
 	}
 	if *action == "destroy-all" {
 		return cli.destroyAll(ctx, *project, *indexBackend, vaultPassphrase, *ci)
@@ -741,7 +765,11 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 			}
 			return err
 		}
+		credentials = mergeCredentials(credentials, credentialsFrom(ctx))
 		submittedCredentials = credentials
+		if cli.spec.DeploymentDomain {
+			credentialPath = filepath.Join(central, "credentials.bin")
+		}
 		restorePassphrase, err := setRunEnv("PULUMI_CONFIG_PASSPHRASE", pass)
 		if err != nil {
 			return err
@@ -821,6 +849,8 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 			target:          Settings{Version: 1, Environment: *env, Profile: *profile, Region: *region, Account: *account, Backend: *backend},
 			canCreateBucket: canCreateBucket, memory: *memory, hasMemory: cli.spec.Memory != 0,
 			credentials: credentials, vaultCredentials: credentials,
+			pulumiProject: cli.spec.PulumiProject, stack: cli.spec.stackName(projectName, *env), private: private,
+			domainFields: cli.domainFields(root, projectName, *env),
 		}
 		if form.target.Profile == "" {
 			form.target.Profile = profileDefault
@@ -1042,6 +1072,9 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 		}
 		if ui.browser != nil {
 			ui.browser.SetPasswordSaved(submittedCredentials.savedFields())
+			if cli.spec.DeploymentDomain {
+				ui.browser.SetCommonPasswordSaved(submittedCredentials.savedFields())
+			}
 		}
 	}
 	vaultPassphrase = ""
@@ -1328,6 +1361,11 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 		return e
 	}
 	config := [][2]string{{"aws:region", *region}, {"archive", archive}}
+	domainConfig, err := cli.domainConfig(ctx, projectName, *env)
+	if err != nil {
+		return err
+	}
+	config = append(config, domainConfig...)
 	if cli.spec.Memory != 0 {
 		config = append(config, [2]string{"memory", fmt.Sprint(*memory)})
 	}

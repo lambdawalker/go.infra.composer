@@ -83,7 +83,7 @@ func completeSharedIndex(ctx context.Context, dir, private string, record *share
 	return saveDeploymentJSON(filepath.Join(private, "outputs.json"), outputs)
 }
 
-func (cli deployCLI) collectIndexSettings(ctx context.Context, private string, record *sharedIndexRecord, backend, profile, region, account string, deploy bool) error {
+func (cli deployCLI) collectIndexSettings(ctx context.Context, root, private, passphrase string, record *sharedIndexRecord, backend, profile, region, account string, deploy bool) error {
 	supplied := []struct {
 		target *string
 		value  string
@@ -120,21 +120,46 @@ func (cli deployCLI) collectIndexSettings(ctx context.Context, private string, r
 	if record.Backend == "" && deploy {
 		record.Backend = "new"
 	}
+	credentialPath := filepath.Join(private, "credentials.bin")
+	if cli.spec.DeploymentDomain {
+		credentialPath = filepath.Join(filepath.Dir(private), "credentials.bin")
+	}
+	storedCredentials, err := readCredentials(credentialPath, passphrase)
+	if err != nil {
+		return err
+	}
+	credentials := mergeCredentials(credentialsFrom(ctx), storedCredentials)
 	for {
 		profiles, _ := listAWSProfiles(ctx)
-		values, _, err := ui.browser.AskForm(ctx, wizardweb.Prompt{Label: "Shared index settings", Fields: []wizardweb.Field{
-			{Name: "profile", Group: "AWS", Label: "AWS SSO profile", Value: record.Profile, Options: profiles},
-			{Name: "region", Group: "AWS", Label: "AWS region", Value: record.Region},
-			{Name: "account", Group: "AWS", Label: "AWS account", Value: record.Account, Help: "Leave blank to use the signed-in account."},
-			{Name: "backend", Group: "State", Label: "S3 state URL", Value: record.Backend, Help: "Enter s3://bucket/prefix. Use new to create the state bucket."},
-		}})
+		fields := []wizardweb.Field{
+			{Name: "profile", Group: "AWS SSO", Label: "AWS SSO profile", Value: record.Profile, Options: profiles},
+			{Name: "region", Group: "AWS SSO", Label: "AWS region", Value: record.Region},
+			{Name: "account", Group: "AWS SSO", Label: "AWS account", Value: record.Account, Help: "Leave blank to use the signed-in account."},
+			{Name: "backend", Group: "Pulumi", Label: "S3 state URL", Value: record.Backend, Help: "Enter s3://bucket/prefix. Use new to create the state bucket."},
+			{Name: "pulumi-project", Group: "Pulumi", Label: "Pulumi project", Value: record.PulumiProject, ReadOnly: true},
+			{Name: "stack", Group: "Pulumi", Label: "Pulumi stack", Value: record.Stack, ReadOnly: true},
+		}
+		fields = append(fields, cli.domainFields(root, record.Deployment, "")...)
+		fields = append(fields, credentials.fields()...)
+		fields = append(fields, pulumiPassphraseField(private))
+		values, _, err := ui.browser.AskForm(ctx, wizardweb.Prompt{Label: "Shared index settings", Fields: fields})
 		if err != nil {
 			return err
 		}
+		credentials.takeFormValues(values)
+		ui.browser.Protect(credentials.Cloudflare, credentials.GitHub)
 		record.Profile, record.Region, record.Account, record.Backend = strings.TrimSpace(values["profile"]), strings.TrimSpace(values["region"]), strings.TrimSpace(values["account"]), strings.TrimSpace(values["backend"])
 		if record.Profile == "" || !validRegion(record.Region) || (record.Account != "" && !pattern(`^\d{12}$`, record.Account)) || (!validBackend(record.Backend) && !(deploy && record.Backend == "new")) {
 			ui.note("Enter a valid AWS profile, region, account, and S3 state URL.")
 			continue
+		}
+		if err := saveCredentials(credentialPath, passphrase, credentials); err != nil {
+			return err
+		}
+		if cli.spec.DeploymentDomain {
+			ui.browser.SetCommonPasswordSaved(credentials.savedFields())
+		} else {
+			ui.browser.SetPasswordSaved(credentials.savedFields())
 		}
 		return saveDeploymentJSON(filepath.Join(private, "settings.json"), record)
 	}

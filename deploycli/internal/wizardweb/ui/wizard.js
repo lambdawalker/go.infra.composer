@@ -488,7 +488,7 @@ function renderTeardown(container, prompt) {
   container.append(form);
 }
 
-const projectActions = new Set(["deploy-index", "register-index", "preview-index", "status-index", "report-index", "destroy-index"]);
+const projectActions = new Set(["configure-domain", "deploy-index", "register-index", "preview-index", "status-index", "report-index", "destroy-index"]);
 
 function renderActions(container, prompt) {
   const form = node("form", "", "wide-form");
@@ -564,6 +564,7 @@ function renderSettings(container, prompt) {
   const groups = new Map();
   const previews = new Map();
   const feedback = new Map();
+  const conditions = [];
   prompt.fields.forEach((field, index) => {
     if (!groups.has(field.group)) {
       const group = node("fieldset", "", "settings-group");
@@ -645,7 +646,20 @@ function renderSettings(container, prompt) {
       row.append(action);
     }
     groups.get(field.group).append(row);
+    if (field.whenField) conditions.push({row, field});
   });
+  const updateConditions = () => {
+    for (const {row, field} of conditions) {
+      row.hidden = form.elements.namedItem(field.whenField)?.value !== field.whenValue;
+    }
+    for (const group of groups.values()) {
+      group.hidden = [...group.querySelectorAll(".settings-field")].every(row => row.hidden);
+    }
+  };
+  if (conditions.length) {
+    form.addEventListener("change", updateConditions);
+    updateConditions();
+  }
   const hasErrors = prompt.fields.some((field) => field.error);
   if (hasErrors) {
     const warning = node("p", "Check the highlighted fields and continue.", "problem");

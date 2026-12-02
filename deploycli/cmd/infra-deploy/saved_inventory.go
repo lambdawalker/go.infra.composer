@@ -147,7 +147,7 @@ func (cli deployCLI) startupSettingsFields(root, requestedProject, requestedEnv 
 	if project == "" {
 		project = cli.spec.PulumiProject
 	}
-	if validProjectName(requestedProject) {
+	if validProjectName(requestedProject) || (cli.spec.DeploymentRegistry && validDeploymentName(requestedProject)) {
 		project = requestedProject
 	}
 	environment := requestedEnv
@@ -213,6 +213,9 @@ func (cli deployCLI) startupSettingsFields(root, requestedProject, requestedEnv 
 			}
 		}
 	}
+	form.pulumiProject, form.stack = cli.spec.PulumiProject, cli.spec.stackName(form.project, environment)
+	form.private = filepath.Join(cli.browserDataPath(root, form.project), "environments", environment)
+	form.domainFields = cli.domainFields(root, form.project, environment)
 	fields := form.fields()
 	values := make(map[string]string)
 	for _, field := range fields {
