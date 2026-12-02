@@ -504,10 +504,12 @@ state location for recovery and redeployment.
 Named-deployment manifests with a `DiscoveryStack` can opt in to
 `"DeploymentDomain": true`. After creating or unlocking the local vault, the
 first interactive run opens a domain dialog before deployment actions. Select
-Cloudflare or AWS Route 53 and an existing public DNS zone (for example,
+Cloudflare or AWS Route 53 and a base domain (for example,
+`demo.test.example.com`) within an existing public DNS zone (such as
 `example.com`). Cloudflare requires a token with Zone Read and DNS Edit access;
-Route 53 uses each stack's AWS profile. An optional zone ID disambiguates zone
-lookup. The zone must be accessible to every stack's selected credentials.
+Route 53 uses each stack's AWS profile. An optional zone ID selects the containing
+public DNS zone; otherwise the consumer finds the closest matching public zone.
+The zone must be accessible to every stack's selected credentials.
 
 The wizard saves nonsecret domain settings in
 `~/.infra-composer/<deployment>/domain.json` and shared Cloudflare/GitHub tokens
@@ -526,8 +528,8 @@ Consumer Pulumi programs must implement these reserved configuration keys:
 | Key | Value |
 | --- | --- |
 | `deploymentDNSProvider` | `cloudflare` or `route53` |
-| `deploymentDomain` | Base public DNS zone |
-| `deploymentDNSZoneID` | Optional zone ID; blank requests lookup |
+| `deploymentDomain` | Base domain or subdomain for stack hostnames |
+| `deploymentDNSZoneID` | Optional containing public zone ID; blank requests closest matching zone lookup |
 | `deploymentHostname` | `index-<deployment-slug>.<domain>` for shared; `env-<environment>-<deployment-slug>.<domain>` for environments |
 
 The slug includes a hash of the full deployment name, isolating multiple named
