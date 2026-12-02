@@ -107,6 +107,8 @@ type Substep struct {
 }
 
 type view struct {
+	IndexSelected       bool                     `json:"indexSelected"`
+	SharedIndex         *SharedIndex             `json:"sharedIndex,omitempty"`
 	CanCheckDrift       bool                     `json:"canCheckDrift,omitempty"`
 	Drift               *DriftView               `json:"drift,omitempty"`
 	Locked              bool                     `json:"locked,omitempty"`
@@ -215,7 +217,7 @@ func (s *Session) SetSettingsFields(fields []Field) {
 
 func (s *Session) setSettingsFields(fields []Field) {
 	copy := cloneFields(fields)
-	saved := s.savedPasswords[s.view.Environment]
+	saved := s.savedPasswords[s.targetScope()]
 	for i := range copy {
 		field := &copy[i]
 		if field.Kind == "password" {
@@ -251,7 +253,7 @@ func (s *Session) SetPasswordSaved(saved map[string]bool) {
 	if s.savedPasswords == nil {
 		s.savedPasswords = make(map[string]map[string]bool)
 	}
-	s.savedPasswords[s.view.Environment] = maps.Clone(saved)
+	s.savedPasswords[s.targetScope()] = maps.Clone(saved)
 	s.setSettingsFields(s.view.SettingsFields)
 	s.view.Revision++
 }
@@ -307,6 +309,9 @@ func (s *Session) ask(ctx context.Context, prompt Prompt) (reply, error) {
 		s.mu.Unlock()
 		return reply{}, err
 	}
+	if prompt.Kind == "actions" && s.view.SharedIndex != nil {
+		prompt.Options = slices.Clone(s.view.ActionOptions)
+	}
 	if prompt.Kind == "actions" && s.pendingDriftRun == s.view.Run {
 		s.pendingDriftRun = 0
 		s.mu.Unlock()
@@ -354,7 +359,7 @@ func (s *Session) answer(id uint64, answer reply) bool {
 		return true
 	}
 	if prompt.Kind == "actions" {
-		if s.resolveEnvironment != nil && s.view.Environment == "" &&
+		if s.resolveEnvironment != nil && s.view.Environment == "" && !s.view.IndexSelected &&
 			(answer.Value == nil || (*answer.Value != "deploy-index" && *answer.Value != "register-index")) {
 			return false
 		}
@@ -697,6 +702,7 @@ func (s *Session) resetForActions() {
 		SettingsFields: s.view.SettingsFields, ActionOptions: s.view.ActionOptions, ActionDefault: s.view.ActionDefault,
 		Folders:     s.view.Folders,
 		Environment: s.view.Environment, Environments: s.view.Environments,
+		SharedIndex: s.view.SharedIndex, IndexSelected: s.view.IndexSelected,
 		OpenEnvironments: s.view.OpenEnvironments, CanRemoveAll: s.view.CanRemoveAll,
 	}
 	close(s.home)

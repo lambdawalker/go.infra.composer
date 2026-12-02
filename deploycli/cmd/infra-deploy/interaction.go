@@ -166,10 +166,7 @@ func (cli deployCLI) wizardActionOptions() []wizardweb.Option {
 		{Value: "github-teardown", Label: "Remove GitHub configuration", Description: "Remove the selected environment's GitHub deployment configuration and its dedicated IAM role when managed here."},
 	}
 	if cli.spec.DeploymentRegistry && cli.spec.DiscoveryStack != nil {
-		options = append(options,
-			wizardweb.Option{Value: "deploy-index", Label: "Deploy shared index", Description: "Preview and deploy this deployment’s environment directory."},
-			wizardweb.Option{Value: "register-index", Label: "Register existing shared index", Description: "Save the AWS target and Pulumi backend of an existing index."},
-		)
+		options = append(options, indexActions(sharedIndexRecord{})...)
 	}
 	return options
 }

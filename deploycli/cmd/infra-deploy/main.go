@@ -286,7 +286,7 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 		fs.StringVar(&discoveryURL, "discovery-index", os.Getenv("INFRA_DISCOVERY_INDEX_URL"), "HTTPS environment discovery index URL")
 		fs.StringVar(&discoveryRegion, "discovery-region", os.Getenv("INFRA_DISCOVERY_INDEX_REGION"), "AWS region hosting the discovery index")
 	}
-	action := fs.String("action", "", "setup, build, clean-cache, preview, deploy, status, drift, destroy, destroy-all, github-setup, github-teardown, report (default: deploy interactively, preview in CI)")
+	action := fs.String("action", "", "setup, build, clean-cache, preview, deploy, status, drift, destroy, destroy-all, github-setup, github-teardown, report; shared index: deploy-index, register-index, preview-index, status-index, report-index, destroy-index (default: deploy interactively, preview in CI)")
 	profile := fs.String("profile", "", "AWS SSO profile (omit in CI)")
 	region := fs.String("region", "", "AWS region")
 	account := fs.String("account", "", "expected AWS account")
@@ -350,8 +350,9 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 	}
 	allowedActions := map[string]bool{"setup": true, "build": true, "clean-cache": true, "preview": true, "deploy": true, "status": true, "destroy": true, "destroy-all": true, "github-setup": true, "github-teardown": true, "report": true, wizardweb.DriftAction: true}
 	if cli.spec.DeploymentRegistry && cli.spec.DiscoveryStack != nil {
-		allowedActions["deploy-index"] = true
-		allowedActions["register-index"] = true
+		for _, action := range indexActions(sharedIndexRecord{}) {
+			allowedActions[action.Value] = true
+		}
 	}
 	if !allowedActions[*action] {
 		return errors.New("unknown action")
@@ -407,6 +408,11 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 				return cli.resolveBrowserEnvironment(root, *project, mode, name)
 			})
 			cli.publishSavedInventory(session, root, *project, selected)
+			forceIndex := indexAction(*action)
+			if cli.hasSharedIndex() && !showActions && !cli.indexWorkspace(root, *project).Index.Ready {
+				forceIndex = true
+			}
+			cli.configureBrowserIndex(session, root, *project, forceIndex)
 			ctx = context.WithValue(ctx, wizardRegistrationKey{}, registration)
 			ctx = context.WithValue(ctx, wizardKey{}, session)
 			if showActions {
@@ -481,6 +487,7 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 					return cli.resolveBrowserEnvironment(root, name, mode, nameOfEnvironment)
 				})
 			cli.publishSavedInventory(ui.browser, root, name, selected)
+			cli.configureBrowserIndex(ui.browser, root, name, indexAction(*action))
 		}
 	}
 	var vaultPassphrase string
@@ -538,11 +545,19 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 	if *action == "destroy-all" {
 		return cli.destroyAll(ctx, *project, *indexBackend, vaultPassphrase, *ci)
 	}
-	if *action == "deploy-index" || *action == "register-index" {
+	if indexAction(*action) {
 		if *ci {
 			return errors.New("shared index setup requires an interactive run")
 		}
-		return cli.configureSharedIndex(ctx, root, *project, *indexBackend, *profile, *region, *account, vaultPassphrase, *action == "deploy-index")
+		return cli.configureSharedIndex(ctx, root, *project, *indexBackend, *profile, *region, *account, vaultPassphrase, *action)
+	}
+	if cli.hasSharedIndex() && requiresIndex(*action) && *exportPath == "" {
+		if _, err := cli.requireSavedIndex(cli.browserDataPath(root, *project), *project); err != nil {
+			if ui.browser != nil {
+				cli.configureBrowserIndex(ui.browser, root, *project, true)
+			}
+			return err
+		}
 	}
 	if *action == "destroy" && *ci {
 		return errors.New("interactive teardown confirmation required")
@@ -587,6 +602,11 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 		defer workspaceUnlock()
 	} else if *action != "destroy" || projectName != batch.project || local != batch.workspace {
 		return errors.New("operation is outside the approved teardown scope")
+	}
+	if cli.hasSharedIndex() && requiresIndex(*action) && *exportPath == "" {
+		if err := cli.checkIndexPrerequisite(ctx, root, central, projectName, vaultPassphrase, *ci); err != nil {
+			return err
+		}
 	}
 	ui.detail("Project", projectName)
 	var projectFlags struct {

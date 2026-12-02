@@ -57,6 +57,8 @@ const actions = {
   report: "Artifact report", drift: "Drift check", "github-setup": "GitHub setup", destroy: "Remove environment",
   "destroy-all": "Remove all environments", "github-teardown": "Remove GitHub configuration",
   "clean-cache": "Clear build cache",
+  "deploy-index": "Deploy shared index", "register-index": "Register shared index", "preview-index": "Preview shared index",
+  "status-index": "Check shared index", "report-index": "Shared index report", "destroy-index": "Remove shared index",
 };
 const statuses = {
   running: "In progress", stopping: "Stopping", cancelled: "Stopped",
@@ -486,10 +488,26 @@ function renderTeardown(container, prompt) {
   container.append(form);
 }
 
-const projectActions = new Set(["deploy-index", "register-index"]);
+const projectActions = new Set(["deploy-index", "register-index", "preview-index", "status-index", "report-index", "destroy-index"]);
 
 function renderActions(container, prompt) {
   const form = node("form", "", "wide-form");
+  if (current.sharedIndex && !current.sharedIndex.ready) {
+    const notice = node("div", "", "index-prerequisite");
+    notice.append(node("p", current.sharedIndex.message || "Deploy the shared index before deploying an environment."));
+    if (!current.indexSelected) {
+      const open = button("Open Shared index", "outline");
+      open.addEventListener("click", async () => {
+        try {
+          const response = await post("/api/environment", {id: prompt.id, mode: "index", name: ""});
+          if (!response.ok) throw new Error("Couldn’t open the shared index.");
+          await refresh();
+        } catch (error) { showConnection(error.message); }
+      });
+      notice.append(open);
+    }
+    form.append(notice);
+  }
   const grid = node("fieldset", "", "action-grid");
   grid.append(node("legend", prompt.label, "sr-only"));
   prompt.options.forEach((option, index) => {
@@ -740,7 +758,7 @@ function renderStandbyWorkspace(view) {
 
   if (!editing) {
     const fields = view.settingsFields || [];
-    const key = JSON.stringify(fields);
+    const key = JSON.stringify([view.indexSelected, fields]);
     if (key !== standbySettingsKey) {
       standbySettingsKey = key;
       settings.replaceChildren();
@@ -780,6 +798,34 @@ function renderStandbyWorkspace(view) {
           control.id = id;
           control.disabled = true;
           row.append(settingsLabel(field, id), control);
+          if (view.indexSelected && ["index-bucket", "index-backend", "index-url"].includes(field.name) && field.value && field.value !== "new") {
+            control.disabled = false;
+            control.readOnly = true;
+            const tools = node("div", "", "buttons");
+            const copy = button("Copy", "outline small");
+            copy.setAttribute("aria-label", "Copy " + field.label);
+            const status = node("span", "", "field-help");
+            status.setAttribute("role", "status");
+            copy.addEventListener("click", async () => {
+              try {
+                await navigator.clipboard.writeText(field.value);
+                status.textContent = "Copied.";
+              } catch {
+                control.focus();
+                control.select();
+                status.textContent = "Press Ctrl+C or Command+C to copy.";
+              }
+            });
+            tools.append(copy, status);
+            if (field.name === "index-bucket") {
+              const link = node("a", "Open in AWS Console", "button outline small");
+              link.href = "https://s3.console.aws.amazon.com/s3/buckets/" + encodeURIComponent(field.value);
+              link.target = "_blank";
+              link.rel = "noopener noreferrer";
+              tools.append(link);
+            }
+            row.append(tools);
+          }
           if (field.help) row.append(node("div", field.help, "field-help"));
           if (field.action) {
             const action = button(field.action.label, "outline small");
@@ -1103,8 +1149,8 @@ function render(view) {
     const selected = index === active;
     const visited = (view.visited || []).includes(step.dataset.phase);
     step.hidden = !visited && (
-      (step.dataset.phase === "preview" && view.action && !["deploy", "preview", "drift"].includes(view.action)) ||
-      (step.dataset.phase === "apply" && view.action && view.action !== "deploy")
+      (step.dataset.phase === "preview" && view.action && !["deploy", "preview", "drift", "deploy-index", "preview-index"].includes(view.action)) ||
+      (step.dataset.phase === "apply" && view.action && !["deploy","deploy-index","destroy-index"].includes(view.action))
     );
     step.classList.toggle("active", selected && view.status !== "complete");
     step.classList.toggle("passed", visited && (index < active || view.status === "complete"));

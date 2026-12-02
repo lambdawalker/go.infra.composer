@@ -368,10 +368,10 @@
     $("artifact-total").textContent=String(i.artifacts?.length || 0);
     $("change-total").textContent=view.reviewed ? String(view.total || 0) : "—";
     $("unknown-total").textContent=String((i.artifacts || []).filter(a=>a.presence==="unknown").length);
-    $("plan-state").textContent=view.reviewed ? "Plan ready" : view.action === "report" ? "Artifact report" : ["preview","deploy"].includes(view.action) ? "Preparing plan" : (i.artifacts?.length ? "Recorded state" : "Awaiting inventory");
+    $("plan-state").textContent=view.reviewed ? "Plan ready" : view.action === "report" ? "Artifact report" : ["preview","deploy","preview-index","deploy-index"].includes(view.action) ? "Preparing plan" : (i.artifacts?.length ? "Recorded state" : "Awaiting inventory");
     $("changes").dataset.state = view.reviewed ? "ready" : "pending";
     $("preview-summary").hidden = false;
-    $("proposed-changes").hidden = !["preview", "deploy", "report"].includes(view.action);
+    $("proposed-changes").hidden = !["preview", "deploy", "report", "preview-index", "deploy-index", "report-index"].includes(view.action);
     const planLimit = $("plan-limit");
     planLimit.hidden = !view.reviewed || state.plan.length >= view.total;
     planLimit.textContent = planLimit.hidden ? "" : "Showing " + state.plan.length + " of " + view.total + " changes. Owner counts include the full plan.";
