@@ -35,6 +35,9 @@ func (m manifest) validEnvironment(environment string) bool {
 	return pattern(`^[a-z][a-z0-9-]{0,30}$`, environment) && (m.AllowProduction || (environment != "prod" && environment != "production"))
 }
 func (m manifest) validateBuild() error {
+	if err := m.validateIndexBuilds(); err != nil {
+		return err
+	}
 	if m.BuildWorkingDir != "" && !repoPath(m.BuildWorkingDir) {
 		return fmt.Errorf("invalid BuildWorkingDir")
 	}
