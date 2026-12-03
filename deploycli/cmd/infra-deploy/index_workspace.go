@@ -53,7 +53,8 @@ func (cli deployCLI) indexReportCLI() deployCLI {
 	spec := cli.spec
 	spec.PulumiProject, spec.PulumiDir = spec.DiscoveryStack.PulumiProject, spec.DiscoveryStack.PulumiDir
 	spec.Feature = "Shared index"
-	spec.ArtifactFeaturePrefixes, spec.ArtifactDescriptions = nil, nil
+	spec.ArtifactFeaturePrefixes = nil
+	spec.ArtifactDescriptions = spec.DiscoveryStack.ArtifactDescriptions
 	return deployCLI{spec: spec}
 }
 
@@ -146,6 +147,8 @@ func (cli deployCLI) indexWorkspace(root, deployment string) wizardweb.Environme
 	if cached, e := reporting.LoadCache(reporting.CachePath(filepath.Join(private, "reports"), scope), scope); e == nil {
 		report, source = cached, "saved"
 	}
+	// Apply the current catalog when opening an older inventory, without a cloud operation.
+	report.Artifacts = cli.indexReportCLI().ownFeature(report.Artifacts)
 	dirs := []wizardweb.DeploymentDirectory{
 		{ID: "shared", Label: "Shared index records", Path: private, Description: "Saved settings, stack configuration, outputs, and encrypted vault."},
 		{ID: "index-reports", Label: "Shared index reports", Path: filepath.Join(private, "reports"), Description: "Index topology, deployment history, and artifact reports."},

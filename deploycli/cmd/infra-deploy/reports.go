@@ -60,7 +60,7 @@ func (cli deployCLI) newFeatureReport(ctx context.Context, root, dir, stack, pri
 		var receipt bucketReceipt
 		u, _ := url.Parse(s.Backend)
 		if json.Unmarshal(b, &receipt) == nil && u != nil && receipt.Created && receipt.Name == u.Host && receipt.Account == s.Account && receipt.Region == s.Region {
-			a := reporting.Artifact{Key: "bootstrap:state-bucket:" + receipt.Name, Name: receipt.Name, Type: "aws:s3/stateBucket", Description: "Stores Pulumi deployment state for this feature's environments.", Provider: "aws", ProviderID: receipt.Name, Owner: cli.owner(), Feature: cli.spec.Feature, Priority: 20, Observation: reporting.Observation{Status: reporting.Unknown, Reason: reporting.CheckFailed, Source: "aws-s3-head-bucket", ObservedAt: time.Now().UTC()}}
+			a := reporting.Artifact{Key: "bootstrap:state-bucket:" + receipt.Name, Name: receipt.Name, Type: "aws:s3/stateBucket", Description: cli.stateBucketDescription(), Provider: "aws", ProviderID: receipt.Name, Owner: cli.owner(), Feature: cli.spec.Feature, Priority: 20, Observation: reporting.Observation{Status: reporting.Unknown, Reason: reporting.CheckFailed, Source: "aws-s3-head-bucket", ObservedAt: time.Now().UTC()}}
 			if _, e := r.run(ctx, root, "aws", "s3api", "head-bucket", "--bucket", receipt.Name, "--expected-bucket-owner", s.Account); e == nil {
 				a.Observation.Status = reporting.Present
 				a.Observation.Reason = ""
@@ -93,11 +93,22 @@ func (cli deployCLI) ownFeature(as []reporting.Artifact) []reporting.Artifact {
 	for i := range as {
 		as[i].Owner = cli.owner()
 		as[i].Feature = cli.spec.artifactFeature(as[i].Key, as[i].Name)
+		if as[i].Type == "aws:s3/stateBucket" && strings.HasPrefix(as[i].Key, "bootstrap:state-bucket:") {
+			as[i].Description = cli.stateBucketDescription()
+			continue
+		}
 		if description := cli.spec.ArtifactDescriptions[as[i].Name]; description != "" {
 			as[i].Description = description
 		}
 	}
 	return as
+}
+
+func (cli deployCLI) stateBucketDescription() string {
+	if cli.spec.Feature == "Shared index" {
+		return "Stores the shared index's Pulumi state, resource IDs and encrypted configuration for updates and teardown. Separate from the runtime environment directory."
+	}
+	return "Stores Pulumi deployment state for this feature's environments."
 }
 func (r *featureReport) warn(code string) { r.report.Warnings = append(r.report.Warnings, code) }
 
