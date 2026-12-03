@@ -38,6 +38,9 @@ func registeredProject(root, composerDir, requestedProject string) string {
 
 // projectPaths persists repository identity separately from the central nonsecret registry.
 func (cli deployCLI) projectPaths(ctx context.Context, root, name string, ci bool) (string, string, string, error) {
+	if cli.spec.DeploymentRegistry {
+		return cli.deploymentPaths(ctx, root, name, ci)
+	}
 	local := filepath.Join(root, ".deploy")
 	p := filepath.Join(local, "project.json")
 	var r projectRecord

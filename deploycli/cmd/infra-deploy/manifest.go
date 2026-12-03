@@ -22,6 +22,8 @@ type manifest struct {
 	Repository           string
 	Feature              string
 	DefaultProject       string
+	DeploymentRegistry   bool
+	DeploymentDomain     bool
 	PulumiProject        string
 	PulumiDir            string
 	StackPrefix          string
@@ -63,6 +65,12 @@ type githubSpec struct {
 
 type discoveryStackSpec struct {
 	PulumiDir, PulumiProject, Stack string
+	ArtifactDescriptions            map[string]string
+	Builds                          map[string]lambdaBuildSpec
+}
+
+type lambdaBuildSpec struct {
+	Package, Directory string
 }
 
 type inputSpec struct {
@@ -115,6 +123,9 @@ func readManifest(root string) (manifest, error) {
 }
 
 func (m *manifest) validate() error {
+	if m.DeploymentDomain && (!m.DeploymentRegistry || m.DiscoveryStack == nil) {
+		return fmt.Errorf("DeploymentDomain requires a named deployment and shared discovery stack")
+	}
 	if m.DiscoveryStack != nil &&
 		(!repoPath(m.DiscoveryStack.PulumiDir) || !pattern(`^[a-z][a-z0-9-]{0,47}$`, m.DiscoveryStack.PulumiProject) ||
 			!pattern(`^[a-z][a-z0-9-]{0,47}$`, m.DiscoveryStack.Stack)) {
@@ -165,7 +176,7 @@ func (m *manifest) validate() error {
 		name := strings.ToLower(input.Name)
 		// Reserve all built-in flags and the corresponding Pulumi configuration keys.
 		if !pattern(`^[A-Za-z][A-Za-z0-9]*$`, input.Name) || seenFlags[name] ||
-			strings.Contains("|environment|action|profile|region|account|backend|approve|project|workers|memory|archive|server|terminal|deploymentproject|deploymentenvironment|version|composeinputs|h|help|", "|"+name+"|") {
+			strings.Contains("|environment|action|profile|region|account|backend|approve|project|workers|memory|archive|server|terminal|deploymentproject|deploymentenvironment|deploymentdnsprovider|deploymentdomain|deploymentdnszoneid|deploymenthostname|version|composeinputs|h|help|", "|"+name+"|") {
 			return fmt.Errorf("invalid or duplicate feature flag %q", name)
 		}
 		if input.Label == "" || !inputKind(input.Kind) {
@@ -192,14 +203,16 @@ func (m *manifest) validate() error {
 	}
 	for k := range m.ConfigDefaults {
 		if !pattern(`^[A-Za-z][A-Za-z0-9]*$`, k) || seenFlags[strings.ToLower(k)] ||
-			strings.Contains("|archive|memory|deploymentproject|deploymentenvironment|", "|"+strings.ToLower(k)+"|") {
+			strings.Contains("|archive|memory|deploymentproject|deploymentenvironment|deploymentdnsprovider|deploymentdomain|deploymentdnszoneid|deploymenthostname|", "|"+strings.ToLower(k)+"|") {
 			return fmt.Errorf("invalid Pulumi configuration default %q", k)
 		}
 	}
-	for name, description := range m.ArtifactDescriptions {
-		if !pattern(`^[A-Za-z0-9_.-]{1,128}$`, name) || strings.TrimSpace(description) == "" ||
-			len(description) > 300 || strings.ContainsAny(description, "\r\n\t") {
-			return fmt.Errorf("invalid artifact description for %q", name)
+	if err := validateArtifactDescriptions(m.ArtifactDescriptions); err != nil {
+		return err
+	}
+	if m.DiscoveryStack != nil {
+		if err := validateArtifactDescriptions(m.DiscoveryStack.ArtifactDescriptions); err != nil {
+			return fmt.Errorf("DiscoveryStack: %w", err)
 		}
 	}
 	for typ, name := range m.LegacyComponentNames {
@@ -234,6 +247,16 @@ func (m *manifest) validate() error {
 func repoPath(s string) bool {
 	return filepath.IsLocal(s) && pattern(`^[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*$`, s) &&
 		filepath.ToSlash(filepath.Clean(s)) == s && s != "."
+}
+
+func validateArtifactDescriptions(descriptions map[string]string) error {
+	for name, description := range descriptions {
+		if !pattern(`^[A-Za-z0-9_.-]{1,128}$`, name) || strings.TrimSpace(description) == "" ||
+			len(description) > 300 || strings.ContainsAny(description, "\r\n\t") {
+			return fmt.Errorf("invalid artifact description for %q", name)
+		}
+	}
+	return nil
 }
 
 func pattern(expr, value string) bool { return regexp.MustCompile(expr).MatchString(value) }

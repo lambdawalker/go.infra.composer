@@ -19,18 +19,20 @@ type Option struct {
 }
 
 type Field struct {
-	Name     string   `json:"name"`
-	Group    string   `json:"group"`
-	Label    string   `json:"label"`
-	Value    string   `json:"value"`
-	Kind     string   `json:"kind"`
-	Saved    bool     `json:"saved,omitempty"`
-	Options  []Option `json:"options,omitempty"`
-	Action   *Option  `json:"action,omitempty"`
-	ReadOnly bool     `json:"readOnly,omitempty"`
-	Composed bool     `json:"composed,omitempty"`
-	Help     string   `json:"help,omitempty"`
-	Error    string   `json:"error,omitempty"`
+	Name      string   `json:"name"`
+	Group     string   `json:"group"`
+	Label     string   `json:"label"`
+	Value     string   `json:"value"`
+	Kind      string   `json:"kind"`
+	Saved     bool     `json:"saved,omitempty"`
+	Options   []Option `json:"options,omitempty"`
+	Action    *Option  `json:"action,omitempty"`
+	ReadOnly  bool     `json:"readOnly,omitempty"`
+	Composed  bool     `json:"composed,omitempty"`
+	Help      string   `json:"help,omitempty"`
+	Error     string   `json:"error,omitempty"`
+	WhenField string   `json:"whenField,omitempty"`
+	WhenValue string   `json:"whenValue,omitempty"`
 }
 
 type Prompt struct {
@@ -40,6 +42,7 @@ type Prompt struct {
 	Default          string                              `json:"default,omitempty"`
 	CountdownSeconds int                                 `json:"countdownSeconds,omitempty"`
 	Message          string                              `json:"message,omitempty"`
+	Modal            bool                                `json:"modal,omitempty"`
 	SubmitLabel      string                              `json:"submitLabel,omitempty"`
 	Options          []Option                            `json:"options,omitempty"`
 	Fields           []Field                             `json:"fields,omitempty"`
@@ -107,6 +110,8 @@ type Substep struct {
 }
 
 type view struct {
+	IndexSelected       bool                     `json:"indexSelected"`
+	SharedIndex         *SharedIndex             `json:"sharedIndex,omitempty"`
 	CanCheckDrift       bool                     `json:"canCheckDrift,omitempty"`
 	Drift               *DriftView               `json:"drift,omitempty"`
 	Locked              bool                     `json:"locked,omitempty"`
@@ -154,6 +159,7 @@ type Session struct {
 	repository           string
 	vault                vaultSession
 	savedPasswords       map[string]map[string]bool
+	commonPasswords      map[string]bool
 	mu                   sync.Mutex
 	view                 view
 	response             chan reply
@@ -215,13 +221,16 @@ func (s *Session) SetSettingsFields(fields []Field) {
 
 func (s *Session) setSettingsFields(fields []Field) {
 	copy := cloneFields(fields)
-	saved := s.savedPasswords[s.view.Environment]
+	saved := s.savedPasswords[s.targetScope()]
 	for i := range copy {
 		field := &copy[i]
 		if field.Kind == "password" {
 			field.Value = ""
 			if stored, ok := saved[field.Name]; ok {
 				field.Saved = stored
+			}
+			if s.commonPasswords[field.Name] {
+				field.Saved = true
 			}
 		} else {
 			field.Value = s.redact(field.Value)
@@ -251,7 +260,16 @@ func (s *Session) SetPasswordSaved(saved map[string]bool) {
 	if s.savedPasswords == nil {
 		s.savedPasswords = make(map[string]map[string]bool)
 	}
-	s.savedPasswords[s.view.Environment] = maps.Clone(saved)
+	s.savedPasswords[s.targetScope()] = maps.Clone(saved)
+	s.setSettingsFields(s.view.SettingsFields)
+	s.view.Revision++
+}
+
+// Shared credential markers apply to every stack; no decrypted values enter the view.
+func (s *Session) SetCommonPasswordSaved(saved map[string]bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.commonPasswords = maps.Clone(saved)
 	s.setSettingsFields(s.view.SettingsFields)
 	s.view.Revision++
 }
@@ -307,6 +325,9 @@ func (s *Session) ask(ctx context.Context, prompt Prompt) (reply, error) {
 		s.mu.Unlock()
 		return reply{}, err
 	}
+	if prompt.Kind == "actions" && s.view.SharedIndex != nil {
+		prompt.Options = slices.Clone(s.view.ActionOptions)
+	}
 	if prompt.Kind == "actions" && s.pendingDriftRun == s.view.Run {
 		s.pendingDriftRun = 0
 		s.mu.Unlock()
@@ -354,7 +375,8 @@ func (s *Session) answer(id uint64, answer reply) bool {
 		return true
 	}
 	if prompt.Kind == "actions" {
-		if s.resolveEnvironment != nil && s.view.Environment == "" {
+		if s.resolveEnvironment != nil && s.view.Environment == "" && !s.view.IndexSelected &&
+			(answer.Value == nil || (*answer.Value != "deploy-index" && *answer.Value != "register-index")) {
 			return false
 		}
 		if answer.Value == nil || *answer.Value == ProjectTeardownAction || !slices.ContainsFunc(prompt.Options, func(option Option) bool {
@@ -696,6 +718,7 @@ func (s *Session) resetForActions() {
 		SettingsFields: s.view.SettingsFields, ActionOptions: s.view.ActionOptions, ActionDefault: s.view.ActionDefault,
 		Folders:     s.view.Folders,
 		Environment: s.view.Environment, Environments: s.view.Environments,
+		SharedIndex: s.view.SharedIndex, IndexSelected: s.view.IndexSelected,
 		OpenEnvironments: s.view.OpenEnvironments, CanRemoveAll: s.view.CanRemoveAll,
 	}
 	close(s.home)

@@ -15,7 +15,9 @@ if name == 'go':
         if os.getenv('MOCK_PREPARE_FAIL'): sys.exit(14)
         out = pathlib.Path('../web/dist'); out.mkdir(parents=True, exist_ok=True)
         (out/'index.html').write_text('prepared')
-    elif args[0] == 'build': pathlib.Path(args[args.index('-o')+1]).write_bytes(b'fake binary')
+    elif args[0] == 'build':
+        if os.getenv('MOCK_BUILD_FAIL_PACKAGE') == args[-1]: sys.exit(19)
+        pathlib.Path(args[args.index('-o')+1]).write_bytes(b'fake binary')
     else: sys.exit(8)
 elif name == 'aws':
     if args == ['--version']: print('aws-cli/2.1.0')
@@ -33,7 +35,7 @@ elif name == 'pulumi':
         if os.getenv('MOCK_LIST_FAIL'): sys.exit(10)
         emit([{'name':os.environ['MOCK_STACK']}])
     elif args[:2] == ['stack','export']: emit({'deployment':{'resources':[]}})
-    elif args[:2] == ['stack','output']: emit({'bucket':'inputs','function':'benchmark','secret':'never-export'})
+    elif args[:2] == ['stack','output']: emit(json.loads(os.environ['MOCK_INDEX_OUTPUTS']) if os.getenv('MOCK_INDEX_OUTPUTS') else {'bucket':'inputs','function':'benchmark','secret':'never-export'})
     elif args[:2] == ['config','--json']: emit({})
     elif args[0] == 'preview':
         if os.getenv('MOCK_PREVIEW_FAIL'): sys.exit(11)

@@ -148,19 +148,21 @@
   }
 
   function renderTabs(state, available) {
-    const names = state?.openEnvironments || [];
-    const key = JSON.stringify([names, state?.environment, available]);
+    const names = (state?.openEnvironments || []).map(name => ({name, index: false}));
+    if (state?.sharedIndex) names.unshift({name: "Shared index", index: true});
+    const key = JSON.stringify([names, state?.environment, state?.indexSelected, state?.sharedIndex, available]);
     if (key === tabsKey) return;
     tabsKey = key;
     const focused = tabs.contains(document.activeElement) ? document.activeElement.textContent : "";
     tabs.hidden = names.length === 0;
-    tabs.replaceChildren(...names.map(name => {
+    tabs.replaceChildren(...names.map(({name, index}) => {
       const tab = node("button", name);
       tab.type = "button";
       tab.className = "environment-tab";
-      tab.title = name;
-      tab.disabled = !available;
-      if (name === state.environment) tab.setAttribute("aria-current", "true");
+      tab.title = index ? "Shared index · " + state.sharedIndex.status : name;
+      tab.dataset.index = String(index);
+      tab.disabled = !available || (index && state.prompt?.kind === "environment");
+      if (index ? state.indexSelected : (!state.indexSelected && name === state.environment)) tab.setAttribute("aria-current", "true");
       return tab;
     }));
     if (focused && available) {
@@ -170,10 +172,10 @@
 
   tabs.addEventListener("click", async event => {
     const tab = event.target.closest(".environment-tab");
-    if (!tab || !selectable(view) || tab.textContent === view.environment) return;
+    if (!tab || !selectable(view) || (tab.dataset.index === "true" ? view.indexSelected : (!view.indexSelected && tab.textContent === view.environment))) return;
     pauseCountdown();
     try {
-      const response = await post("/api/environment", {id: selectionID(view), mode: "switch", name: tab.textContent});
+      const response = await post("/api/environment", {id: selectionID(view), mode: tab.dataset.index === "true" ? "index" : "switch", name: tab.dataset.index === "true" ? "" : tab.textContent});
       if (!response.ok && response.status !== 409) throw new Error((await response.text()).trim());
       await refresh();
     } catch (err) {

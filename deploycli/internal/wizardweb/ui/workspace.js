@@ -62,6 +62,10 @@
   const dialog = $("workspace-dialog"), dialogContent = $("dialog-content"), promptActions = $("prompt-actions"), signInActions = $("sign-in-actions"), countdown = $("countdown"), stop = $("stop"), lockPanel = document.querySelector("#vault-lock .lock-panel");
   const actionHome = promptActions.parentNode, signInActionHome = signInActions.parentNode, countdownHome = countdown.parentNode, stopHome = stop.parentNode, lockHome = $("vault-lock");
   let routeKey = null;
+  let workspaceKey = null;
+  let canSwitchWorkspace = false;
+  let switchedRun = null;
+  const selectedTabs = new Map();
   dialog.addEventListener("cancel", event => {
     event.preventDefault();
     if (dialog.dataset.mode === "teardown") stop.click();
@@ -368,10 +372,10 @@
     $("artifact-total").textContent=String(i.artifacts?.length || 0);
     $("change-total").textContent=view.reviewed ? String(view.total || 0) : "—";
     $("unknown-total").textContent=String((i.artifacts || []).filter(a=>a.presence==="unknown").length);
-    $("plan-state").textContent=view.reviewed ? "Plan ready" : view.action === "report" ? "Artifact report" : ["preview","deploy"].includes(view.action) ? "Preparing plan" : (i.artifacts?.length ? "Recorded state" : "Awaiting inventory");
+    $("plan-state").textContent=view.reviewed ? "Plan ready" : view.action === "report" ? "Artifact report" : ["preview","deploy","preview-index","deploy-index"].includes(view.action) ? "Preparing plan" : (i.artifacts?.length ? "Recorded state" : "Awaiting inventory");
     $("changes").dataset.state = view.reviewed ? "ready" : "pending";
     $("preview-summary").hidden = false;
-    $("proposed-changes").hidden = !["preview", "deploy", "report"].includes(view.action);
+    $("proposed-changes").hidden = !["preview", "deploy", "report", "preview-index", "deploy-index", "report-index"].includes(view.action);
     const planLimit = $("plan-limit");
     planLimit.hidden = !view.reviewed || state.plan.length >= view.total;
     planLimit.textContent = planLimit.hidden ? "" : "Showing " + state.plan.length + " of " + view.total + " changes. Owner counts include the full plan.";
@@ -404,7 +408,11 @@
   $("search").oninput=tree;$("filter").onchange=tree;
   const tabs=[$("overview-tab"),$("actions-tab"),$("inputs-tab"),$("topology-tab"),$("console-tab")], tablist=workspace.querySelector(".tabs");
   function activate(tab,focus=false){for(const t of tabs){const selected=t===tab;t.setAttribute("aria-selected",String(selected));t.tabIndex=selected?0:-1;$(t.getAttribute("aria-controls")).hidden=!selected;}if(tab===$("topology-tab"))topology.activate();else topology.deactivate();if(focus)tab.focus();}
-  for(const tab of tabs) {tab.onclick=()=>activate(tab);tab.onkeydown=e=>{const order=[...tablist.querySelectorAll(".tab")],index=order.indexOf(tab);if(e.altKey&&e.shiftKey&&["ArrowLeft","ArrowRight"].includes(e.key)){e.preventDefault();const neighbor=order[index+(e.key==="ArrowLeft"?-1:1)];if(neighbor)tablist.insertBefore(tab,e.key==="ArrowLeft"?neighbor:neighbor.nextSibling);return;}const next=e.key==="ArrowRight"?order[(index+1)%order.length]:e.key==="ArrowLeft"?order[(index+order.length-1)%order.length]:e.key==="Home"?order[0]:e.key==="End"?order.at(-1):null;if(next){e.preventDefault();activate(next,true);}};}
+  function selectTab(tab, focus = false) {
+    if (workspaceKey !== null) selectedTabs.set(workspaceKey, tab);
+    activate(tab, focus);
+  }
+  for(const tab of tabs) {tab.onclick=()=>selectTab(tab);tab.onkeydown=e=>{const order=[...tablist.querySelectorAll(".tab")],index=order.indexOf(tab);if(e.altKey&&e.shiftKey&&["ArrowLeft","ArrowRight"].includes(e.key)){e.preventDefault();const neighbor=order[index+(e.key==="ArrowLeft"?-1:1)];if(neighbor)tablist.insertBefore(tab,e.key==="ArrowLeft"?neighbor:neighbor.nextSibling);return;}const next=e.key==="ArrowRight"?order[(index+1)%order.length]:e.key==="ArrowLeft"?order[(index+order.length-1)%order.length]:e.key==="Home"?order[0]:e.key==="End"?order.at(-1):null;if(next){e.preventDefault();selectTab(next,true);}};}
   let tabDrag=null;tablist.addEventListener("pointerdown",e=>{const tab=e.target.closest(".tab");if(tab&&e.button===0)tabDrag={tab,x:e.clientX,y:e.clientY,id:e.pointerId,started:false};});window.addEventListener("pointermove",e=>{if(!tabDrag||e.pointerId!==tabDrag.id)return;if(!tabDrag.started&&Math.hypot(e.clientX-tabDrag.x,e.clientY-tabDrag.y)<6)return;tabDrag.started=true;tabDrag.tab.classList.add("dragging");e.preventDefault();const before=[...tablist.querySelectorAll(".tab")].filter(t=>t!==tabDrag.tab).find(t=>e.clientX<t.getBoundingClientRect().left+t.getBoundingClientRect().width/2);tablist.insertBefore(tabDrag.tab,before||null);});window.addEventListener("pointerup",e=>{if(tabDrag?.id===e.pointerId){tabDrag.tab.classList.remove("dragging");tabDrag=null;}});
   $("wrap-output").onclick=e=>{const pressed=e.currentTarget.getAttribute("aria-pressed")!=="true";e.currentTarget.setAttribute("aria-pressed",String(pressed));$("console-output").classList.toggle("wrapped",pressed);};
   const ws=$("workspace");let drag=null;const clamp=(n,min,max)=>Math.min(max,Math.max(min,n));
@@ -418,7 +426,7 @@
     const kind=view.prompt?.kind;
     const choosingTarget=kind==="actions" || kind==="environment";
     const target=choosingTarget?$("actions-slot"):kind==="form"?$("inputs-slot"):slot;
-    const modal=kind && !choosingTarget && kind!=="form" ? (kind==="teardown" ? "teardown" : "prompt") :
+    const modal=kind && !choosingTarget && (kind!=="form" || view.prompt?.modal) ? (kind==="teardown" ? "teardown" : "prompt") :
       view.signIn ? "signIn" : null;
     setDialog(modal);
     if(!modal && panel.parentNode!==target) target.prepend(panel);
@@ -426,12 +434,26 @@
     // the center panel for forms, questions, outcomes, and diagnostics.
     panel.hidden=!kind && Boolean(view.action) && ["running","stopping"].includes(view.status);
     window.renderStandbyWorkspace?.(view);
+    const nextWorkspace = view.indexSelected ? "shared-index" : view.environment ? "environment:" + view.environment : null;
+    const switchedWorkspace = canSwitchWorkspace && workspaceKey !== null && nextWorkspace !== null && workspaceKey !== nextWorkspace;
+    workspaceKey = nextWorkspace;
+    canSwitchWorkspace = choosingTarget || ["complete", "failed", "cancelled"].includes(view.status);
+    if (switchedWorkspace) {
+      const selectedTab = selectedTabs.get(workspaceKey);
+      if (selectedTab) activate(selectedTab);
+      switchedRun = view.run;
+    }
     const nextRoute=view.run+":"+(view.prompt?.id||view.phase+":"+view.status);
-    if(routeKey!==nextRoute) {
+    if(routeKey!==nextRoute || switchedWorkspace) {
       routeKey=nextRoute;
-      if(choosingTarget) activate($("actions-tab"));
-      else if(kind==="form") activate($("inputs-tab"));
+      // Switching targets can publish a new action prompt immediately or on the next update.
+      const preserveTab = kind === "actions" && switchedRun === view.run;
+      if(choosingTarget) {
+        if(!preserveTab) activate($("actions-tab"));
+      }
+      else if(kind==="form" && !modal) activate($("inputs-tab"));
       else if(!modal && view.action) activate($("overview-tab"));
+      if(kind || view.action || view.status !== "running") switchedRun = null;
       if(modal) (modal==="signIn" ? signIn : dialog.querySelector("input:not([type=hidden])") || dialog.querySelector("button"))?.focus();
     }
     const key=view.run+":"+JSON.stringify(view.inventory)+":"+JSON.stringify(view.changes)+":"+JSON.stringify(view.changeCountsByOwner);

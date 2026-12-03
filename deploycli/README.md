@@ -33,7 +33,7 @@ writing identity configuration.
 | `ArtifactFeaturePrefixes` | Optional map from Pulumi logical resource name prefixes to artifact feature labels. The longest matching prefix wins. Unmatched resources and the bootstrap state bucket use `Feature`. |
 | `Outputs` | Allowlist of nonsecret string outputs for status and persisted output receipts |
 | `GitHub` | Workflow and environment prefix. A managed policy name enables reviewed role/policy setup. Without one, GitHub setup uses an existing protected environment, OIDC provider and explicitly supplied role. |
-| `DiscoveryStack` | Optional shared index program directory, Pulumi project and stack to remove after all saved environments. |
+| `DiscoveryStack` | Optional shared index program directory, Pulumi project and stack to remove after all saved environments. Its own `ArtifactDescriptions` map describes index resources independently of the environment stack. |
 
 The manifest describes a single isolated stack per environment. It contains
 no cloud credentials, target account IDs or executable shell snippets.
@@ -46,6 +46,17 @@ last `::` in a Pulumi URN, not generated AWS physical names. For example,
 describes the resource named `testhost.app-demo-domain` in state and preview.
 Keep descriptions short and free of credentials; the wizard also includes them
 in exported artifact reports.
+
+Set `DiscoveryStack.ArtifactDescriptions` for the shared index. Names such as
+`handler` can occur in both stacks, so the index uses only its own catalog.
+Describe the resource's purpose, its callers and data, and relevant access or
+retention boundaries rather than repeating the AWS service name. For example:
+`"handler": "Serves the public environment directory and applies IAM-authorized publication and retirement requests to DynamoDB."`
+The same validation applies: named resources, nonempty single-line descriptions,
+at most 300 bytes, and no secrets. Descriptions appear in state and preview
+inventories and HTML, Markdown and JSON reports. Reopening the index tab applies
+the current catalog to saved inventory without redeploying; existing exported
+report files retain their original content until a new report is generated.
 
 For a component's test host, set `Feature` to `host-app` and map the
 imported component's name prefix to its feature label. For example,
@@ -451,3 +462,151 @@ names such as `dev`, `qa` and `prod` and their OIDC trust/protection rules.
 discovery index. Its URL must be an allowlisted stack output. It runs only after
 apply; failure reports **applied, readiness failed**. The applied receipt remains
 an apply fact, not an end-to-end acceptance claim.
+
+## Named deployments
+
+Manifests can set `"DeploymentRegistry": true` to use the named-deployment
+wizard. On an unbound checkout, the wizard lists the deployments registered
+for that repository on this computer. Select an existing deployment or create
+one using the suggested repository name plus a random animal. Use
+`--project <deployment-name>` to attach explicitly or to start another
+deployment. Each name has its own stack names, even when several deployments
+share an S3 bucket.
+
+The registry is under `~/.infra-composer/_deployments/`. Deployment data is
+under `~/.infra-composer/<deployment-name>/`. The checkout holds only the
+deployment pointer and reproducible build artifacts. In the central directory,
+`environments/` holds target settings, encrypted Pulumi configuration and
+vault files, stack receipts, outputs, and discovery settings. The
+`shared/` directory holds the corresponding records for the discovery stack,
+and `reports/` holds deployment reports. GitHub setup records stay with the
+environment. AWS credentials come from the saved AWS profile and the wizard
+still requires the operator's vault unlock password.
+
+The **Shared index** tab appears first, including on a new deployment. Its
+**Actions**, **Settings**, **Topology**, and process output belong to the index
+stack. Use **Preview and deploy shared index** or **Register existing shared
+index** to establish the prerequisite. Settings show the state bucket, prefix,
+full S3 URL, AWS target, stack identity, public endpoint, and saved vault marker.
+The S3 fields have copy controls and a link to the AWS Console.
+
+The local vault password unlocks saved credentials; it is separate from each
+stack's Pulumi passphrase. If credential unlock fails during deployment
+configuration, the browser clears the rejected password and opens another unlock
+dialog with the failing file's path. Canceling leaves the existing file intact.
+Other vault authentication failures also clear the cached password before the
+next action. A wrong password, damaged encrypted data, or a vault copied to a
+different path can fail authentication: vaults are bound to their original paths.
+Do not delete a vault to recover from this error; use its original local password
+and location, or restore a backup at that location.
+
+When present, the deployment's `credentials.bin` is authoritative. Retained
+per-stack credential files are read only as a fallback when that file is absent,
+including during teardown. Before creating deployment-wide credentials on an
+older deployment, the wizard validates the password against an existing vault
+without modifying it, preventing an accidental second password.
+
+Environment setup, previews, deployment, and GitHub deployment configuration
+require a deployed index. The CLI checks its saved identity and verifies the
+remote stack, outputs, and discovery endpoint before environment preparation.
+A failed check sends the browser to the index workspace. **Check index status**
+verifies recovery and enables the environment actions again.
+
+After a successful index apply, verification retries transient DNS, connection,
+HTTP 404/429, and server failures for up to two minutes. Each request is bounded
+and cancellation stops the wait. Certificate failures, access denial, redirects,
+and invalid directory responses fail immediately. Diagnostics identify the
+endpoint and failure category; HTTP errors include their status and the API
+Gateway request ID when available. Response bodies and raw transport errors are
+not saved in the nonsecret registry.
+
+The applied timestamp and validated stack outputs are retained before endpoint
+verification, even if it fails. An unhealthy index still blocks environment
+deployment. Once the endpoint is healthy, **Check index status** restores
+readiness without another preview or apply. Changes to Lambda code or
+infrastructure require deploying the index before checking its status again.
+
+Index actions are also available as `--action deploy-index`, `preview-index`,
+`register-index`, `status-index`, `report-index`, and `destroy-index`.
+Index setup accepts `--index-backend s3://bucket/prefix` or `new`, builds the
+repository's Lambda archive, and applies the reviewed saved Pulumi plan.
+Registration saves the existing stack's configuration, passphrase, and outputs.
+Index settings, partial attempts, status, reports, and topology snapshots are
+stored under `~/.infra-composer/<deployment-name>/shared/` and are reused when
+another checkout attaches to that deployment.
+
+**Remove shared index** verifies that all recorded environment stacks are
+empty before asking for confirmation. **Remove All Environments and Index**
+removes environments first and the index last. Both retain the recorded S3
+state location for recovery and redeployment.
+
+### Deployment domain and shared credentials
+
+Named-deployment manifests with a `DiscoveryStack` can opt in to
+`"DeploymentDomain": true`. After creating or unlocking the local vault, the
+first interactive run opens a domain dialog before deployment actions. Select
+Cloudflare or AWS Route 53 and a base domain (for example,
+`demo.test.example.com`) within an existing public DNS zone (such as
+`example.com`). Cloudflare requires a token with Zone Read and DNS Edit access;
+Route 53 uses each stack's AWS profile. An optional zone ID selects the containing
+public DNS zone; otherwise the consumer finds the closest matching public zone.
+The zone must be accessible to every stack's selected credentials.
+
+The wizard saves nonsecret domain settings in
+`~/.infra-composer/<deployment>/domain.json` and shared Cloudflare/GitHub tokens
+in the encrypted `credentials.bin` alongside it. Stack Pulumi passphrases remain
+in their own encrypted vaults. Blank token fields keep saved credentials.
+**Configure domain and credentials** reopens the dialog from either stack's
+Actions. Changes take effect when each stack is next deployed; updating a setting
+does not itself change DNS or infrastructure.
+
+Both Settings pages group Deployment, AWS SSO, Pulumi, Domain, and Credentials
+and vault separately. The domain panel shows the base domain and the stack's
+hostname. Saved credentials have a green ribbon without revealing their values.
+
+Consumer Pulumi programs must implement these reserved configuration keys:
+
+| Key | Value |
+| --- | --- |
+| `deploymentDNSProvider` | `cloudflare` or `route53` |
+| `deploymentDomain` | Base domain or subdomain for stack hostnames |
+| `deploymentDNSZoneID` | Optional containing public zone ID; blank requests closest matching zone lookup |
+| `deploymentHostname` | `index-<deployment-slug>.<domain>` for shared; `env-<environment>-<deployment-slug>.<domain>` for environments |
+
+The slug includes a hash of the full deployment name, isolating multiple named
+deployments of the same repository. Tokens are supplied through process environment
+variables, never these Pulumi config keys. Existing consumers without this opt-in
+retain their project-specific DNS configuration. CI uses the saved nonsecret domain
+record and the usual provider secrets; it never opens an interactive domain dialog.
+
+### Independent shared-index Lambda builds
+
+`DiscoveryStack.Builds` optionally maps Pulumi archive configuration keys to
+separate Go entry points. For example:
+
+```json
+"Builds": {
+  "listArchive": {"Package": "./cmd/index-list", "Directory": "dist/index-list"},
+  "beginArchive": {"Package": "./cmd/index-begin", "Directory": "dist/index-begin"},
+  "publishArchive": {"Package": "./cmd/index-publish", "Directory": "dist/index-publish"},
+  "retireArchive": {"Package": "./cmd/index-retire", "Directory": "dist/index-retire"}
+}
+```
+
+Each key must end in `Archive`; packages are relative to `BuildWorkingDir`.
+Output directories must be separate, nonoverlapping paths under `dist/`,
+including separation from the environment `BuildDir`. The wizard uses the
+existing source fingerprint and archive digest checks for each executable,
+builds Linux ARM64 `bootstrap` archives, and holds their locks through preview
+and apply. Index builds do not run the environment's `PrepareBuild` recipe.
+Manifests without `Builds` retain their original single `archive` behavior.
+
+The discovery publisher reads the public directory before its first write.
+An optional `changeProtocol: "operation-paths-v1"` selects three fixed POST paths:
+`/v1/environments/<environment>/changes/begin`, `/publish` and `/retire`
+(the latter two share the same prefix). Bodies retain the existing change
+schema and requests remain SigV4-signed. An absent capability uses the original
+`/changes` path, so existing index implementations remain supported. Invalid
+or unknown capabilities stop before writing; an unsuccessful write never
+falls back to another endpoint. Upgrade publisher IAM policies to authorize
+the operation paths when adopting this protocol.

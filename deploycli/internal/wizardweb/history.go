@@ -38,7 +38,7 @@ func (s *Session) setDeploymentHistory(records []DeploymentHistoryRecord) {
 	s.history = nil
 	s.view.DeploymentHistory = nil
 	for _, record := range records {
-		if record.Report.Scope.Environment == s.view.Environment {
+		if record.Report.Scope.Environment == s.targetScope() {
 			s.history = append(s.history, record)
 			s.view.DeploymentHistory = append(s.view.DeploymentHistory, record.DeploymentHistoryEntry)
 		}
@@ -50,7 +50,7 @@ func (s *Session) historyReport(id string) (reporting.Report, map[string]string,
 	defer s.mu.Unlock()
 	if !s.vaultLocked() {
 		for _, record := range s.history {
-			if record.ID == id && record.Report.Scope.Environment == s.view.Environment {
+			if record.ID == id && record.Report.Scope.Environment == s.targetScope() {
 				return record.Report, s.artifactAttachments, true
 			}
 		}

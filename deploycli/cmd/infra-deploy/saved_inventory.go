@@ -26,11 +26,14 @@ func (cli deployCLI) savedInventory(root, requestedProject, requestedEnv string)
 		return report, "repository"
 	}
 	composerDir := filepath.Join(home, ".infra-composer")
-	project := registeredProject(root, composerDir, requestedProject)
+	project := cli.spec.registeredProject(root, composerDir, requestedProject)
 	if project == "" {
 		return report, "repository"
 	}
 	central := filepath.Join(composerDir, project)
+	if cli.spec.DeploymentRegistry {
+		local = central
+	}
 	if requestedEnv == "" {
 		var flags struct {
 			Version     int
@@ -131,7 +134,7 @@ func (cli deployCLI) publishSavedInventory(session *wizardweb.Session, root, pro
 	report, source := cli.savedInventory(root, project, env)
 	session.InventoryWithSource(report, source)
 	session.SetDrift(cli.savedDrift(root, project, report.Scope))
-	session.SetDeploymentHistory(deploymentHistory(filepath.Join(root, ".deploy"), report.Scope))
+	session.SetDeploymentHistory(deploymentHistory(cli.browserDataPath(root, project), report.Scope))
 	session.SetSettingsFields(cli.startupSettingsFields(root, project, env, report, source))
 	session.SetDeploymentDirectories(cli.browserDeploymentDirectories(root, project, env))
 }
@@ -144,7 +147,7 @@ func (cli deployCLI) startupSettingsFields(root, requestedProject, requestedEnv 
 	if project == "" {
 		project = cli.spec.PulumiProject
 	}
-	if validProjectName(requestedProject) {
+	if validProjectName(requestedProject) || (cli.spec.DeploymentRegistry && validDeploymentName(requestedProject)) {
 		project = requestedProject
 	}
 	environment := requestedEnv
@@ -160,7 +163,21 @@ func (cli deployCLI) startupSettingsFields(root, requestedProject, requestedEnv 
 		canCreateBucket: true, hasMemory: cli.spec.Memory != 0, memory: cli.spec.Memory,
 		inputs: cli.spec.inputFlags(flag.NewFlagSet("workspace-inputs", flag.ContinueOnError)),
 	}
-	if source != "repository" {
+	if cli.spec.DeploymentRegistry && source != "repository" {
+		if home, err := os.UserHomeDir(); err == nil {
+			composerDir := filepath.Join(home, ".infra-composer")
+			if name := cli.spec.registeredProject(root, composerDir, requestedProject); name != "" {
+				form.project = name
+				private := filepath.Join(composerDir, name, "environments", environment)
+				form.defaults, _ = form.inputs.defaults(cli.spec.InputsFile, private)
+				var saved Settings
+				if readDeploymentJSON(filepath.Join(private, "settings.json"), &saved) == nil && saved.Environment == environment &&
+					saved.Account == report.Scope.Account && saved.Region == report.Scope.Region && saved.Backend == report.Scope.Backend {
+					form.saved, form.target = saved, saved
+				}
+			}
+		}
+	} else if source != "repository" {
 		// savedInventory verified that the local project belongs to this checkout
 		// and that its central registry matches. Reuse that identity, not a hint.
 		var record projectRecord
@@ -196,6 +213,9 @@ func (cli deployCLI) startupSettingsFields(root, requestedProject, requestedEnv 
 			}
 		}
 	}
+	form.pulumiProject, form.stack = cli.spec.PulumiProject, cli.spec.stackName(form.project, environment)
+	form.private = filepath.Join(cli.browserDataPath(root, form.project), "environments", environment)
+	form.domainFields = cli.domainFields(root, form.project, environment)
 	fields := form.fields()
 	values := make(map[string]string)
 	for _, field := range fields {
