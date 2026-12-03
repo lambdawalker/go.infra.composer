@@ -65,6 +65,7 @@ type githubSpec struct {
 
 type discoveryStackSpec struct {
 	PulumiDir, PulumiProject, Stack string
+	ArtifactDescriptions            map[string]string
 }
 
 type inputSpec struct {
@@ -201,10 +202,12 @@ func (m *manifest) validate() error {
 			return fmt.Errorf("invalid Pulumi configuration default %q", k)
 		}
 	}
-	for name, description := range m.ArtifactDescriptions {
-		if !pattern(`^[A-Za-z0-9_.-]{1,128}$`, name) || strings.TrimSpace(description) == "" ||
-			len(description) > 300 || strings.ContainsAny(description, "\r\n\t") {
-			return fmt.Errorf("invalid artifact description for %q", name)
+	if err := validateArtifactDescriptions(m.ArtifactDescriptions); err != nil {
+		return err
+	}
+	if m.DiscoveryStack != nil {
+		if err := validateArtifactDescriptions(m.DiscoveryStack.ArtifactDescriptions); err != nil {
+			return fmt.Errorf("DiscoveryStack: %w", err)
 		}
 	}
 	for typ, name := range m.LegacyComponentNames {
@@ -239,6 +242,16 @@ func (m *manifest) validate() error {
 func repoPath(s string) bool {
 	return filepath.IsLocal(s) && pattern(`^[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*$`, s) &&
 		filepath.ToSlash(filepath.Clean(s)) == s && s != "."
+}
+
+func validateArtifactDescriptions(descriptions map[string]string) error {
+	for name, description := range descriptions {
+		if !pattern(`^[A-Za-z0-9_.-]{1,128}$`, name) || strings.TrimSpace(description) == "" ||
+			len(description) > 300 || strings.ContainsAny(description, "\r\n\t") {
+			return fmt.Errorf("invalid artifact description for %q", name)
+		}
+	}
+	return nil
 }
 
 func pattern(expr, value string) bool { return regexp.MustCompile(expr).MatchString(value) }

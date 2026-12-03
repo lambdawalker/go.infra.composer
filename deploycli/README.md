@@ -33,7 +33,7 @@ writing identity configuration.
 | `ArtifactFeaturePrefixes` | Optional map from Pulumi logical resource name prefixes to artifact feature labels. The longest matching prefix wins. Unmatched resources and the bootstrap state bucket use `Feature`. |
 | `Outputs` | Allowlist of nonsecret string outputs for status and persisted output receipts |
 | `GitHub` | Workflow and environment prefix. A managed policy name enables reviewed role/policy setup. Without one, GitHub setup uses an existing protected environment, OIDC provider and explicitly supplied role. |
-| `DiscoveryStack` | Optional shared index program directory, Pulumi project and stack to remove after all saved environments. |
+| `DiscoveryStack` | Optional shared index program directory, Pulumi project and stack to remove after all saved environments. Its own `ArtifactDescriptions` map describes index resources independently of the environment stack. |
 
 The manifest describes a single isolated stack per environment. It contains
 no cloud credentials, target account IDs or executable shell snippets.
@@ -46,6 +46,17 @@ last `::` in a Pulumi URN, not generated AWS physical names. For example,
 describes the resource named `testhost.app-demo-domain` in state and preview.
 Keep descriptions short and free of credentials; the wizard also includes them
 in exported artifact reports.
+
+Set `DiscoveryStack.ArtifactDescriptions` for the shared index. Names such as
+`handler` can occur in both stacks, so the index uses only its own catalog.
+Describe the resource's purpose, its callers and data, and relevant access or
+retention boundaries rather than repeating the AWS service name. For example:
+`"handler": "Serves the public environment directory and applies IAM-authorized publication and retirement requests to DynamoDB."`
+The same validation applies: named resources, nonempty single-line descriptions,
+at most 300 bytes, and no secrets. Descriptions appear in state and preview
+inventories and HTML, Markdown and JSON reports. Reopening the index tab applies
+the current catalog to saved inventory without redeploying; existing exported
+report files retain their original content until a new report is generated.
 
 For a component's test host, set `Feature` to `host-app` and map the
 imported component's name prefix to its feature label. For example,
