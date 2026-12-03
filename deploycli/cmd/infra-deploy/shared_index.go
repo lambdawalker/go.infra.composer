@@ -340,16 +340,12 @@ func (cli deployCLI) configureSharedIndex(ctx context.Context, root, deployment,
 	}
 
 	if deploy {
-		archive, err := cli.build(ctx, root, false)
-		if err != nil {
-			return err
-		}
-		unlock, err := operationLock(filepath.Join(filepath.Dir(archive), "build.lock"))
+		archives, unlock, err := cli.buildIndex(ctx, root)
 		if err != nil {
 			return err
 		}
 		defer unlock()
-		configuration := [][2]string{{"aws:region", record.Region}, {"deploymentRegion", record.Region}, {"archive", archive}, {"deploymentName", deployment}}
+		configuration := append(archives, [2]string{"aws:region", record.Region}, [2]string{"deploymentRegion", record.Region}, [2]string{"deploymentName", deployment})
 		domainConfig, err := cli.domainConfig(ctx, deployment, "")
 		if err != nil {
 			return err

@@ -578,3 +578,35 @@ deployments of the same repository. Tokens are supplied through process environm
 variables, never these Pulumi config keys. Existing consumers without this opt-in
 retain their project-specific DNS configuration. CI uses the saved nonsecret domain
 record and the usual provider secrets; it never opens an interactive domain dialog.
+
+### Independent shared-index Lambda builds
+
+`DiscoveryStack.Builds` optionally maps Pulumi archive configuration keys to
+separate Go entry points. For example:
+
+```json
+"Builds": {
+  "listArchive": {"Package": "./cmd/index-list", "Directory": "dist/index-list"},
+  "beginArchive": {"Package": "./cmd/index-begin", "Directory": "dist/index-begin"},
+  "publishArchive": {"Package": "./cmd/index-publish", "Directory": "dist/index-publish"},
+  "retireArchive": {"Package": "./cmd/index-retire", "Directory": "dist/index-retire"}
+}
+```
+
+Each key must end in `Archive`; packages are relative to `BuildWorkingDir`.
+Output directories must be separate, nonoverlapping paths under `dist/`,
+including separation from the environment `BuildDir`. The wizard uses the
+existing source fingerprint and archive digest checks for each executable,
+builds Linux ARM64 `bootstrap` archives, and holds their locks through preview
+and apply. Index builds do not run the environment's `PrepareBuild` recipe.
+Manifests without `Builds` retain their original single `archive` behavior.
+
+The discovery publisher reads the public directory before its first write.
+An optional `changeProtocol: "operation-paths-v1"` selects three fixed POST paths:
+`/v1/environments/<environment>/changes/begin`, `/publish` and `/retire`
+(the latter two share the same prefix). Bodies retain the existing change
+schema and requests remain SigV4-signed. An absent capability uses the original
+`/changes` path, so existing index implementations remain supported. Invalid
+or unknown capabilities stop before writing; an unsuccessful write never
+falls back to another endpoint. Upgrade publisher IAM policies to authorize
+the operation paths when adopting this protocol.

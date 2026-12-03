@@ -15,7 +15,9 @@ if name == 'go':
         if os.getenv('MOCK_PREPARE_FAIL'): sys.exit(14)
         out = pathlib.Path('../web/dist'); out.mkdir(parents=True, exist_ok=True)
         (out/'index.html').write_text('prepared')
-    elif args[0] == 'build': pathlib.Path(args[args.index('-o')+1]).write_bytes(b'fake binary')
+    elif args[0] == 'build':
+        if os.getenv('MOCK_BUILD_FAIL_PACKAGE') == args[-1]: sys.exit(19)
+        pathlib.Path(args[args.index('-o')+1]).write_bytes(b'fake binary')
     else: sys.exit(8)
 elif name == 'aws':
     if args == ['--version']: print('aws-cli/2.1.0')

@@ -66,6 +66,11 @@ type githubSpec struct {
 type discoveryStackSpec struct {
 	PulumiDir, PulumiProject, Stack string
 	ArtifactDescriptions            map[string]string
+	Builds                          map[string]lambdaBuildSpec
+}
+
+type lambdaBuildSpec struct {
+	Package, Directory string
 }
 
 type inputSpec struct {
