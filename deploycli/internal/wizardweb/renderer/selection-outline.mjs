@@ -65,7 +65,9 @@ export class SelectionOutline {
     renderer.getClearColor(this.clearColor);
     const cameraMask = camera.layers.mask;
     const selected = new Set();
-    visual.traverseVisible(object => { if (object.isMesh && object.material.visible!==false) selected.add(object); });
+    for (const target of Array.isArray(visual) ? visual : [visual]) {
+      target.traverseVisible(object => { if (object.isMesh && object.material.visible!==false) selected.add(object); });
+    }
     if (!selected.size) return;
     const originals = [];
     renderer.getDrawingBufferSize(this.size);

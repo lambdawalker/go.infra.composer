@@ -45,7 +45,7 @@
     EventRule:"Schedules or responds to background events", EventTarget:"Routes a background event to its handler"
   })[type.split(":").at(-1)] || "Deployment resource for this application";
   let selectionExplicit=false;
-  let dependencyPreview = null, clearDependencyPreview = () => {}, previewScroll = null;
+  let dependencyPreview = new Set(), clearDependencyPreview = () => {}, previewScroll = null;
   const state = { selected:null, expanded:new Set(), filterKey:null, detailOpen:true, progressOpen:true, progressKey:null, progressTarget:null, deploymentView:"application", inventory:null, plan:[], nodes:[], roots:[], reportRun:null };
   const ownerLabel = artifact => artifact.feature || artifact.owner?.split("/").at(-1) || state.inventory?.repository?.split("/").at(-1) || "Project";
   let ownerFilter = "", ownerScope = "", ownerCounts = new Map(), driftRenderKey = "";
@@ -226,10 +226,6 @@
     box.append(dl);
     window.renderWizardPreviewChange?.(box, state.plan.find(change => change.resource === a.key));
     clearDependencyPreview = window.renderArtifactDependencies?.(box, a, state.nodes, navigateToArtifact, previewDependency) || (() => {});
-    const count = a.children.reduce(function visit(n,c){return n + 1 + c.children.reduce(visit,0)},0);
-    const heading = el("h3", "Subartifacts (" + count + ")"); heading.className="subartifact-heading"; box.append(heading);
-    if (!a.children.length) box.append(el("p", "No subartifacts", "muted"));
-    else { const list=el("ul","","detail-tree"); for (const child of a.children) { const item=el("li"); const button=el("button",child.name || child.key,"detail-tree-entry"); button.type="button"; button.onclick=()=>select(child); item.append(button);list.append(item); }box.append(list); }
   }
   function select(a, reveal=false) { selectionExplicit=true;state.selected=a; for(let p=a.parentNode;p;p=p.parentNode) state.expanded.add(p.key); if(reveal) toggleDetails(true); details(); tree(); changes(); topology.setSelection(a.key); }
   function navigateToArtifact(artifact) {
@@ -245,14 +241,15 @@
     }
   }
   function matches(a,q,filter) { return (!ownerFilter || ownerLabel(a) === ownerFilter) && (a.name || a.key).toLowerCase().includes(q) && (filter==="all" || filter==="changed" && a.action!=="same" && a.action!=="unknown" || filter==="unchanged" && a.action==="same" || filter==="unknown" && a.presence==="unknown"); }
-  function previewDependency(artifact) {
-    const next = state.nodes.find(a => a.key === artifact?.key) || null;
-    if (dependencyPreview === next) return;
-    if (!dependencyPreview && next) previewScroll = $("list").scrollTop;
+  function previewDependency(artifacts) {
+    const keys = new Set((Array.isArray(artifacts) ? artifacts : [artifacts]).map(a => a?.key));
+    const next = new Set(state.nodes.filter(a => keys.has(a.key)));
+    if (next.size === dependencyPreview.size && [...next].every(a => dependencyPreview.has(a))) return;
+    if (!dependencyPreview.size && next.size) previewScroll = $("list").scrollTop;
     dependencyPreview = next;
-    topology.setHighlight(next?.key);
+    topology.setHighlight([...next].map(a => a.key));
     tree();
-    if (next) $("list").querySelector(".dependency-preview")?.scrollIntoView({block:"nearest"});
+    if (next.size) $("list").querySelector(".dependency-preview")?.scrollIntoView({block:"nearest"});
     else { if (previewScroll !== null) $("list").scrollTop = previewScroll; previewScroll = null; }
   }
   window.addEventListener("blur", () => clearDependencyPreview());
@@ -263,8 +260,9 @@
     const matching=state.nodes.filter(a=>matches(a,q,filter)); $("count").textContent=matching.length+" of "+state.nodes.length;
     const included=new Set(); for(const a of matching) for(let p=a;p;p=p.parentNode) {included.add(p);if(filterChanged&&(q||filter!=="all"||ownerFilter)) state.expanded.add(p.key);}
     const previewParents=new Set();
-    for(let p=dependencyPreview;p;p=p.parentNode){included.add(p);if(p!==dependencyPreview)previewParents.add(p.key);}
-    if(dependencyPreview&&!matching.includes(dependencyPreview))$("count").textContent+=" · related artifact shown";
+    for(const a of dependencyPreview)for(let p=a;p;p=p.parentNode){included.add(p);if(p!==a)previewParents.add(p.key);}
+    const revealed=[...dependencyPreview].filter(a=>!matching.includes(a)).length;
+    if(revealed)$("count").textContent+=" · "+revealed+" related artifact"+(revealed===1?"":"s")+" shown";
     const box=$("list");box.replaceChildren(); if(!included.size) {box.append(el("p",state.nodes.length ? "No artifacts match." : "No artifacts loaded. Connect to a deployment stack to check.","muted"));return;}
     const list=el("ul","","artifact-tree");
     function appendNode(parent,a) {
@@ -280,7 +278,7 @@
         toggle.onclick=()=>{expanded?state.expanded.delete(a.key):state.expanded.add(a.key);tree();$(toggle.id)?.focus();};row.append(toggle);
       } else row.append(el("span","","branch-spacer"));
       const card = el("div", "", "tree-card");
-      card.classList.toggle("dependency-preview", a === dependencyPreview);
+      card.classList.toggle("dependency-preview", a !== state.selected && dependencyPreview.has(a));
       card.dataset.artifactKey = a.key;
       const entry = el("button", "", "tree-entry");
       entry.type = "button";
