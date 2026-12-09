@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"github.com/lambdawalker/go.infra.composer/reporting"
 	"github.com/lambdawalker/go.infra.composer/reporting/pulumicli"
@@ -96,5 +97,98 @@ func TestFeatureStateReadFailureInvalidatesPresence(t *testing.T) {
 	r.readState(context.Background())
 	if r.report.Artifacts[0].Observation.Status != reporting.Unknown || strings.Contains(strings.Join(r.report.Warnings, " "), "sensitive") {
 		t.Fatal(r.report)
+	}
+}
+
+func TestSharedIndexReportKeepsPlannedPermissionsAfterPartialApply(t *testing.T) {
+	const prefix = "urn:pulumi:shared::greeting-discovery::"
+	const functionType = "aws:lambda/function:Function"
+	const permissionType = "aws:lambda/permission:Permission"
+	const roleType = "aws:iam/role:Role"
+	operations := []struct{ operation, function string }{
+		{"list", "listDeploymentEnvironments"},
+		{"begin", "beginDeploymentEnvironmentChange"},
+		{"publish", "publishDeploymentEnvironment"},
+		{"retire", "retireDeploymentEnvironment"},
+	}
+	var state []map[string]any
+	var events bytes.Buffer
+	plans := make(map[string]any)
+	want := make(map[string]string)
+	for _, item := range operations {
+		fn := prefix + functionType + "::" + item.function
+		roleName := item.function + "Role"
+		permission := prefix + permissionType + "::" + item.operation + "Permission"
+		state = append(state,
+			map[string]any{"urn": prefix + roleType + "::" + roleName, "type": roleType, "id": roleName},
+			map[string]any{"urn": fn, "type": functionType, "id": item.function, "inputs": map[string]string{"role": roleName}},
+		)
+		op := "create"
+		if item.operation == "list" {
+			op = "same"
+			state = append(state, map[string]any{"urn": permission, "type": permissionType, "id": "list-id",
+				"inputs": map[string]string{"function": item.function}})
+		}
+		plans[permission] = map[string]any{"steps": []string{op}, "goal": map[string]any{
+			"custom": true, "type": permissionType, "propertyDependencies": map[string][]string{"function": {fn}},
+		}}
+		// Pulumi's event log omits property dependencies. Include one
+		// permission that can only be recovered from the saved plan.
+		if item.operation != "retire" {
+			err := json.NewEncoder(&events).Encode(map[string]any{"resourcePreEvent": map[string]any{"metadata": map[string]any{
+				"urn": permission, "type": permissionType, "op": op,
+				"new": map[string]any{"urn": permission, "type": permissionType, "custom": true},
+			}}})
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+		want[permission] = fn
+	}
+	stateJSON, err := json.Marshal(map[string]any{"deployment": map[string]any{"resources": state}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	plan, err := json.Marshal(map[string]any{"resourcePlans": plans})
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	attempt := &featureReport{
+		cli: fixture(t, "email"), output: dir, cache: filepath.Join(dir, "inventory.json"),
+		report: reporting.Report{
+			Scope:    reporting.Scope{Environment: "shared-index", Project: "greeting-discovery", Stack: "shared"},
+			Metadata: reporting.Metadata{Operation: "deploy"},
+		},
+		run:        func(context.Context, string, ...string) ([]byte, error) { return bytes.Clone(stateJSON), nil },
+		previewLog: filepath.Join(dir, "preview-events.json"),
+	}
+	if err := os.WriteFile(attempt.previewLog, events.Bytes(), 0600); err != nil {
+		t.Fatal(err)
+	}
+	ctx := t.Context()
+	attempt.readState(ctx)
+	if err := attempt.preview(ctx, plan); err != nil {
+		t.Fatal(err)
+	}
+	attempt.applied = true
+	if err := attempt.finish(ctx, errors.New("apply interrupted"), false); err != nil {
+		t.Fatal(err)
+	}
+	saved, err := reporting.LoadCache(attempt.cache, attempt.report.Scope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := reporting.ResolveAttachments(saved.Artifacts, nil)
+	for permission, fn := range want {
+		if got[permission] != fn {
+			t.Errorf("%s attached to %q, want %q", permission, got[permission], fn)
+		}
+	}
+	for _, a := range saved.Artifacts {
+		if a.Type == permissionType && a.Name != "listPermission" &&
+			(a.Observation.Status != reporting.Unknown || a.ProviderID != "" || a.PlannedAction != "create") {
+			t.Errorf("planned permission treated as deployed: %+v", a)
+		}
 	}
 }

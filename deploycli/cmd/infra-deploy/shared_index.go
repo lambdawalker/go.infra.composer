@@ -121,7 +121,7 @@ func (cli deployCLI) configureSharedIndex(ctx context.Context, root, deployment,
 		}
 		if attempt != nil {
 			runErr = errors.Join(runErr, attempt.finish(ctx, runErr, false))
-			attempt.publish(ctx, false)
+			attempt.publish(ctx)
 		}
 	}()
 	if deploy || action == "register-index" {
@@ -287,7 +287,7 @@ func (cli deployCLI) configureSharedIndex(ctx context.Context, root, deployment,
 		operation = "preview"
 	}
 	attempt = reportCLI.newFeatureReport(ctx, root, dir, record.Stack, private, private, Settings{Environment: "shared-index", Account: record.Account, Region: record.Region, Backend: record.Backend}, deployment, operation)
-	attempt.publish(ctx, false)
+	attempt.publish(ctx)
 	if action == "destroy-index" {
 		if err := cli.requireEmptyEnvironments(ctx, root, central, deployment, passphrase); err != nil {
 			return err
@@ -376,11 +376,8 @@ func (cli deployCLI) configureSharedIndex(ctx context.Context, root, deployment,
 		if err != nil {
 			return err
 		}
-		attempt.publish(ctx, true, plan)
-		if ui.browser != nil {
-			if err := ui.preview(plan, reportCLI.spec, attempt.previewLog); err != nil {
-				return err
-			}
+		if err := attempt.preview(ctx, plan); err != nil {
+			return err
 		}
 		if action == "preview-index" {
 			record.Status = "setup"

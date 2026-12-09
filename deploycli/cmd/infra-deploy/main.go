@@ -1255,7 +1255,7 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 			if err := attempt.finish(ctx, nil, *refreshReport); err != nil {
 				return err
 			}
-			attempt.publish(ctx, false)
+			attempt.publish(ctx)
 			return nil
 		}
 		eventFile, err := os.CreateTemp(private, "preview-events-*.json")
@@ -1268,10 +1268,10 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 			if err := attempt.finish(ctx, runErr, attempt.applied); err != nil {
 				runErr = errors.Join(runErr, fmt.Errorf("feature report could not be saved: %w", err))
 			}
-			attempt.publish(ctx, false)
+			attempt.publish(ctx)
 		}()
 		activeFeatureReport = attempt
-		attempt.publish(ctx, false)
+		attempt.publish(ctx)
 
 	}
 	if *action == "status" {
@@ -1421,19 +1421,12 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 	if e = command(ctx, dir, cli.previewArgs(stack, plan, activeFeatureReport.previewLog)...); e != nil {
 		return e
 	}
-	if *action == "preview" && ui.browser == nil {
-		return nil
-	}
-
 	planBytes, e := os.ReadFile(plan)
 	if e != nil {
 		return e
 	}
-	if ui.browser != nil {
-		activeFeatureReport.publish(ctx, true, planBytes)
-		if err := ui.preview(planBytes, cli.spec, activeFeatureReport.previewLog); err != nil {
-			return err
-		}
+	if err := activeFeatureReport.preview(ctx, planBytes); err != nil {
+		return err
 	}
 	if *action == "preview" {
 		return nil
