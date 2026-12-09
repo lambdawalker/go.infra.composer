@@ -2,11 +2,12 @@
 // Sampling both avoids drawing an artificial edge across a foreground artifact.
 import {
   Color, CustomBlending, DoubleSide, Mesh, MeshBasicMaterial, OrthographicCamera,
-  PlaneGeometry, Scene, ShaderMaterial, SrcColorFactor, Vector2, WebGLRenderTarget,
+  PlaneGeometry, Scene, ShaderMaterial, SrcColorFactor, Vector2, Vector3, WebGLRenderTarget,
   ZeroFactor
 } from "three";
 
 const maskLayer = 30;
+const selectionColors = {edge:[.57,.81,1.], halo:[.22,.48,.77]};
 
 export class SelectionOutline {
   constructor(renderer) {
@@ -25,7 +26,8 @@ export class SelectionOutline {
     this.camera = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
     this.quad = new Mesh(new PlaneGeometry(2, 2), new ShaderMaterial({
       transparent:true, depthTest:false, depthWrite:false,
-      uniforms:{mask:{value:this.target.texture}, pixel:{value:new Vector2()}},
+      uniforms:{mask:{value:this.target.texture}, pixel:{value:new Vector2()},
+        edgeColor:{value:new Vector3()}, haloColor:{value:new Vector3()}},
       vertexShader:`
         varying vec2 point;
         void main() { point = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
@@ -33,6 +35,8 @@ export class SelectionOutline {
         varying vec2 point;
         uniform sampler2D mask;
         uniform vec2 pixel;
+        uniform vec3 edgeColor;
+        uniform vec3 haloColor;
         void main() {
           float outside = 1.0 - texture2D(mask, point).r;
           if (outside <= 0.0) discard;
@@ -43,7 +47,7 @@ export class SelectionOutline {
             edge = max(edge, texture2D(mask, point + 1.2 * stepUV).g);
             halo += texture2D(mask, point + 3.1 * stepUV).g;
           }
-          gl_FragColor = vec4(mix(vec3(.22,.48,.77), vec3(.57,.81,1.), edge),
+          gl_FragColor = vec4(mix(haloColor, edgeColor, edge),
                               outside * min(1.0, .94 * edge + .033 * halo));
           #include <colorspace_fragment>
         }`
@@ -51,7 +55,7 @@ export class SelectionOutline {
     this.overlay.add(this.quad);
   }
 
-  render(scene, camera, visual, width, height) {
+  render(scene, camera, visual, width, height, colors = selectionColors) {
     if (!visual) return;
     const renderer = this.renderer;
     const destination = renderer.getRenderTarget();
@@ -90,6 +94,8 @@ export class SelectionOutline {
       renderer.render(scene, camera);
 
       renderer.setRenderTarget(destination);
+      this.quad.material.uniforms.edgeColor.value.set(...colors.edge);
+      this.quad.material.uniforms.haloColor.value.set(...colors.halo);
       this.quad.material.uniforms.pixel.value.set(1 / width, 1 / height);
       renderer.render(this.overlay, this.camera);
     } finally {

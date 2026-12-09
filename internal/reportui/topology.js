@@ -389,6 +389,8 @@
 
   function createArtifactTopology({stage,canvas,tooltip,message,selectedLabel,search,platformNumber,spacing,changesOnly,trace,relationship,frameButton,branchButton,labels,iconSettings,iconDialog,iconRows,arrows,focus,platformOpacity,glassTransparency,navigation,axes,box,onSelect,loadGLTF,emptyMessage="Select the deployment target to view its artifacts."}) {
     let inventory=[],items=[],byKey=new Map(),selectedKey="",active=false,drawQueued=false,pointer=null;
+    let highlightKey="",highlightPath=new Set();
+    const highlightColors={edge:[1,.68,.2],halo:[.5,.24,.03]};
     const openingYaw=-.18,openingPitch=.24,pitchLimit=Math.PI/2-.00001;
     let mode="orbit",yaw=openingYaw,pitch=openingPitch,distance=30,target=[0,0,0],contextLost=false,disposed=false;
     // Normalized size and center offset of the viewport inside the full perspective frame.
@@ -870,6 +872,7 @@
       }
     }
     function isVisible(key){
+      if(highlightPath.has(key))return true;
       return (!hiddenChildren.has(key)||transition?.keys.has(key)===true)&&(!changesOnly.checked||changeKeys.has(key))&&matchesArtifact(byKey.get(key),search.value.trim().toLowerCase());
     }
     function fitView() {
@@ -943,13 +946,14 @@
       orientAxes();
       const context=[];
       if(focus.checked && family){
-        for(const line of perimeters.keys())if(line.visible&&!family.has(line.userData.rootKey))context.push(line);
-        for(const [key,node] of nodes)if(node.group.visible && !family.has(key))context.push(node.group);
-        for(const {mesh,keys} of shelves.values())if(mesh.visible && !keys.some(k=>family.has(k)))context.push(mesh);
+        const emphasized=new Set([...family,...highlightPath]);
+        for(const line of perimeters.keys())if(line.visible&&!emphasized.has(line.userData.rootKey))context.push(line);
+        for(const [key,node] of nodes)if(node.group.visible && !emphasized.has(key))context.push(node.group);
+        for(const {mesh,keys} of shelves.values())if(mesh.visible && !keys.some(k=>emphasized.has(k)))context.push(mesh);
         for(const conduits of [edges,attachmentEdges,dependencyEdges]){
           if(!conduits.group.visible)continue;
           for(const edge of conduits.group.children){
-            if(!family.has(edge.userData.source)||!family.has(edge.userData.destination))context.push(edge);
+            if(!emphasized.has(edge.userData.source)||!emphasized.has(edge.userData.destination))context.push(edge);
           }
         }
       }
@@ -996,6 +1000,8 @@
       }else renderScene();
       const selected=nodes.get(selectedKey);
       if(selected?.group.visible)outline.render(scene,camera,selected.visual,bounds.width,bounds.height);
+      const highlighted=nodes.get(highlightKey);
+      if(highlightKey!==selectedKey&&highlighted?.group.visible)outline.render(scene,camera,highlighted.visual,bounds.width,bounds.height,highlightColors);
     }
     function requestDraw() {
       if(disposed||!active||drawQueued||contextLost)return;
@@ -1066,6 +1072,7 @@
       byKey=new Map(items.map(a=>[a.key,a]));
     }
     function setArtifacts(artifacts,scope="") {
+      highlightKey="";highlightPath.clear();
       if(projectScope!==scope){transition=null;switchProject(scope);}
       const previousStructure=items.map(a=>a.key+"\0"+a.parent).join("\n");
       inventory=artifacts;relayout();
@@ -1081,6 +1088,7 @@
       if(!items.length||renderer)updateMessage();
     }
     function setSelection(key) {
+      setHighlight();
       if(selectedKey!==key)inspected=null;
       selectedKey=key||"";
       if(hiddenChildren.has(key)){
@@ -1088,6 +1096,14 @@
         rebuildCollapsed(true);
       }
       updateSelection();
+    }
+    // Preview a related resource without changing selection, filters or collapsed branches.
+    function setHighlight(key) {
+      const next=byKey.has(key)?key:"";
+      if(next===highlightKey)return;
+      highlightKey=next;highlightPath.clear();
+      for(let n=byKey.get(next);n;n=byKey.get(n.parent))highlightPath.add(n.key);
+      edgesDirty=true;updateVisibility();requestDraw();
     }
     function activate() {if(disposed)return;active=true;if(items.length)initialize();requestDraw();}
     function deactivate() {if(iconDialog.open)iconDialog.close();active=false;cancelGesture();tooltip.hidden=true;}
@@ -1268,7 +1284,7 @@
       releaseRenderer();for(const pending of modelCache.values())pending.then(template=>{if(template)disposeTemplate(template);});modelCache.clear();
     }
     listen(window,"pagehide",event=>{if(!event.persisted)dispose();});
-    return {setArtifacts,setSelection,activate,deactivate,fitView,dispose};
+    return {setArtifacts,setSelection,setHighlight,activate,deactivate,fitView,dispose};
   }
 
   if(typeof window!=="undefined"){

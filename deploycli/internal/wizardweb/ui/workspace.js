@@ -45,6 +45,7 @@
     EventRule:"Schedules or responds to background events", EventTarget:"Routes a background event to its handler"
   })[type.split(":").at(-1)] || "Deployment resource for this application";
   let selectionExplicit=false;
+  let dependencyPreview = null, clearDependencyPreview = () => {}, previewScroll = null;
   const state = { selected:null, expanded:new Set(), filterKey:null, detailOpen:true, progressOpen:true, progressKey:null, progressTarget:null, deploymentView:"application", inventory:null, plan:[], nodes:[], roots:[], reportRun:null };
   const ownerLabel = artifact => artifact.feature || artifact.owner?.split("/").at(-1) || state.inventory?.repository?.split("/").at(-1) || "Project";
   let ownerFilter = "", ownerScope = "", ownerCounts = new Map(), driftRenderKey = "";
@@ -105,7 +106,7 @@
     if (!show && signIn.parentNode !== originalParent) originalParent.prepend(signIn);
     if (!show && panel.parentNode !== originalParent) originalParent.insertBefore(panel, signIn);
     wizard.hidden = show; workspace.hidden = !show;
-    if(!show)topology.deactivate();
+    if(!show){clearDependencyPreview();topology.deactivate();}
     return show;
   }
   function buildInventory(view) {
@@ -200,6 +201,7 @@
     return button;
   }
   function details() {
+    clearDependencyPreview();
     const box = $("detail-content"); box.replaceChildren();
     const a = state.selected;
     if (!a) { box.append(el("p", "No artifacts loaded. Connect to a deployment stack to check.", "muted")); return; }
@@ -223,7 +225,7 @@
     }
     box.append(dl);
     window.renderWizardPreviewChange?.(box, state.plan.find(change => change.resource === a.key));
-    window.renderArtifactDependencies?.(box, a, state.nodes, navigateToArtifact);
+    clearDependencyPreview = window.renderArtifactDependencies?.(box, a, state.nodes, navigateToArtifact, previewDependency) || (() => {});
     const count = a.children.reduce(function visit(n,c){return n + 1 + c.children.reduce(visit,0)},0);
     const heading = el("h3", "Subartifacts (" + count + ")"); heading.className="subartifact-heading"; box.append(heading);
     if (!a.children.length) box.append(el("p", "No subartifacts", "muted"));
@@ -243,17 +245,31 @@
     }
   }
   function matches(a,q,filter) { return (!ownerFilter || ownerLabel(a) === ownerFilter) && (a.name || a.key).toLowerCase().includes(q) && (filter==="all" || filter==="changed" && a.action!=="same" && a.action!=="unknown" || filter==="unchanged" && a.action==="same" || filter==="unknown" && a.presence==="unknown"); }
+  function previewDependency(artifact) {
+    const next = state.nodes.find(a => a.key === artifact?.key) || null;
+    if (dependencyPreview === next) return;
+    if (!dependencyPreview && next) previewScroll = $("list").scrollTop;
+    dependencyPreview = next;
+    topology.setHighlight(next?.key);
+    tree();
+    if (next) $("list").querySelector(".dependency-preview")?.scrollIntoView({block:"nearest"});
+    else { if (previewScroll !== null) $("list").scrollTop = previewScroll; previewScroll = null; }
+  }
+  window.addEventListener("blur", () => clearDependencyPreview());
   function tree() {
     const q=$("search").value.trim().toLowerCase(), filter=$("filter").value;
     const filterKey=[q, filter, ownerFilter].join("\0"), filterChanged=state.filterKey!==filterKey;
     state.filterKey=filterKey;
     const matching=state.nodes.filter(a=>matches(a,q,filter)); $("count").textContent=matching.length+" of "+state.nodes.length;
     const included=new Set(); for(const a of matching) for(let p=a;p;p=p.parentNode) {included.add(p);if(filterChanged&&(q||filter!=="all"||ownerFilter)) state.expanded.add(p.key);}
-    const box=$("list");box.replaceChildren(); if(!matching.length) {box.append(el("p",state.nodes.length ? "No artifacts match." : "No artifacts loaded. Connect to a deployment stack to check.","muted"));return;}
+    const previewParents=new Set();
+    for(let p=dependencyPreview;p;p=p.parentNode){included.add(p);if(p!==dependencyPreview)previewParents.add(p.key);}
+    if(dependencyPreview&&!matching.includes(dependencyPreview))$("count").textContent+=" · related artifact shown";
+    const box=$("list");box.replaceChildren(); if(!included.size) {box.append(el("p",state.nodes.length ? "No artifacts match." : "No artifacts loaded. Connect to a deployment stack to check.","muted"));return;}
     const list=el("ul","","artifact-tree");
     function appendNode(parent,a) {
       const item=el("li","","tree-node"), row=el("div","","tree-row"), children=a.children.filter(c=>included.has(c));
-      const expanded=children.length>0 && state.expanded.has(a.key);
+      const expanded=children.length>0 && (state.expanded.has(a.key)||previewParents.has(a.key));
       item.classList.toggle("expanded",expanded);
       if(children.length) {
         const toggle=el("button","","branch-toggle");toggle.type="button";toggle.id="artifact-toggle-"+a.id;
@@ -264,6 +280,8 @@
         toggle.onclick=()=>{expanded?state.expanded.delete(a.key):state.expanded.add(a.key);tree();$(toggle.id)?.focus();};row.append(toggle);
       } else row.append(el("span","","branch-spacer"));
       const card = el("div", "", "tree-card");
+      card.classList.toggle("dependency-preview", a === dependencyPreview);
+      card.dataset.artifactKey = a.key;
       const entry = el("button", "", "tree-entry");
       entry.type = "button";
       entry.append(artifactIcon(a), el("span", a.name || a.key, "artifact-name"));
@@ -392,7 +410,7 @@
     const output=$("console-output"),atBottom=output.scrollHeight-output.scrollTop-output.clientHeight<35;
     const lines=view.activity || [];output.replaceChildren(...lines.map(line=>el("div",line,"log-line")));$("line-count").textContent=String(lines.length);if(atBottom)output.scrollTop=output.scrollHeight;
   }
-  function toggleDetails(open) { state.detailOpen=open;const body=$("detail-content");body.hidden=!open;const pane=$("right"),toggle=$("toggle-details"),stripe=$("stripe-details");toggle.textContent=open?"−":"+";for(const b of [toggle,stripe]){b.setAttribute("aria-expanded",String(open));b.setAttribute("aria-label",(open?"Collapse":"Expand")+" artifact details");}pane.dataset.detailsCollapsed=String(!open);pane.style.gridTemplateRows=open?(pane.dataset.openRows||""):"36px 0 minmax(225px,1fr)";stripe.classList.toggle("active",open); }
+  function toggleDetails(open) { if(!open)clearDependencyPreview();state.detailOpen=open;const body=$("detail-content");body.hidden=!open;const pane=$("right"),toggle=$("toggle-details"),stripe=$("stripe-details");toggle.textContent=open?"−":"+";for(const b of [toggle,stripe]){b.setAttribute("aria-expanded",String(open));b.setAttribute("aria-label",(open?"Collapse":"Expand")+" artifact details");}pane.dataset.detailsCollapsed=String(!open);pane.style.gridTemplateRows=open?(pane.dataset.openRows||""):"36px 0 minmax(225px,1fr)";stripe.classList.toggle("active",open); }
   function revealProgress(target) {
     const body=$("progress-body");
     if(!target || !target.isConnected || body.hidden || !body.clientHeight || getComputedStyle(body).overflowY==="visible")return;
