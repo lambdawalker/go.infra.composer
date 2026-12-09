@@ -625,6 +625,29 @@ test("Arrows toggles both conduit groups and preserves camera, selection and flo
   h.topology.dispose();
 });
 
+test("tracing a Lambda's logs replaces only the coincident attachment conduit", () => {
+  const h=topologyHarness();
+  h.topology.setArtifacts([{key:"fn",dependencies:["logs"]},
+    {key:"logs",attachment:"fn"},{key:"permission",attachment:"fn"}]);
+  h.topology.activate();h.topology.setSelection("fn");h.flush();
+  const {scene}=h.renders.at(-1);
+  const attachments=scene.getObjectByName("AWS attachment conduits");
+  const dependencies=scene.getObjectByName("Recorded Pulumi dependencies");
+  const pairs=group=>Array.from(group.children,edge=>[edge.userData.source,edge.userData.destination]);
+  assert.deepEqual(pairs(attachments),[["fn","logs"],["fn","permission"]]);
+  for (const [selection,mode,label] of [["fn","out","Depends on"],["logs","in","Used by"]]) {
+    h.topology.setSelection(selection);
+    h.elements.trace.value=mode;h.elements.trace.selectedOptions=[{textContent:label}];
+    h.elements.trace.emit("change");h.flush();
+    assert.deepEqual(pairs(dependencies),[["fn","logs"]]);
+    assert.deepEqual(pairs(attachments),[["fn","permission"]]);
+  }
+  h.elements.trace.value="";h.elements.trace.emit("change");h.flush();
+  assert.deepEqual(pairs(dependencies),[]);
+  assert.deepEqual(pairs(attachments),[["fn","logs"],["fn","permission"]]);
+  h.topology.dispose();
+});
+
 test("focus follows one ancestry chain and the selected subtree without including siblings", () => {
   const {selectionFamily,projectedPerimeter}=require("../../../../internal/reportui/topology.js");
   const nodes=layoutArtifacts([{key:"root",component:true},{key:"fn",parent:"root"},
