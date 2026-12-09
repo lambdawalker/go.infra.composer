@@ -100,3 +100,16 @@ test("outline failures restore scene layers, materials and renderer state", () =
     } finally { f.outline.dispose(); }
   }
 });
+
+test("group preview combines model silhouettes in one mask without including platform rims", () => {
+  const f = fixture();
+  try {
+    f.outline.render(f.scene, f.camera, [f.visual, f.foreground, f.visual], 400, 300,
+      {edge: [1, .68, .2], halo: [.5, .24, .03]});
+    assert.equal(f.draws.length, 3, "group size must not multiply rendering passes");
+    assert.deepEqual(f.draws[0].map(draw => draw.object.uuid), [f.visual.uuid, f.foreground.uuid]);
+    assert.ok(f.draws[0].every(draw => draw.material === f.outline.silhouette));
+    assert.deepEqual(f.draws[1], [], "all highlighted meshes share the silhouette pass; rims are excluded");
+    assertRestored(f);
+  } finally { f.outline.dispose(); }
+});

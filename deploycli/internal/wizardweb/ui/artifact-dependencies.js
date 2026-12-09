@@ -12,6 +12,9 @@
       container.append(empty);
       return;
     }
+    title.tabIndex = 0;
+    title.title = "Highlight all listed artifacts";
+    bindPreview(title, artifacts);
     const list = document.createElement("ul");
     list.className = "detail-tree";
     list.setAttribute("aria-label", heading);
@@ -31,12 +34,13 @@
 
   window.renderArtifactDependencies = (container, selected, nodes, navigate, preview = () => {}) => {
     let hovered = null, focused = null;
-    const update = () => preview(hovered || focused);
-    const bindPreview = (button, artifact) => {
-      button.onpointerenter = () => { hovered = artifact; update(); };
-      button.onpointerleave = () => { if (hovered === artifact) hovered = null; update(); };
-      button.onfocus = () => { focused = artifact; update(); };
-      button.onblur = () => { if (focused === artifact) focused = null; update(); };
+    const update = () => preview((hovered || focused)?.artifacts || null);
+    const bindPreview = (element, artifacts) => {
+      const target = {artifacts};
+      element.onpointerenter = () => { hovered = target; update(); };
+      element.onpointerleave = () => { if (hovered === target) hovered = null; update(); };
+      element.onfocus = () => { focused = target; update(); };
+      element.onblur = () => { if (focused === target) focused = null; update(); };
     };
     const links = new Set(selected.dependencies || []);
     const dependencies = [];
@@ -48,6 +52,11 @@
     }
     appendLinks(container, "Depends on", dependencies, "No dependencies recorded.", navigate, bindPreview);
     appendLinks(container, "Used by", users, "No dependents recorded.", navigate, bindPreview);
+    const children = selected.children || [];
+    const count = children.reduce(function visit(n, child) {
+      return n + 1 + (child.children || []).reduce(visit, 0);
+    }, 0);
+    appendLinks(container, "Subartifacts (" + count + ")", children, "No subartifacts", navigate, bindPreview);
     return () => { hovered = focused = null; update(); };
   };
 })();

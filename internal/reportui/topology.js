@@ -389,7 +389,7 @@
 
   function createArtifactTopology({stage,canvas,tooltip,message,selectedLabel,search,platformNumber,spacing,changesOnly,trace,relationship,frameButton,branchButton,labels,iconSettings,iconDialog,iconRows,arrows,focus,platformOpacity,glassTransparency,navigation,axes,box,onSelect,loadGLTF,emptyMessage="Select the deployment target to view its artifacts."}) {
     let inventory=[],items=[],byKey=new Map(),selectedKey="",active=false,drawQueued=false,pointer=null;
-    let highlightKey="",highlightPath=new Set();
+    let highlightKeys=new Set(),highlightPath=new Set();
     const highlightColors={edge:[1,.68,.2],halo:[.5,.24,.03]};
     const openingYaw=-.18,openingPitch=.24,pitchLimit=Math.PI/2-.00001;
     let mode="orbit",yaw=openingYaw,pitch=openingPitch,distance=30,target=[0,0,0],contextLost=false,disposed=false;
@@ -1000,8 +1000,8 @@
       }else renderScene();
       const selected=nodes.get(selectedKey);
       if(selected?.group.visible)outline.render(scene,camera,selected.visual,bounds.width,bounds.height);
-      const highlighted=nodes.get(highlightKey);
-      if(highlightKey!==selectedKey&&highlighted?.group.visible)outline.render(scene,camera,highlighted.visual,bounds.width,bounds.height,highlightColors);
+      const highlighted=[...highlightKeys].filter(key=>key!==selectedKey).map(key=>nodes.get(key)).filter(node=>node?.group.visible);
+      if(highlighted.length)outline.render(scene,camera,highlighted.map(node=>node.visual),bounds.width,bounds.height,highlightColors);
     }
     function requestDraw() {
       if(disposed||!active||drawQueued||contextLost)return;
@@ -1072,7 +1072,7 @@
       byKey=new Map(items.map(a=>[a.key,a]));
     }
     function setArtifacts(artifacts,scope="") {
-      highlightKey="";highlightPath.clear();
+      highlightKeys.clear();highlightPath.clear();
       if(projectScope!==scope){transition=null;switchProject(scope);}
       const previousStructure=items.map(a=>a.key+"\0"+a.parent).join("\n");
       inventory=artifacts;relayout();
@@ -1097,12 +1097,12 @@
       }
       updateSelection();
     }
-    // Preview a related resource without changing selection, filters or collapsed branches.
-    function setHighlight(key) {
-      const next=byKey.has(key)?key:"";
-      if(next===highlightKey)return;
-      highlightKey=next;highlightPath.clear();
-      for(let n=byKey.get(next);n;n=byKey.get(n.parent))highlightPath.add(n.key);
+    // Preview related resources without changing selection, filters or collapsed branches.
+    function setHighlight(keys) {
+      const next=new Set((Array.isArray(keys)?keys:[keys]).filter(key=>byKey.has(key)));
+      if(next.size===highlightKeys.size&&[...next].every(key=>highlightKeys.has(key)))return;
+      highlightKeys=next;highlightPath.clear();
+      for(const key of next)for(let n=byKey.get(key);n;n=byKey.get(n.parent))highlightPath.add(n.key);
       edgesDirty=true;updateVisibility();requestDraw();
     }
     function activate() {if(disposed)return;active=true;if(items.length)initialize();requestDraw();}

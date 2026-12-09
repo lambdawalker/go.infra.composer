@@ -8,10 +8,11 @@ CLI. The Composer simulator and runtime packages remain independent of this
 module.
 
 The wizard uses the public [AWS icon catalog](awsicons/) for its artifact list and 3D topology.
-Hover or keyboard-focus an item under **Depends on** or **Used by** to preview it
-with an amber border in the topology and artifact tree. The selected artifact
-keeps its blue border. Hidden dependencies are revealed temporarily without
-changing filters or collapsed branches; clicking still selects the artifact.
+Hover or keyboard-focus the **Depends on**, **Used by**, or **Subartifacts**
+heading to preview all items listed in that section with amber borders in the
+topology and artifact tree. Each row previews just that artifact. The selected
+artifact keeps its blue border. Hidden targets are revealed temporarily without
+changing filters or collapsed branches; clicking a row still selects the artifact.
 
 ## Define a deployment
 
