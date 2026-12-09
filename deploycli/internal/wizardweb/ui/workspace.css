@@ -259,6 +259,7 @@
 .preview-workspace .tree-card {flex:1;min-width:0;padding:0 0 4px;border:1px solid transparent;border-radius:4px}
 .preview-workspace .tree-card:has(.tree-entry:hover), .preview-workspace .tree-card:has(.tree-entry[aria-current="true"]) {background:var(--selected)}
 .preview-workspace .tree-card:has(.tree-entry[aria-current="true"]) {border-color:var(--focus)}
+.preview-workspace .tree-card.dependency-preview {border-color:var(--amber);box-shadow:inset 0 0 0 1px var(--amber)}
 .preview-workspace .tree-context .artifact-name {color:var(--muted)}
 .preview-workspace .tree-entry {width:100%;min-width:0;display:flex;align-items:flex-start;gap:6px;padding:4px 6px 0;text-align:left;color:var(--text);border:0;border-radius:3px;background:transparent}
 .preview-workspace .tree-entry>.icon {width:15px;height:15px;margin-top:2px;color:var(--blue)}
