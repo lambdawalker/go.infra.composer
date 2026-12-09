@@ -42,7 +42,7 @@ func provider(typ string) string { return strings.Split(typ, ":")[0] }
 func inventoryResource(s resource) bool {
 	return s.URN != "" && s.Type != "" && !strings.HasPrefix(s.Type, "pulumi:")
 }
-func parentType(field, typ string) bool {
+func parentType(field, child, typ string) bool {
 	parts := strings.Split(strings.ToLower(typ), ":")
 	kind := parts[len(parts)-1]
 	switch field {
@@ -51,7 +51,10 @@ func parentType(field, typ string) bool {
 	case "apiId":
 		return kind == "api" || kind == "restapi"
 	case "role", "roleArn":
-		return kind == "role"
+		switch child {
+		case "aws:iam/rolePolicy:RolePolicy", "aws:iam/rolePolicyAttachment:RolePolicyAttachment":
+			return kind == "role"
+		}
 	case "function", "functionArn":
 		return kind == "function"
 	case "userPoolId", "userPoolArn":
@@ -98,6 +101,7 @@ func safeArtifacts(resources []resource, observation r.Observation) []r.Artifact
 	var as []r.Artifact
 	ids := map[string][]resource{}
 	byURN := map[string]bool{}
+	logGroups := map[string]bool{}
 	for _, s := range resources {
 		if !inventoryResource(s) {
 			continue
@@ -108,7 +112,12 @@ func safeArtifacts(resources []resource, observation r.Observation) []r.Artifact
 		}
 		// ARN is an internal, allowlisted alias only; never copied into the report.
 		aliases := map[string]bool{}
-		for _, alias := range []string{s.ID, plain(s.Outputs, "arn")} {
+		keys := []string{s.ID, plain(s.Outputs, "arn")}
+		if s.Type == cloudWatchLogGroup {
+			logGroups[s.URN] = true
+			keys = append(keys, plain(s.Outputs, "name"), plain(s.Inputs, "name"))
+		}
+		for _, alias := range keys {
 			if alias != "" && !aliases[alias] {
 				ids[alias] = append(ids[alias], s)
 				aliases[alias] = true
@@ -121,6 +130,7 @@ func safeArtifacts(resources []resource, observation r.Observation) []r.Artifact
 		}
 		a := r.Artifact{Key: s.URN, Name: name(s.URN), Type: s.Type, Provider: provider(s.Type), ProviderID: s.ID, Parent: s.Parent, Component: s.Custom != nil && !*s.Custom, Observation: observation}
 		a.Dependencies = s.keys(s.URN, byURN)
+		a.LogDestination = loggingDestination(s, ids, logGroups)
 		var tags map[string]json.RawMessage
 		_ = json.Unmarshal(s.Outputs["tags"], &tags)
 		a.Owner = plain(tags, "ic:owner")
@@ -145,7 +155,7 @@ func safeArtifacts(resources []resource, observation r.Observation) []r.Artifact
 				var candidates []string
 				seen := map[string]bool{}
 				for _, p := range ids[id] {
-					if p.URN != a.Key && parentType(field, p.Type) && !seen[p.URN] {
+					if p.URN != a.Key && parentType(field, s.Type, p.Type) && !seen[p.URN] {
 						candidates = append(candidates, p.URN)
 						seen[p.URN] = true
 					}
@@ -346,6 +356,9 @@ func ApplyPreview(as []r.Artifact, rd io.Reader) ([]r.Artifact, error) {
 		if i, ok := index[a.Key]; ok {
 			out[i].PlannedAction = action
 			out[i].Component = a.Component
+			if source := resources[resourceIndex[a.Key]]; a.LogDestination != "" || hasLoggingProperty(source) {
+				out[i].LogDestination = a.LogDestination
+			}
 			if source := resources[resourceIndex[a.Key]]; stateParents[a.Key] || source.Parent != "" || a.Parent != "" {
 				out[i].Parent = a.Parent
 			}

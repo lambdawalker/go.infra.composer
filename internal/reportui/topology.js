@@ -915,8 +915,12 @@
       for(const line of perimeters.keys())line.material.opacity=Math.min(1,opacity*16);
       edges.group.visible=attachmentEdges.group.visible=dependencyEdges.group.visible=arrows.checked;
       if (arrows.checked && edgesDirty) {
-        const hierarchyLinks=visibleEdges(items.filter(n=>isVisible(n.key)),"");
-        dependencyEdges.update(nodes,links.filter(([a,b])=>isVisible(a)&&isVisible(b)));
+        const traced=links.filter(([a,b])=>isVisible(a)&&isVisible(b));
+        // Use the traced relationship when two conduits would join the same artifacts.
+        const tracedPeers=new Set(traced.map(([a,b])=>a===selectedKey?b:a));
+        const hierarchyLinks=visibleEdges(items.filter(n=>isVisible(n.key)),"").filter(([a,b])=>
+          !(a===selectedKey&&tracedPeers.has(b) || b===selectedKey&&tracedPeers.has(a)));
+        dependencyEdges.update(nodes,traced);
         edges.update(nodes,hierarchyLinks.filter(([,key])=>!byKey.get(key).attachment));
         attachmentEdges.update(nodes,hierarchyLinks.filter(([,key])=>byKey.get(key).attachment));
         edgesDirty=false;

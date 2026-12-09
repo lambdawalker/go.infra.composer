@@ -14,9 +14,9 @@
   const attachments = new Map(Object.entries(JSON.parse($("attachments").textContent)));
   const nodes = [];
   for (const [key, card] of cards) {
-    const {name, type, component, action} = card.dataset;
+    const {name, type, component, action, parent} = card.dataset;
     const dependencies = JSON.parse(card.dataset.dependencies || "[]");
-    nodes.push({key, name, type, dependencies, attachment:attachments.get(key), component:component === "true", action, parent:card.parentElement.closest("details.artifact")?.dataset.key});
+    nodes.push({key, name, type, dependencies, attachment:attachments.get(key), component:component === "true", action, parent});
     const summary = card.querySelector("summary");
     const icon = component === "true" ? "/icons/pulumi/component.svg" : window.wizardAWSIconFor(type);
     if (artwork[icon]) {
