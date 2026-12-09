@@ -74,9 +74,14 @@ export class SelectionOutline {
       // Substitute cheap solid materials so transmissive glass counts as a
       // continuous silhouette and does not trigger another refraction pass.
       scene.traverseVisible(object => {
-        if (!object.isMesh || object.material.visible===false) return;
+        if (!object.material || object.material.visible===false) return;
         originals.push([object, object.material, object.layers.mask]);
-        if (selected.has(object)) {
+        if (!object.isMesh) {
+          // Lines (including platform rims), points and sprites must not paint
+          // their own colors into the mask's selected-silhouette channels.
+          // Filter by layer so mesh children still participate in occlusion.
+          object.layers.mask = 0;
+        } else if (selected.has(object)) {
           object.layers.set(maskLayer);
           object.material = this.silhouette;
         } else {
