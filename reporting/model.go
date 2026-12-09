@@ -48,21 +48,22 @@ type Observation struct {
 	Reason     Reason    `json:"reason,omitempty"`
 }
 type Artifact struct {
-	Key           string         `json:"key"`
-	Name          string         `json:"name,omitempty"`
-	Type          string         `json:"type,omitempty"`
-	Description   string         `json:"description,omitempty"`
-	Provider      string         `json:"provider,omitempty"`
-	ProviderID    string         `json:"providerId,omitempty"`
-	Owner         string         `json:"owner,omitempty"`
-	Feature       string         `json:"feature,omitempty"`
-	Parent        string         `json:"parent,omitempty"`
-	Component     bool           `json:"component,omitempty"`
-	Dependencies  []string       `json:"dependencies,omitempty"`
-	Priority      int            `json:"priority,omitempty"`
-	PlannedAction string         `json:"plannedAction,omitempty"`
-	Observation   Observation    `json:"observation"`
-	Configuration *Configuration `json:"configuration,omitempty"`
+	Key            string         `json:"key"`
+	Name           string         `json:"name,omitempty"`
+	Type           string         `json:"type,omitempty"`
+	Description    string         `json:"description,omitempty"`
+	Provider       string         `json:"provider,omitempty"`
+	ProviderID     string         `json:"providerId,omitempty"`
+	Owner          string         `json:"owner,omitempty"`
+	Feature        string         `json:"feature,omitempty"`
+	Parent         string         `json:"parent,omitempty"`
+	Component      bool           `json:"component,omitempty"`
+	Dependencies   []string       `json:"dependencies,omitempty"`
+	LogDestination string         `json:"logDestination,omitempty"` // Logical key of a configured CloudWatch log group.
+	Priority       int            `json:"priority,omitempty"`
+	PlannedAction  string         `json:"plannedAction,omitempty"`
+	Observation    Observation    `json:"observation"`
+	Configuration  *Configuration `json:"configuration,omitempty"`
 }
 type Metadata struct {
 	Revision   string    `json:"revision,omitempty"`
@@ -88,6 +89,7 @@ func Normalize(r Report) Report {
 	r.Artifacts = append([]Artifact(nil), r.Artifacts...)
 	r.Warnings = append([]string(nil), r.Warnings...)
 	seen := map[string]bool{}
+	byKey := make(map[string]Artifact, len(r.Artifacts))
 	out := r.Artifacts[:0]
 	for _, a := range r.Artifacts {
 		if a.Key == "" || seen[a.Key] {
@@ -112,6 +114,7 @@ func Normalize(r Report) Report {
 			a.Observation.Reason = Unchecked
 		}
 		out = append(out, a)
+		byKey[a.Key] = a
 	}
 	for i := range out {
 		a := &out[i]
@@ -121,7 +124,18 @@ func Normalize(r Report) Report {
 				dependencies[key] = struct{}{}
 			}
 		}
+		// Older reports placed root Lambdas under the role inferred from
+		// their configuration. Keep that relationship as a dependency.
+		if awsKind(a.Type) == "lambda:function" && a.Parent != "" && declaredParent(*a) == "" &&
+			awsKind(byKey[a.Parent].Type) == "iam:role" {
+			dependencies[a.Parent] = struct{}{}
+			a.Parent = ""
+		}
 		a.Dependencies = slices.Sorted(maps.Keys(dependencies))
+		group := byKey[a.LogDestination]
+		if !logWriter(*a) || group.Component || awsKind(group.Type) != "cloudwatch:loggroup" {
+			a.LogDestination = ""
+		}
 	}
 	r.Artifacts = out
 	sort.Slice(r.Artifacts, func(i, j int) bool {
@@ -173,6 +187,10 @@ type Node struct {
 
 // Hierarchy retains orphans and deterministically breaks cycles without losing nodes.
 func Hierarchy(artifacts []Artifact) []Node {
+	return displayHierarchy(artifacts, nil)
+}
+
+func displayHierarchy(artifacts []Artifact, attachments map[string]string) []Node {
 	as := Normalize(Report{Artifacts: artifacts}).Artifacts
 	by := map[string]Artifact{}
 	for _, a := range as {
@@ -180,8 +198,12 @@ func Hierarchy(artifacts []Artifact) []Node {
 	}
 	parents := map[string]string{}
 	for _, a := range as {
-		if _, ok := by[a.Parent]; ok && a.Parent != a.Key {
-			parents[a.Key] = a.Parent
+		parent := a.Parent
+		if attachment := attachments[a.Key]; attachment != "" {
+			parent = attachment
+		}
+		if _, ok := by[parent]; ok && parent != a.Key {
+			parents[a.Key] = parent
 		}
 	}
 	// Walk in sorted order; remove the first back edge encountered for stable cycle roots.

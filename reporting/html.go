@@ -118,6 +118,7 @@ func WriteHTMLWithAttachmentHints(w io.Writer, r Report, hints map[string]string
 	for _, a := range r.Artifacts {
 		counts[a.Observation.Status]++
 	}
+	attachments := ResolveAttachments(r.Artifacts, hints)
 	return page.Execute(w, struct {
 		Report
 		Nodes       []Node
@@ -128,5 +129,5 @@ func WriteHTMLWithAttachmentHints(w io.Writer, r Report, hints map[string]string
 		Artwork     map[string]string
 		Counts      map[Status]int
 		Attachments map[string]string
-	}{r, Hierarchy(r.Artifacts), contextFields(r)[2:], summary(r), issues(r), featureRows(r), artwork, counts, ResolveAttachments(r.Artifacts, hints)})
+	}{r, displayHierarchy(r.Artifacts, attachments), contextFields(r)[2:], summary(r), issues(r), featureRows(r), artwork, counts, attachments})
 }

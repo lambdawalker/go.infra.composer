@@ -98,6 +98,7 @@ test("section headings preview exactly their listed artifacts and share row focu
     artifact => { navigated = artifact; }, artifacts => { highlighted = artifacts; });
   const keys = () => Array.from(Array.isArray(highlighted) ? highlighted : highlighted ? [highlighted] : [], a => a.key);
   const titles = [container.children[0], container.children[2], container.children[4]];
+  assert.equal(titles[2].textContent, "Subartifacts (2)");
   for (const [i, expected] of [[0, ["role", "table"]], [1, ["user", "other-user"]], [2, ["child", "other-child"]]]) {
     const title = titles[i];
     assert.equal(title.tabIndex, 0);

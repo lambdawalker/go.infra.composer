@@ -75,6 +75,7 @@ func (m identityMoves) artifacts(as []r.Artifact) []r.Artifact {
 		a.Key = key
 		a.Parent = m.key(a.Parent)
 		a.Dependencies = m.keys(a.Dependencies)
+		a.LogDestination = m.key(a.LogDestination)
 	}
 	return out
 }

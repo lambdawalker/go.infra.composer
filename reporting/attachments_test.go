@@ -54,3 +54,50 @@ func TestInvokePermissionSharesPulumiScopeWithFunctionGroupedUnderRole(t *testin
 		}
 	}
 }
+
+func TestDedicatedAttachmentsRespectSharedResourcesAndPulumiScope(t *testing.T) {
+	const stack = "urn:pulumi:index::project::"
+	const fn = "aws:lambda/function:Function"
+	const role = "aws:iam/role:Role"
+	const log = "aws:cloudwatch/logGroup:LogGroup"
+	const stage = "aws:apigatewayv2/stage:Stage"
+	const exclusive = stack + log + "::runtime"
+	const shared = stack + log + "::shared"
+	const executionRole = stack + role + "::executionRole"
+	const lambda = stack + fn + "::list"
+	items := []Artifact{
+		{Key: lambda, Name: "list", Type: fn, Parent: executionRole, LogDestination: exclusive},
+		{Key: executionRole, Name: "executionRole", Type: role},
+		{Key: exclusive, Name: "runtime", Type: log},
+		{Key: shared, Name: "shared", Type: log},
+		{Key: stack + stage + "::public", Name: "public", Type: stage, LogDestination: shared},
+		{Key: stack + fn + "::writer", Name: "writer", Type: fn, LogDestination: shared},
+		{Key: stack + log + "::unrelated", Type: log},
+		{Key: stack + fn + "::reader", Type: fn, Dependencies: []string{stack + log + "::unrelated"}},
+		{Key: "policy", Type: "aws:iam/rolePolicy:RolePolicy", Dependencies: []string{executionRole, exclusive}},
+		{Key: stack + "aws:acm/certificate:Certificate::certificate", Name: "certificate", Type: "aws:acm/certificate:Certificate"},
+		{Key: stack + "aws:route53/record:Record::validation", Name: "validation", Type: "aws:route53/record:Record"},
+		{Key: "urn:pulumi:other::project::" + log + "::foreign", Name: "foreign", Type: log},
+	}
+	hints := map[string]string{
+		"executionRole": "list", "shared": "public", "foreign": "list", "validation": "certificate",
+	}
+	want := map[string]string{
+		executionRole: lambda, exclusive: lambda, "policy": executionRole,
+		items[10].Key: items[9].Key,
+	}
+	items = Normalize(Report{Artifacts: items}).Artifacts
+	for _, a := range items {
+		if a.Key == lambda && (a.Parent != "" || !reflect.DeepEqual(a.Dependencies, []string{executionRole})) {
+			t.Fatalf("legacy Lambda lost its role dependency: %#v", a)
+		}
+	}
+	if got := ResolveAttachments(items, hints); !reflect.DeepEqual(got, want) {
+		t.Fatalf("attachments = %v, want %v", got, want)
+	}
+	items = append(items, Artifact{Key: "second-client", Type: fn, Dependencies: []string{executionRole, exclusive}})
+	got := ResolveAttachments(items, hints)
+	if got[executionRole] != "" || got[exclusive] != "" {
+		t.Fatalf("attached a resource with another potential user: %v", got)
+	}
+}
