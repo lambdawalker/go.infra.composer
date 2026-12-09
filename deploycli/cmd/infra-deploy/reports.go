@@ -112,24 +112,50 @@ func (cli deployCLI) stateBucketDescription() string {
 }
 func (r *featureReport) warn(code string) { r.report.Warnings = append(r.report.Warnings, code) }
 
-func (r *featureReport) publish(ctx context.Context, includePreview bool, plans ...[]byte) {
-	if wizard(ctx).browser == nil {
+func (r *featureReport) readPreview(plan []byte) {
+	if r.previewLog != "" {
+		if f, err := os.Open(r.previewLog); err == nil {
+			artifacts, err := cli.ApplyPreview(r.report.Artifacts, f)
+			f.Close()
+			r.report.Artifacts = r.cli.ownFeature(artifacts)
+			if err != nil {
+				r.warn("preview_events_invalid")
+			}
+		} else {
+			r.warn("preview_events_unavailable")
+		}
+	}
+	if len(plan) != 0 {
+		if artifacts, err := cli.ApplyPlanDependencies(r.report.Artifacts, bytes.NewReader(plan)); err == nil {
+			r.report.Artifacts = r.cli.ownFeature(artifacts)
+		} else {
+			r.warn("preview_plan_invalid")
+		}
+	}
+}
+
+// preview keeps the plan's safe relationship metadata for the final report.
+// An interrupted apply can leave planned resources without a state row.
+func (r *featureReport) preview(ctx context.Context, plan []byte) error {
+	eventLog := r.previewLog
+	r.readPreview(plan)
+	r.previewLog = ""
+	if eventLog != "" {
+		defer os.Remove(eventLog)
+	}
+	r.publish(ctx)
+	if ui := wizard(ctx); ui.browser != nil {
+		return ui.preview(plan, r.cli.spec, eventLog)
+	}
+	return nil
+}
+
+func (r *featureReport) publish(ctx context.Context) {
+	browser := wizard(ctx).browser
+	if browser == nil {
 		return
 	}
 	report := r.report
-	if includePreview && r.previewLog != "" {
-		if f, err := os.Open(r.previewLog); err == nil {
-			if artifacts, err := cli.ApplyPreview(report.Artifacts, f); err == nil {
-				report.Artifacts = r.cli.ownFeature(artifacts)
-			}
-			f.Close()
-		}
-	}
-	if len(plans) > 0 {
-		if artifacts, err := cli.ApplyPlanDependencies(report.Artifacts, bytes.NewReader(plans[0])); err == nil {
-			report.Artifacts = r.cli.ownFeature(artifacts)
-		}
-	}
 	if r.bootstrap != nil {
 		found := false
 		for _, a := range report.Artifacts {
@@ -142,7 +168,7 @@ func (r *featureReport) publish(ctx context.Context, includePreview bool, plans 
 			report.Artifacts = append(report.Artifacts, *r.bootstrap)
 		}
 	}
-	wizard(ctx).browser.Inventory(reporting.Normalize(report))
+	browser.Inventory(reporting.Normalize(report))
 }
 func (r *featureReport) readState(ctx context.Context) {
 	b, e := r.run(ctx, r.dir, "pulumi", "stack", "export", "--stack", r.stack)
@@ -197,17 +223,9 @@ func (r refreshReportRunner) Run(ctx context.Context, dir string, args []string,
 }
 func (r *featureReport) finish(ctx context.Context, runErr error, refresh bool) error {
 	if r.previewLog != "" {
-		if f, e := os.Open(r.previewLog); e == nil {
-			as, e := cli.ApplyPreview(r.report.Artifacts, f)
-			f.Close()
-			r.report.Artifacts = r.cli.ownFeature(as)
-			if e != nil {
-				r.warn("preview_events_invalid")
-			}
-		} else {
-			r.warn("preview_events_unavailable")
-		}
+		r.readPreview(nil)
 		os.Remove(r.previewLog)
+		r.previewLog = ""
 	}
 	if r.applied {
 		r.readState(ctx)

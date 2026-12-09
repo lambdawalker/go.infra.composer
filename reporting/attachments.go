@@ -1,8 +1,6 @@
 package reporting
 
-import (
-	"strings"
-)
+import "strings"
 
 // Only structural AWS relationships belong in the hierarchy. A function that
 // uses a table, role or signing key is still their peer in the component.
@@ -31,6 +29,17 @@ func awsKind(typ string) string {
 	return service + ":" + parts[2]
 }
 
+func declaredParent(a Artifact) string {
+	// Pulumi qualifies a nested URN with its parent's type. A root resource
+	// can have a display parent inferred from AWS state, such as a Lambda's
+	// execution role. That relationship does not change its Pulumi scope.
+	parts := strings.SplitN(a.Key, "::", 4)
+	if len(parts) == 4 && strings.HasPrefix(parts[0], "urn:pulumi:") && parts[2] == a.Type {
+		return ""
+	}
+	return a.Parent
+}
+
 // ResolveAttachments preserves the recorded Pulumi parent and derives a presentation edge
 // from typed dependencies or the project's explicit hints for older inventories.
 func ResolveAttachments(items []Artifact, hints map[string]string) map[string]string {
@@ -46,12 +55,16 @@ func ResolveAttachments(items []Artifact, hints map[string]string) map[string]st
 		if !ok || a.Component {
 			continue
 		}
+		scope := declaredParent(a)
 		parent, hasParent := byKey[a.Parent]
 		if hasParent && !parent.Component {
 			if awsKind(parent.Type) == hostType {
 				resolved[a.Key] = parent.Key
+				continue
 			}
-			continue
+			if scope != "" {
+				continue
+			}
 		}
 		hosts := make(map[string]bool)
 		for _, key := range a.Dependencies {
@@ -62,14 +75,14 @@ func ResolveAttachments(items []Artifact, hints map[string]string) map[string]st
 		if hint := hints[a.Name]; len(hosts) == 0 && hint != "" {
 			for _, key := range byName[hint] {
 				host := byKey[key]
-				if !host.Component && awsKind(host.Type) == hostType && host.Parent == a.Parent {
+				if !host.Component && awsKind(host.Type) == hostType && declaredParent(host) == scope {
 					hosts[key] = true
 				}
 			}
 		}
 		if len(hosts) == 1 {
 			for key := range hosts {
-				if byKey[key].Parent == a.Parent {
+				if declaredParent(byKey[key]) == scope {
 					resolved[a.Key] = key
 				}
 			}
