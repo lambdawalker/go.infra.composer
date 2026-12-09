@@ -53,10 +53,7 @@
     appendLinks(container, "Depends on", dependencies, "No dependencies recorded.", navigate, bindPreview);
     appendLinks(container, "Used by", users, "No dependents recorded.", navigate, bindPreview);
     const children = selected.children || [];
-    const count = children.reduce(function visit(n, child) {
-      return n + 1 + (child.children || []).reduce(visit, 0);
-    }, 0);
-    appendLinks(container, "Subartifacts (" + count + ")", children, "No subartifacts", navigate, bindPreview);
+    appendLinks(container, "Subartifacts (" + children.length + ")", children, "No subartifacts", navigate, bindPreview);
     return () => { hovered = focused = null; update(); };
   };
 })();
