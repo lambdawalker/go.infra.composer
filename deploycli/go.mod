@@ -7,7 +7,7 @@ require (
 	github.com/aws/aws-sdk-go-v2/config v1.29.9
 	github.com/aws/aws-sdk-go-v2/credentials v1.17.62
 	github.com/charmbracelet/x/term v0.2.1
-	github.com/lambdawalker/go.infra.composer v0.0.0-20261209193418-9fdd0ca6f0e3
+	github.com/lambdawalker/go.infra.composer v0.0.0-20261209203721-58d05b4f70c7
 	golang.org/x/sys v0.36.0
 	gopkg.in/yaml.v3 v3.0.1
 )
