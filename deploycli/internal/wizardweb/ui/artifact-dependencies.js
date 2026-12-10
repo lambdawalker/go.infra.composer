@@ -24,7 +24,7 @@
       button.type = "button";
       button.className = "detail-tree-entry";
       button.textContent = artifact.name || artifact.key;
-      button.onclick = () => navigate(artifact);
+      button.onclick = event => navigate(artifact,event);
       bindPreview(button, artifact);
       item.append(button);
       list.append(item);

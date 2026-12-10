@@ -58,7 +58,7 @@
     changesOnly:$("topology-changes"),trace:$("topology-trace"),relationship:$("topology-relationship"),
     frameButton:$("topology-frame"),branchButton:$("topology-branch"),labels:$("topology-labels"),
     iconSettings:$("topology-icon-settings"),iconDialog:$("topology-icon-dialog"),iconRows:$("topology-icon-rows"),
-    onSelect:key=>{const artifact=state.nodes.find(a=>a.key===key);if(artifact)select(artifact,true);}
+    onSelect:(key,event)=>{const artifact=state.nodes.find(a=>a.key===key);if(artifact)select(artifact,true,event);}
   });
   const dialog = $("workspace-dialog"), dialogContent = $("dialog-content"), promptActions = $("prompt-actions"), signInActions = $("sign-in-actions"), countdown = $("countdown"), stop = $("stop"), lockPanel = document.querySelector("#vault-lock .lock-panel");
   const actionHome = promptActions.parentNode, signInActionHome = signInActions.parentNode, countdownHome = countdown.parentNode, stopHome = stop.parentNode, lockHome = $("vault-lock");
@@ -211,6 +211,8 @@
     glyph.append(artifactIcon(a));
     names.append(el("div", a.name || a.key, "detail-name"), el("span", a.component ? "Component group" : typeLabelFor(a.type || ""), "resource-type"));
     identity.append(glyph, names);
+    names.onclick = event => openModifiedConsole(a, event);
+    glyph.onclick = event => openModifiedConsole(a, event);
     if (a.consoleURL) {
       const link = el("a", "↗", "artifact-console-link");
       link.href = a.consoleURL;
@@ -230,7 +232,7 @@
       const owner=state.nodes.find(node=>node.key===key);
       if (owner && (label!=="Pulumi group" || owner.component)) {
         const value=el("dd"),button=el("button",owner.name || owner.key,"detail-tree-entry");
-        button.type="button";button.onclick=()=>select(owner);
+        button.type="button";button.onclick=event=>select(owner,false,event);
         value.append(button);dl.append(el("dt",label),value);
       }
     }
@@ -238,8 +240,14 @@
     window.renderWizardPreviewChange?.(box, state.plan.find(change => change.resource === a.key));
     clearDependencyPreview = window.renderArtifactDependencies?.(box, a, state.nodes, navigateToArtifact, previewDependency) || (() => {});
   }
-  function select(a, reveal=false) { selectionExplicit=true;state.selected=a; for(let p=a.parentNode;p;p=p.parentNode) state.expanded.add(p.key); if(reveal) toggleDetails(true); details(); tree(); changes(); topology.setSelection(a.key); }
-  function navigateToArtifact(artifact) {
+  function openModifiedConsole(artifact, event) {
+    if (!artifact.consoleURL || !(event?.ctrlKey || event?.metaKey)) return false;
+    window.open(artifact.consoleURL, "_blank", "noopener,noreferrer");
+    return true;
+  }
+  function select(a, reveal=false, event) { if (openModifiedConsole(a, event)) return; selectionExplicit=true;state.selected=a; for(let p=a.parentNode;p;p=p.parentNode) state.expanded.add(p.key); if(reveal) toggleDetails(true); details(); tree(); changes(); topology.setSelection(a.key); }
+  function navigateToArtifact(artifact,event) {
+    if (openModifiedConsole(artifact,event)) return;
     if (ownerFilter && ownerLabel(artifact) !== ownerFilter) {
       ownerFilter = "";
       renderOwnerFilters();
@@ -295,7 +303,7 @@
       entry.type = "button";
       entry.append(artifactIcon(a), el("span", a.name || a.key, "artifact-name"));
       entry.setAttribute("aria-current", String(state.selected === a));
-      entry.onclick = () => select(a);
+      entry.onclick = event => select(a,false,event);
       const meta = el("div", "", "tree-meta");
       meta.append(badge(a.action), artifactOwnerBadge(a, "tree-owner"));
       card.classList.toggle("tree-context", Boolean(ownerFilter) && ownerLabel(a) !== ownerFilter);
@@ -323,7 +331,7 @@
       const meta = el("span", "", "change-meta");
       meta.append(el("small", a.type), badge(operation(change.operation)));
       card.append(top, meta);
-      card.onclick = () => select(a, true);
+      card.onclick = event => select(a,true,event);
       row.append(card, artifactOwnerBadge(a, "change-owner depth-label"));
       box.append(row);
     }
@@ -368,7 +376,7 @@
         if (node) {
           const link = el("button", artifact.name || artifact.key, "detail-tree-entry");
           link.type = "button";
-          link.onclick = () => navigateToArtifact(state.nodes.find(candidate => candidate.key === artifact.key) || node);
+          link.onclick = event => navigateToArtifact(state.nodes.find(candidate => candidate.key === artifact.key) || node,event);
           item.append(link);
         } else item.append(el("span", artifact.name || artifact.key));
         list.append(item);
