@@ -615,3 +615,21 @@ schema and requests remain SigV4-signed. An absent capability uses the original
 or unknown capabilities stop before writing; an unsuccessful write never
 falls back to another endpoint. Upgrade publisher IAM policies to authorize
 the operation paths when adopting this protocol.
+
+### Standard shared index
+
+A manifest with `DeploymentRegistry: true` uses Composer’s versioned shared index by default. The default project is the feature name (up to 38 characters) followed by `-discovery`, with stack prefix `shared`. The wizard materializes a disposable copy in the checkout's ignored .deploy directory. State, credentials, stack selection and teardown records use the named deployment as before.
+
+Use `StandardIndex` to preserve existing project and stack names or replace individual Lambda builds. Unspecified operations use the bundled executable. For example:
+
+```json
+"StandardIndex": {
+  "PulumiProject": "greeting-discovery",
+  "Stack": "shared",
+  "Builds": {
+    "publishArchive": {"Package": "./cmd/custom-publish", "Directory": "dist/custom-publish"}
+  }
+}
+```
+
+A custom executable can compose the Go middleware described in standardindex/README.md. Match the standardindex module version pinned in deploycli/go.mod. Specify the existing `DiscoveryStack` block instead for a completely custom Pulumi implementation.

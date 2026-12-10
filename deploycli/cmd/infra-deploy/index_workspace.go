@@ -53,6 +53,9 @@ func (cli deployCLI) indexReportCLI() deployCLI {
 	spec := cli.spec
 	spec.PulumiProject, spec.PulumiDir = spec.DiscoveryStack.PulumiProject, spec.DiscoveryStack.PulumiDir
 	spec.Feature = "Shared index"
+	if hints := spec.DiscoveryStack.standardAttachments; hints != nil {
+		spec.ArtifactAttachments = hints
+	}
 	spec.ArtifactFeaturePrefixes = nil
 	spec.ArtifactDescriptions = spec.DiscoveryStack.ArtifactDescriptions
 	return deployCLI{spec: spec}

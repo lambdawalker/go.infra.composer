@@ -4,6 +4,7 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"io/fs"
 	"os/exec"
 	"strconv"
 	"strings"
@@ -39,6 +40,9 @@ func (s *Session) LoadDeclarationSources(root, repository string) {
 			continue
 		}
 		scanDeclarations(file, data, func(kind, name string, line int) {
+			if name == "" {
+				return
+			}
 			key := kind + "::" + name
 			location := declarationURL(repository, revision, &reporting.Declaration{Path: file, Line: line})
 			if previous, ok := links[key]; ok && previous != location {
@@ -96,6 +100,11 @@ func scanDeclarations(file string, data []byte, record func(string, string, int)
 		if !ok {
 			return true
 		}
+		if fn.Sel.Name == "RegisterResource" {
+			if kind, ok := stringLiteral(call.Args[0]); ok {
+				record(kind, "", positions.Position(call.Pos()).Line)
+			}
+		}
 		pkg, ok := fn.X.(*ast.Ident)
 		if !ok || packages[pkg.Name] == "" {
 			return true
@@ -104,7 +113,11 @@ func scanDeclarations(file string, data []byte, record func(string, string, int)
 		if !ok || kind == "" {
 			return true
 		}
-		for _, name := range resourceNames(call.Args[1], tables) {
+		names := resourceNames(call.Args[1], tables)
+		if len(names) == 0 {
+			names = []string{""}
+		}
+		for _, name := range names {
 			record(packages[pkg.Name]+"/"+strings.ToLower(kind[:1])+kind[1:]+":"+kind, name, positions.Position(call.Pos()).Line)
 		}
 		return true
@@ -197,4 +210,32 @@ func resourceNames(expr ast.Expr, tables map[*ast.Object]ast.Expr) []string {
 		}
 	}
 	return names
+}
+
+// LoadStandardIndexSources keeps Composer declarations scoped to the index tab.
+func (s *Session) LoadStandardIndexSources(files fs.FS, revision string, hints map[string]string) {
+	links := map[string]string{}
+	entries, _ := fs.ReadDir(files, "stack")
+	for _, e := range entries {
+		if !strings.HasSuffix(e.Name(), ".go") || strings.HasSuffix(e.Name(), "_test.go") {
+			continue
+		}
+		file := "stack/" + e.Name()
+		data, err := fs.ReadFile(files, file)
+		if err != nil {
+			continue
+		}
+		scanDeclarations(file, data, func(kind, name string, line int) {
+			key := kind + "::" + name
+			dest := declarationURL("github.com/lambdawalker/go.infra.composer", revision, &reporting.Declaration{Path: "standardindex/" + file, Line: line})
+			if prev, ok := links[key]; ok && prev != dest {
+				dest = ""
+			}
+			links[key] = dest
+		})
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.standardIndexLinks = links
+	s.standardIndexAttachments = hints
 }
