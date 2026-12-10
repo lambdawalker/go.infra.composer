@@ -117,6 +117,8 @@
     const resources = new Map();
     const nodes = (inventory.artifacts || []).map((raw, id) => ({...raw, id, children:[], parentNode:null, action:view.reviewed ? "same" : operation(raw.action), symbol:symbolFor(raw.type || "")}));
     for (const a of nodes) resources.set(a.key, a);
+    const stack = view.indexSelected && nodes.find(a => a.component && a.type === "pulumi:pulumi:Stack");
+    if (stack && !state.nodes.some(previous => previous.key === stack.key)) state.expanded.add(stack.key);
 
     state.inventory = inventory;
     state.filterKey = null;
@@ -126,7 +128,7 @@
     for (const change of state.plan) if (!change.node) { // Some Pulumi plan entries are not managed artifacts in the report.
       const resource = change.resource, name = resource.split("::").at(-1);
       const type = resource.split("::").at(-2)?.split("$").at(-1) || "Resource";
-      const a = resources.get(resource) || {key:resource, name, type, id:nodes.length, parent:"", children:[], parentNode:null, owner:inventory.repository, feature:change.feature, description:purposeFor(type), presence:"unknown", action:operation(change.operation), symbol:symbolFor(type)};
+      const a = resources.get(resource) || {key:resource, name, type, id:nodes.length, parent:stack?.key || "", children:[], parentNode:null, owner:inventory.repository, feature:change.feature, description:purposeFor(type), presence:"unknown", action:operation(change.operation), symbol:symbolFor(type)};
       if (!resources.has(resource)) { nodes.push(a); resources.set(resource,a); }
       change.node = a;
     }

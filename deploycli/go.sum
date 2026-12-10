@@ -38,6 +38,8 @@ github.com/lambdawalker/go.infra.composer v0.0.0-20261209225722-092268e95826 h1:
 github.com/lambdawalker/go.infra.composer v0.0.0-20261209225722-092268e95826/go.mod h1:rUs6Et8eAaaUKYxSBJY6bahA7xlGZn2w5gymh6MBRZQ=
 github.com/lambdawalker/go.infra.composer v0.0.0-20261209233519-0d1327f93ec9 h1:MRv+u0xaKnIJzbGbMfq/6ohRc+BEIjWWuXnbld3XQ50=
 github.com/lambdawalker/go.infra.composer v0.0.0-20261209233519-0d1327f93ec9/go.mod h1:rUs6Et8eAaaUKYxSBJY6bahA7xlGZn2w5gymh6MBRZQ=
+github.com/lambdawalker/go.infra.composer v0.0.0-20261210014039-ec8d7ed33b8e h1:TA1+XPa3R2BpMy1MDALEnnRiEV4VchHvTQR6d1Qx5sY=
+github.com/lambdawalker/go.infra.composer v0.0.0-20261210014039-ec8d7ed33b8e/go.mod h1:rUs6Et8eAaaUKYxSBJY6bahA7xlGZn2w5gymh6MBRZQ=
 golang.org/x/sys v0.36.0 h1:KVRy2GtZBrk1cBYA7MKu5bEZFxQk4NIDV6RLVcC8o0k=
 golang.org/x/sys v0.36.0/go.mod h1:OgkHotnGiDImocRcuBABYBEXf8A9a87e/uXjp9XT3ks=
 gopkg.in/check.v1 v0.0.0-20161208181325-20d25e280405 h1:yhCVgyC4o1eVCa2tZl7eS0r+SDo693bJlVdllGtEeKM=

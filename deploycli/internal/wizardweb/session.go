@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/lambdawalker/go.infra.composer/deploycli/internal/indexreport"
 	"github.com/lambdawalker/go.infra.composer/reporting"
 )
 
@@ -592,6 +593,9 @@ func (s *Session) setInventory(report reporting.Report, source string) {
 			old.Account != report.Scope.Account || old.Region != report.Scope.Region || old.Backend != s.redact(report.Scope.Backend)) {
 		s.setDeploymentHistory(nil)
 		s.view.Drift = nil
+	}
+	if s.view.IndexSelected {
+		report = indexreport.Group(report)
 	}
 	attachments := reporting.ResolveAttachments(report.Artifacts, s.artifactAttachments)
 	items := make([]ArtifactView, 0, len(report.Artifacts))

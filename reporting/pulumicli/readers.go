@@ -64,7 +64,7 @@ func parentType(field, child, typ string) bool {
 	case "secretId", "secretArn":
 		return kind == "secret"
 	case "domainName":
-		return kind == "domainname" || kind == "domain"
+		return child != "aws:acm/certificate:Certificate" && (kind == "domainname" || kind == "domain")
 	}
 	return false
 }
