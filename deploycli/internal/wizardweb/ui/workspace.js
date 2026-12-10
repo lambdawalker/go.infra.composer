@@ -222,6 +222,15 @@
       link.setAttribute("aria-label", link.title);
       identity.append(link);
     }
+    if (a.declarationURL) {
+      const source = el("a", "GitHub ↗", "artifact-declaration-link");
+      source.href = a.declarationURL;
+      source.target = "_blank";
+      source.rel = "noopener noreferrer";
+      source.title = "Open the Pulumi declaration on GitHub (new tab)";
+      source.setAttribute("aria-label", source.title);
+      identity.append(source);
+    }
     box.append(identity, el("div", a.type || "Resource", "kind"), el("p", a.description || purposeFor(a.type || ""), "artifact-description"));
     const tags = el("div", "", "detail-actions"); tags.append(badge(a.action), artifactOwnerBadge(a, "depth-label")); box.append(tags);
     const dl = el("dl", "", "data-grid");

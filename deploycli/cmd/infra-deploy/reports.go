@@ -179,7 +179,7 @@ func (r *featureReport) readState(ctx context.Context) {
 		}
 		return
 	}
-	as, e := cli.ReadState(bytes.NewReader(b), time.Now().UTC())
+	as, e := cli.ReadStateWithProject(bytes.NewReader(b), time.Now().UTC(), filepath.ToSlash(r.cli.spec.PulumiDir))
 	clear(b)
 	if e != nil {
 		r.warn("state_invalid")

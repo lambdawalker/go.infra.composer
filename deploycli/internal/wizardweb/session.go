@@ -74,20 +74,21 @@ type PropertyChange struct {
 // ArtifactView contains only the safe identity and relationship fields used by
 // the workspace. Provider configuration and credentials never enter the page.
 type ArtifactView struct {
-	ConsoleURL   string   `json:"consoleURL,omitempty"`
-	Attachment   string   `json:"attachment,omitempty"`
-	IconVariant  string   `json:"iconVariant,omitempty"`
-	Key          string   `json:"key"`
-	Name         string   `json:"name"`
-	Type         string   `json:"type"`
-	Description  string   `json:"description,omitempty"`
-	Parent       string   `json:"parent,omitempty"`
-	Component    bool     `json:"component,omitempty"`
-	Dependencies []string `json:"dependencies,omitempty"`
-	Owner        string   `json:"owner,omitempty"`
-	Feature      string   `json:"feature,omitempty"`
-	Action       string   `json:"action,omitempty"`
-	Presence     string   `json:"presence"`
+	DeclarationURL string   `json:"declarationURL,omitempty"`
+	ConsoleURL     string   `json:"consoleURL,omitempty"`
+	Attachment     string   `json:"attachment,omitempty"`
+	IconVariant    string   `json:"iconVariant,omitempty"`
+	Key            string   `json:"key"`
+	Name           string   `json:"name"`
+	Type           string   `json:"type"`
+	Description    string   `json:"description,omitempty"`
+	Parent         string   `json:"parent,omitempty"`
+	Component      bool     `json:"component,omitempty"`
+	Dependencies   []string `json:"dependencies,omitempty"`
+	Owner          string   `json:"owner,omitempty"`
+	Feature        string   `json:"feature,omitempty"`
+	Action         string   `json:"action,omitempty"`
+	Presence       string   `json:"presence"`
 }
 
 type InventoryView struct {
@@ -610,8 +611,9 @@ func (s *Session) setInventory(report reporting.Report, source string) {
 			consoleURL = artifactConsoleURL(report.Scope.Region, a.Type, a.ProviderID)
 		}
 		items = append(items, ArtifactView{
-			ConsoleURL: consoleURL,
-			Key:        s.redact(a.Key), Name: s.redact(a.Name), Type: a.Type,
+			DeclarationURL: declarationURL(report.Scope.Repository, report.Metadata.Revision, a.Declaration),
+			ConsoleURL:     consoleURL,
+			Key:            s.redact(a.Key), Name: s.redact(a.Name), Type: a.Type,
 			Description: s.redact(a.Description),
 			IconVariant: s.artifactIconVariants[a.Name],
 			Attachment:  s.redact(attachments[a.Key]),
