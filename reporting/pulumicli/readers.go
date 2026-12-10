@@ -7,6 +7,10 @@ import (
 	"errors"
 	r "github.com/lambdawalker/go.infra.composer/reporting"
 	"io"
+	"io/fs"
+	"net/url"
+	"path"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -14,6 +18,10 @@ import (
 var ErrInvalidInput = errors.New("invalid Pulumi report input")
 
 type resource struct {
+	SourcePosition string `json:"sourcePosition"`
+	StackTrace     []struct {
+		SourcePosition string `json:"sourcePosition"`
+	} `json:"stackTrace"`
 	Custom  *bool                      `json:"custom"`
 	URN     string                     `json:"urn"`
 	ID      string                     `json:"id"`
@@ -72,6 +80,11 @@ func parentType(field, child, typ string) bool {
 // ReadState reads `pulumi stack export` JSON. State is recorded, never live evidence.
 // Only safe identity/relationship metadata and allowlisted recorded settings survive.
 func ReadState(rd io.Reader, at time.Time) ([]r.Artifact, error) {
+	return ReadStateWithProject(rd, at, "")
+}
+
+// ReadStateWithProject resolves recorded call sites relative to the repository.
+func ReadStateWithProject(rd io.Reader, at time.Time, projectDir string) ([]r.Artifact, error) {
 	var root struct {
 		Deployment struct {
 			Resources []resource `json:"resources"`
@@ -88,6 +101,13 @@ func ReadState(rd io.Reader, at time.Time) ([]r.Artifact, error) {
 	i := 0
 	for _, s := range root.Deployment.Resources {
 		if inventoryResource(s) {
+			as[i].Declaration = declaration(s.SourcePosition, projectDir)
+			for _, frame := range s.StackTrace {
+				if as[i].Declaration != nil {
+					break
+				}
+				as[i].Declaration = declaration(frame.SourcePosition, projectDir)
+			}
 			as[i].Configuration = r.NewStateConfiguration(s.Type, s.Outputs, at)
 			i++
 		}
@@ -417,4 +437,21 @@ func ReadRefresh(rd io.Reader, as []r.Artifact, at time.Time) ([]r.Artifact, err
 		out[i].Observation = r.Observation{Status: status, Source: "pulumi-refresh", ObservedAt: at, Reason: reason}
 	})
 	return out, e
+}
+
+func declaration(position, projectDir string) *r.Declaration {
+	if projectDir == "" || !fs.ValidPath(projectDir) {
+		return nil
+	}
+	u, err := url.Parse(position)
+	if err != nil || u.Scheme != "project" || u.Host != "" || u.User != nil || u.RawQuery != "" || !strings.HasPrefix(u.Path, "/") {
+		return nil
+	}
+	file := path.Join(projectDir, strings.TrimPrefix(u.Path, "/"))
+	lineText, _, _ := strings.Cut(u.Fragment, ",")
+	line, err := strconv.Atoi(lineText)
+	if err != nil || line < 1 || !fs.ValidPath(file) || file == "." || strings.ContainsAny(file, "\\:\r\n") {
+		return nil
+	}
+	return &r.Declaration{Path: file, Line: line}
 }
