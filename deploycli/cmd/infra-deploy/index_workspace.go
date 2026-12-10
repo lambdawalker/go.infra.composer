@@ -59,6 +59,11 @@ func (cli deployCLI) indexReportCLI() deployCLI {
 }
 
 func (cli deployCLI) indexWorkspace(root, deployment string) wizardweb.EnvironmentTarget {
+	if deployment == "" {
+		if home, err := os.UserHomeDir(); err == nil {
+			deployment = cli.spec.registeredProject(root, filepath.Join(home, ".infra-composer"), "")
+		}
+	}
 	central := cli.browserDataPath(root, deployment)
 	private := filepath.Join(central, "shared")
 	record, err := cli.savedSharedIndex(central, deployment)
