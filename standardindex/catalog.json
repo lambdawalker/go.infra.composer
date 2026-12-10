@@ -1,0 +1,53 @@
+{
+  "ArtifactAttachments": {
+    "role": "handler",
+    "certificateDNS": "domainCertificate",
+    "domainDNS": "domain",
+    "listDeploymentEnvironmentsRole": "listDeploymentEnvironments",
+    "beginDeploymentEnvironmentChangeRole": "beginDeploymentEnvironmentChange",
+    "publishDeploymentEnvironmentRole": "publishDeploymentEnvironment",
+    "retireDeploymentEnvironmentRole": "retireDeploymentEnvironment"
+  },
+  "DiscoveryStack": {
+    "ArtifactDescriptions": {
+      "directory": "Stores published environment IDs and revisions with their public API URLs for this deployment. Revision checks prevent stale updates. Clients read through the index API. Retirement removes a published entry.",
+      "api": "Exposes the shared environment directory over HTTPS. Public GET lists environments. Separate IAM-authorized POST routes reserve revisions and publish or retire entries.",
+      "apiLogs": "Keeps shared index API Gateway request IDs with routes and HTTP statuses plus integration errors for 7 days. Use request IDs to investigate failed Lambda invocations. Request and response bodies are excluded.",
+      "stage": "Publishes shared index routes on the default API stage with a 5 requests/second rate limit and burst limit of 10. Sends request status and integration errors to the API access log group.",
+      "listRoute": "GET /v1/environments routes exclusively to listDeploymentEnvironments. Public read access.",
+      "listPermission": "Allows API Gateway to invoke only listDeploymentEnvironments for GET /v1/environments on this API default stage.",
+      "domainCertificate": "Provides the ACM TLS certificate for the shared index HTTPS hostname. DNS validation proves control of that hostname. API Gateway uses the certificate to serve the directory securely.",
+      "certificateDNS": "Publishes the ACM DNS validation CNAME for the shared index hostname in the selected public zone. Retain it while the certificate is used so ACM can renew it.",
+      "domainCertificateValidation": "Waits for ACM to validate the shared index certificate through DNS before API Gateway binds the HTTPS hostname. This is a Pulumi readiness resource, not a separate AWS service.",
+      "domain": "Binds the shared index hostname to a regional API Gateway endpoint with its ACM certificate and TLS 1.2 policy. Clients use this hostname to discover environment URLs.",
+      "domainMapping": "Maps the shared index hostname to the HTTP API default stage. Serves the public directory and the separate IAM-authorized begin and publish and retire routes.",
+      "domainDNS": "Resolves the shared index hostname to the regional API Gateway target. Uses a CNAME in the selected public zone. Cloudflare proxying is disabled.",
+      "listDeploymentEnvironments": "List published environment IDs and revisions with their public API URLs. Returns the directory write protocol for deployment tools. This function has read-only DynamoDB access.",
+      "listDeploymentEnvironmentsRole": "Execution identity for listDeploymentEnvironments. Assumed only by this operation Lambda.",
+      "listDeploymentEnvironmentsPolicy": "Grants listDeploymentEnvironments Scan on the directory table and log stream writes on its own log group. Does not grant other DynamoDB actions.",
+      "listDeploymentEnvironmentsLogs": "Keeps listDeploymentEnvironments runtime and application logs for 7 days. Use these logs to investigate failures of the list operation.",
+      "listDeploymentEnvironmentsIntegration": "Invokes only listDeploymentEnvironments from its list route using the Lambda ARN and API Gateway proxy payload format 2.0.",
+      "beginDeploymentEnvironmentChange": "Reserve the next revision for an environment deployment or retirement. Keeps its last published URL available. Requires an IAM-authorized begin request.",
+      "beginDeploymentEnvironmentChangeRole": "Execution identity for beginDeploymentEnvironmentChange. Assumed only by this operation Lambda.",
+      "beginDeploymentEnvironmentChangePolicy": "Grants beginDeploymentEnvironmentChange UpdateItem on the directory table and log stream writes on its own log group. Does not grant other DynamoDB actions.",
+      "beginDeploymentEnvironmentChangeLogs": "Keeps beginDeploymentEnvironmentChange runtime and application logs for 7 days. Use these logs to investigate failures of the begin operation.",
+      "beginDeploymentEnvironmentChangeIntegration": "Invokes only beginDeploymentEnvironmentChange from its begin route using the Lambda ARN and API Gateway proxy payload format 2.0.",
+      "beginRoute": "POST /v1/environments/{environment}/changes/begin routes exclusively to beginDeploymentEnvironmentChange. AWS IAM authorization and SigV4 signing are required.",
+      "beginPermission": "Allows API Gateway to invoke only beginDeploymentEnvironmentChange for POST /v1/environments/{environment}/changes/begin on this API default stage.",
+      "publishDeploymentEnvironment": "Publish an environment API URL at its reserved revision. Rejects superseded revisions so stale deployments cannot overwrite newer entries. Requires an IAM-authorized publish request.",
+      "publishDeploymentEnvironmentRole": "Execution identity for publishDeploymentEnvironment. Assumed only by this operation Lambda.",
+      "publishDeploymentEnvironmentPolicy": "Grants publishDeploymentEnvironment UpdateItem on the directory table and log stream writes on its own log group. Does not grant other DynamoDB actions.",
+      "publishDeploymentEnvironmentLogs": "Keeps publishDeploymentEnvironment runtime and application logs for 7 days. Use these logs to investigate failures of the publish operation.",
+      "publishDeploymentEnvironmentIntegration": "Invokes only publishDeploymentEnvironment from its publish route using the Lambda ARN and API Gateway proxy payload format 2.0.",
+      "publishRoute": "POST /v1/environments/{environment}/changes/publish routes exclusively to publishDeploymentEnvironment. AWS IAM authorization and SigV4 signing are required.",
+      "publishPermission": "Allows API Gateway to invoke only publishDeploymentEnvironment for POST /v1/environments/{environment}/changes/publish on this API default stage.",
+      "retireDeploymentEnvironment": "Remove an environment from the published directory at its reserved revision. Retains its revision counter to reject stale requests. Requires an IAM-authorized retire request.",
+      "retireDeploymentEnvironmentRole": "Execution identity for retireDeploymentEnvironment. Assumed only by this operation Lambda.",
+      "retireDeploymentEnvironmentPolicy": "Grants retireDeploymentEnvironment UpdateItem on the directory table and log stream writes on its own log group. Does not grant other DynamoDB actions.",
+      "retireDeploymentEnvironmentLogs": "Keeps retireDeploymentEnvironment runtime and application logs for 7 days. Use these logs to investigate failures of the retire operation.",
+      "retireDeploymentEnvironmentIntegration": "Invokes only retireDeploymentEnvironment from its retire route using the Lambda ARN and API Gateway proxy payload format 2.0.",
+      "retireRoute": "POST /v1/environments/{environment}/changes/retire routes exclusively to retireDeploymentEnvironment. AWS IAM authorization and SigV4 signing are required.",
+      "retirePermission": "Allows API Gateway to invoke only retireDeploymentEnvironment for POST /v1/environments/{environment}/changes/retire on this API default stage."
+    }
+  }
+}
