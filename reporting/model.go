@@ -47,7 +47,13 @@ type Observation struct {
 	ObservedAt time.Time `json:"observedAt"`
 	Reason     Reason    `json:"reason,omitempty"`
 }
+type Declaration struct {
+	Path string `json:"path"`
+	Line int    `json:"line"`
+}
+
 type Artifact struct {
+	Declaration    *Declaration   `json:"declaration,omitempty"`
 	Key            string         `json:"key"`
 	Name           string         `json:"name,omitempty"`
 	Type           string         `json:"type,omitempty"`
