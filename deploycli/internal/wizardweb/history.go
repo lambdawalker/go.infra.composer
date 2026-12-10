@@ -54,7 +54,7 @@ func (s *Session) historyReport(id string) (reporting.Report, map[string]string,
 			if record.ID == id && record.Report.Scope.Environment == s.targetScope() {
 				report := record.Report
 				if s.view.IndexSelected {
-					report = indexreport.Group(report)
+					report = indexreport.Group(reporting.Normalize(report))
 				}
 				return report, s.artifactAttachments, true
 			}
