@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/lambdawalker/go.infra.composer/reporting"
 )
 
 func TestIndexGateRunsBeforeEnvironmentPreparation(t *testing.T) {
@@ -70,8 +72,13 @@ func TestIndexWorkspaceRestoresCentralRecordAndBlocksPartialSetup(t *testing.T) 
 	if _, _, _, err := cli.projectPaths(t.Context(), clone, name, false); err != nil {
 		t.Fatal(err)
 	}
-	target := cli.indexWorkspace(clone, name)
-	if !target.Index.Ready || target.Inventory.Scope.Stack != record.Stack {
+	saved := cli.indexWorkspace(root, name).Inventory
+	saved.Artifacts = []reporting.Artifact{{Key: "lambda", Name: "retireDeploymentEnvironment"}}
+	if err := reporting.SaveCache(reporting.CachePath(filepath.Join(central, "shared", "reports"), saved.Scope), saved); err != nil {
+		t.Fatal(err)
+	}
+	target := cli.indexWorkspace(clone, "") // Returning to actions uses the clone binding without an explicit project flag.
+	if !target.Index.Ready || target.Inventory.Scope.Stack != record.Stack || len(target.Inventory.Artifacts) != 1 || target.Inventory.Artifacts[0].Key != "lambda" {
 		t.Fatal("clone did not restore index")
 	}
 	found := false

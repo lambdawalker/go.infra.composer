@@ -416,7 +416,9 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 			selected = session.ConfigureEnvironments(selected, options, cli.spec.DiscoveryStack != nil, func(mode, name string) (wizardweb.EnvironmentTarget, error) {
 				return cli.resolveBrowserEnvironment(root, *project, mode, name)
 			})
-			cli.publishSavedInventory(session, root, *project, selected)
+			if !session.IndexSelected() {
+				cli.publishSavedInventory(session, root, *project, selected)
+			}
 			forceIndex := indexAction(*action)
 			if cli.hasSharedIndex() && !showActions && !cli.indexWorkspace(root, *project).Index.Ready {
 				forceIndex = true

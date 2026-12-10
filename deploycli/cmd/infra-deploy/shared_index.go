@@ -286,6 +286,9 @@ func (cli deployCLI) configureSharedIndex(ctx context.Context, root, deployment,
 	if action == "preview-index" {
 		operation = "preview"
 	}
+	if action == "report-index" {
+		ui.phase("prepare", "Generate shared index artifact report")
+	}
 	attempt = reportCLI.newFeatureReport(ctx, root, dir, record.Stack, private, private, Settings{Environment: "shared-index", Account: record.Account, Region: record.Region, Backend: record.Backend}, deployment, operation)
 	attempt.publish(ctx)
 	if action == "destroy-index" {
