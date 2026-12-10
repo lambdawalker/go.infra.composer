@@ -74,6 +74,7 @@ type PropertyChange struct {
 // ArtifactView contains only the safe identity and relationship fields used by
 // the workspace. Provider configuration and credentials never enter the page.
 type ArtifactView struct {
+	ConsoleURL   string   `json:"consoleURL,omitempty"`
 	Attachment   string   `json:"attachment,omitempty"`
 	IconVariant  string   `json:"iconVariant,omitempty"`
 	Key          string   `json:"key"`
@@ -604,8 +605,13 @@ func (s *Session) setInventory(report reporting.Report, source string) {
 		for _, key := range a.Dependencies {
 			dependencies = append(dependencies, s.redact(key))
 		}
+		consoleURL := ""
+		if s.redact(a.ProviderID) == a.ProviderID && a.Observation.Status != reporting.Absent && !a.Component {
+			consoleURL = artifactConsoleURL(report.Scope.Region, a.Type, a.ProviderID)
+		}
 		items = append(items, ArtifactView{
-			Key: s.redact(a.Key), Name: s.redact(a.Name), Type: a.Type,
+			ConsoleURL: consoleURL,
+			Key:        s.redact(a.Key), Name: s.redact(a.Name), Type: a.Type,
 			Description: s.redact(a.Description),
 			IconVariant: s.artifactIconVariants[a.Name],
 			Attachment:  s.redact(attachments[a.Key]),
