@@ -508,7 +508,16 @@ func (s *Session) protect(values ...string) {
 func (s *Session) Note(text string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	text = s.redact(strings.TrimSpace(text))
+	s.appendActivity(s.redact(strings.TrimSpace(text)))
+}
+
+func (s *Session) ProcessLine(line string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.appendActivity(s.sanitizeDiagnostic(line))
+}
+
+func (s *Session) appendActivity(text string) {
 	if text == "" {
 		return
 	}

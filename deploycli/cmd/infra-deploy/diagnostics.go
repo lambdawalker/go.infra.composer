@@ -76,6 +76,14 @@ func captureDiagnostics(ctx context.Context, c *exec.Cmd) func(error) {
 
 	// A child may inherit an output pipe after the command has exited.
 	c.WaitDelay = 2 * time.Second
+	browser.Note("Running " + label)
+	started := time.Now()
+	var streams []*processLines
+	attach := func(w io.Writer) io.Writer {
+		stream := &processLines{emit: browser.ProcessLine}
+		streams = append(streams, stream)
+		return io.MultiWriter(w, stream)
+	}
 	var stderr, stdout diagnosticTail
 	stderrWriter := c.Stderr
 	if stderrWriter == nil {
@@ -83,11 +91,55 @@ func captureDiagnostics(ctx context.Context, c *exec.Cmd) func(error) {
 	}
 	c.Stderr = io.MultiWriter(stderrWriter, &stderr)
 	if includeStdout && c.Stdout != nil {
-		c.Stdout = io.MultiWriter(c.Stdout, &stdout)
+		c.Stdout = attach(io.MultiWriter(c.Stdout, &stdout))
+		c.Stderr = attach(c.Stderr)
 	}
 	return func(err error) {
+		for _, stream := range streams {
+			stream.flush()
+		}
+		result := "Completed "
+		if err != nil {
+			result = "Failed "
+		}
+		browser.Note(result + label + " (" + time.Since(started).Round(time.Millisecond).String() + ")")
 		if err != nil && ctx.Err() == nil {
 			browser.CommandFailure(label, err, strings.TrimSpace(stdout.String()), strings.TrimSpace(stderr.String()))
 		}
 	}
+}
+
+// Each command pipe owns one writer. Keep fragments together for redaction,
+// and discard an oversized line in full.
+type processLines struct {
+	emit      func(string)
+	line      []byte
+	oversized bool
+}
+
+func (w *processLines) Write(p []byte) (int, error) {
+	size := len(p)
+	for len(p) > 0 {
+		part, rest, complete := bytes.Cut(p, []byte{'\n'})
+		if len(w.line)+len(part) > diagnosticTailLimit {
+			w.oversized = true
+		}
+		if !w.oversized {
+			w.line = append(w.line, part...)
+		}
+		if complete {
+			w.flush()
+		}
+		p = rest
+	}
+	return size, nil
+}
+func (w *processLines) flush() {
+	if w.oversized {
+		w.emit("[Long output line omitted]")
+	} else if len(w.line) > 0 {
+		w.emit(string(w.line))
+	}
+	w.line = w.line[:0]
+	w.oversized = false
 }
