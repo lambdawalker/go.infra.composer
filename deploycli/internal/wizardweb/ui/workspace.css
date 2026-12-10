@@ -561,3 +561,5 @@ body:has(#vault-lock:not([hidden])) .theme-control select { min-height:27px; bac
 
 .preview-workspace .artifact-console-link {margin-left:auto;flex:none;display:grid;place-items:center;width:26px;height:26px;color:var(--muted);border-radius:4px;text-decoration:none}
 .preview-workspace .artifact-console-link:hover,.preview-workspace .artifact-console-link:focus-visible {color:inherit;outline:1px solid currentColor}
+.preview-workspace .artifact-declaration-link {flex:none;align-self:flex-start;padding:4px;color:var(--muted);font-size:12px;text-decoration:none}
+.preview-workspace .artifact-declaration-link:hover,.preview-workspace .artifact-declaration-link:focus-visible {color:inherit;text-decoration:underline}
