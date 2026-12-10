@@ -155,6 +155,7 @@ type reply struct {
 }
 
 type Session struct {
+	declarationLinks     map[string]string
 	artifactAttachments  map[string]string
 	artifactIconVariants map[string]string
 	pendingDriftRun      uint64
@@ -619,8 +620,12 @@ func (s *Session) setInventory(report reporting.Report, source string) {
 		if s.redact(a.ProviderID) == a.ProviderID && a.Observation.Status != reporting.Absent && !a.Component {
 			consoleURL = artifactConsoleURL(report.Scope.Region, a.Type, a.ProviderID)
 		}
+		sourceURL := declarationURL(report.Scope.Repository, report.Metadata.Revision, a.Declaration)
+		if sourceURL == "" {
+			sourceURL = s.declarationLinks[a.Type+"::"+a.Name]
+		}
 		items = append(items, ArtifactView{
-			DeclarationURL: declarationURL(report.Scope.Repository, report.Metadata.Revision, a.Declaration),
+			DeclarationURL: sourceURL,
 			ConsoleURL:     consoleURL,
 			Key:            s.redact(a.Key), Name: s.redact(a.Name), Type: a.Type,
 			Description: s.redact(a.Description),

@@ -398,6 +398,9 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 			return registration.remove, nil
 		}
 		return wizardweb.Serve(ctx, cli.spec.Title, cli.spec.Repository, !*noOpen, register, func(ctx context.Context, session *wizardweb.Session, showActions bool) error {
+			if !showActions {
+				session.LoadDeclarationSources(root, cli.owner())
+			}
 			session.SetArtifactIconVariants(cli.spec.ArtifactIconVariants)
 			session.SetArtifactAttachments(cli.spec.ArtifactAttachments)
 			session.SetActionOptions(cli.wizardActionOptions(), "")
