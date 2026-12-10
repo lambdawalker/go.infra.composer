@@ -1061,7 +1061,7 @@
         for(const n of path){
           if(n!==path[0])selectedLabel.append(" › ");
           const crumb=document.createElement("button");crumb.type="button";crumb.textContent=n.name;
-          crumb.onclick=()=>onSelect(n.key);selectedLabel.append(crumb);
+          crumb.onclick=event=>onSelect(n.key,event);selectedLabel.append(crumb);
         }
         for(const n of new Set([...(changesOnly.checked?items.filter(n=>changeMarks.has(n.action)):[]),...path,...[...collapsed].map(k=>byKey.get(k)).filter(Boolean)])){
           const label=document.createElement("span");label.dataset.key=n.key;label.textContent=changesOnly.checked&&changeMarks.has(n.action)?changeMarks.get(n.action)+" "+n.action+" · "+n.name:n.name;
@@ -1225,7 +1225,7 @@
       if(gesture.mode==="box")applyBox(boxBounds(event.clientX,event.clientY));
       cancelGesture(gesture.mode==="box");
       if(gesture.mode==="orbit"&&!gesture.dragged){
-        const item=near(event.clientX,event.clientY);if(item?.meaning){inspected=item;showRelationships();}else if(item)onSelect(item.key);
+        const item=near(event.clientX,event.clientY);if(item?.meaning){inspected=item;showRelationships();}else if(item)onSelect(item.key,event);
       }
     });
     for(const type of ["pointercancel","lostpointercapture"])
