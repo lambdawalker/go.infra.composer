@@ -59,6 +59,9 @@ func (cli deployCLI) buildIndex(ctx context.Context, root string) ([][2]string, 
 			build := builds[key]
 			builder.spec.BuildPackage, builder.spec.BuildDir = build.Package, build.Directory
 			builder.spec.PrepareBuild = nil
+			if cli.spec.DiscoveryStack.standardBuilds[key] {
+				builder.spec.BuildWorkingDir = filepath.Dir(cli.spec.DiscoveryStack.PulumiDir)
+			}
 		}
 		archive, err := builder.build(ctx, root, false)
 		if err != nil {

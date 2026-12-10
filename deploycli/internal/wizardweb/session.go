@@ -155,25 +155,27 @@ type reply struct {
 }
 
 type Session struct {
-	declarationLinks     map[string]string
-	artifactAttachments  map[string]string
-	artifactIconVariants map[string]string
-	pendingDriftRun      uint64
-	instanceID           string
-	repository           string
-	vault                vaultSession
-	savedPasswords       map[string]map[string]bool
-	commonPasswords      map[string]bool
-	mu                   sync.Mutex
-	view                 view
-	response             chan reply
-	cancel               context.CancelFunc
-	close                context.CancelFunc
-	secrets              []string
-	commandFailures      []string
-	home                 chan struct{}
-	resolveEnvironment   func(string, string) (EnvironmentTarget, error)
-	history              []DeploymentHistoryRecord
+	standardIndexAttachments map[string]string
+	standardIndexLinks       map[string]string
+	declarationLinks         map[string]string
+	artifactAttachments      map[string]string
+	artifactIconVariants     map[string]string
+	pendingDriftRun          uint64
+	instanceID               string
+	repository               string
+	vault                    vaultSession
+	savedPasswords           map[string]map[string]bool
+	commonPasswords          map[string]bool
+	mu                       sync.Mutex
+	view                     view
+	response                 chan reply
+	cancel                   context.CancelFunc
+	close                    context.CancelFunc
+	secrets                  []string
+	commandFailures          []string
+	home                     chan struct{}
+	resolveEnvironment       func(string, string) (EnvironmentTarget, error)
+	history                  []DeploymentHistoryRecord
 }
 
 func newSession(title string, close context.CancelFunc) *Session {
@@ -609,7 +611,11 @@ func (s *Session) setInventory(report reporting.Report, source string) {
 	if s.view.IndexSelected {
 		report = indexreport.Group(report)
 	}
-	attachments := reporting.ResolveAttachments(report.Artifacts, s.artifactAttachments)
+	hints := s.artifactAttachments
+	if s.view.IndexSelected && s.standardIndexAttachments != nil {
+		hints = s.standardIndexAttachments
+	}
+	attachments := reporting.ResolveAttachments(report.Artifacts, hints)
 	items := make([]ArtifactView, 0, len(report.Artifacts))
 	for _, a := range report.Artifacts {
 		dependencies := make([]string, 0, len(a.Dependencies))
@@ -623,6 +629,12 @@ func (s *Session) setInventory(report reporting.Report, source string) {
 		sourceURL := declarationURL(report.Scope.Repository, report.Metadata.Revision, a.Declaration)
 		if sourceURL == "" {
 			sourceURL = s.declarationLinks[a.Type+"::"+a.Name]
+		}
+		if s.view.IndexSelected && s.standardIndexLinks != nil && !a.Component {
+			sourceURL = s.standardIndexLinks[a.Type+"::"+a.Name]
+			if sourceURL == "" {
+				sourceURL = s.standardIndexLinks[a.Type+"::"]
+			}
 		}
 		items = append(items, ArtifactView{
 			DeclarationURL: sourceURL,

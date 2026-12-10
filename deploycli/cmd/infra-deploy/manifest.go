@@ -50,6 +50,7 @@ type manifest struct {
 	LegacyComponentNames map[string]string
 	GitHub               githubSpec
 	Discovery            *discoverySpec
+	StandardIndex        *standardIndexSettings
 	DiscoveryStack       *discoveryStackSpec
 	inputPlan            []plannedInput
 
@@ -64,6 +65,8 @@ type githubSpec struct {
 }
 
 type discoveryStackSpec struct {
+	standardAttachments             map[string]string
+	standardBuilds                  map[string]bool
 	PulumiDir, PulumiProject, Stack string
 	ArtifactDescriptions            map[string]string
 	Builds                          map[string]lambdaBuildSpec
@@ -98,10 +101,18 @@ func readManifest(root string) (manifest, error) {
 	if err = d.Decode(new(any)); err != io.EOF {
 		return m, fmt.Errorf("deploy.json must contain one manifest")
 	}
+	if err = m.defaultIndex(); err != nil {
+		return m, err
+	}
 	if err = m.validate(); err != nil {
 		return m, err
 	}
 	if m.DiscoveryStack != nil {
+		if m.DiscoveryStack.standardBuilds != nil {
+			if err := installStandardIndex(root, *m.DiscoveryStack); err != nil {
+				return m, err
+			}
+		}
 		data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(m.DiscoveryStack.PulumiDir), "Pulumi.yaml"))
 		if err != nil {
 			return m, fmt.Errorf("read discovery Pulumi project: %w", err)

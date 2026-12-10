@@ -97,6 +97,9 @@ func (cli deployCLI) ownFeature(as []reporting.Artifact) []reporting.Artifact {
 			as[i].Description = cli.stateBucketDescription()
 			continue
 		}
+		if idx := cli.spec.DiscoveryStack; idx != nil && idx.standardBuilds != nil && cli.spec.Feature == "Shared index" {
+			as[i].Owner = "github.com/lambdawalker/go.infra.composer"
+		}
 		if description := cli.spec.ArtifactDescriptions[as[i].Name]; description != "" {
 			as[i].Description = description
 		}
