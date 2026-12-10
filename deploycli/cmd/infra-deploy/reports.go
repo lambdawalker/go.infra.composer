@@ -171,6 +171,7 @@ func (r *featureReport) publish(ctx context.Context) {
 	browser.Inventory(reporting.Normalize(report))
 }
 func (r *featureReport) readState(ctx context.Context) {
+	wizard(ctx).note("Reading Pulumi stack state for " + r.stack)
 	b, e := r.run(ctx, r.dir, "pulumi", "stack", "export", "--stack", r.stack)
 	if e != nil {
 		r.warn("state_read_failed")
@@ -188,6 +189,7 @@ func (r *featureReport) readState(ctx context.Context) {
 		}
 		return
 	}
+	wizard(ctx).detail("Resources read from stack state", fmt.Sprint(len(as)))
 	previous := r.report
 	r.report.Artifacts = r.cli.ownFeature(as)
 	// Retain planned actions and old identities only as unknown on replacements/removal.
@@ -256,10 +258,15 @@ func (r *featureReport) finish(ctx context.Context, runErr error, refresh bool) 
 		r.report.Metadata.Outcome = "incomplete"
 	}
 	r.report = reporting.Normalize(r.report)
+	wizard(ctx).note("Writing HTML, JSON and Markdown artifact reports")
+	for _, warning := range r.report.Warnings {
+		wizard(ctx).detail("Report warning", warning)
+	}
 	if e := r.saveBundle(ctx); e != nil {
 		return e
 	}
 	if r.report.Metadata.Operation != "preview" {
+		wizard(ctx).note("Saving inventory for the topology view")
 		if e := reporting.SaveCache(r.cache, r.report); e != nil {
 			return e
 		}
