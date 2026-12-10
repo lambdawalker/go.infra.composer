@@ -131,6 +131,12 @@ func Normalize(r Report) Report {
 			dependencies[a.Parent] = struct{}{}
 			a.Parent = ""
 		}
+		// A certificate and the endpoint using it can have the same hostname.
+		// Older state readers treated that match as an API Gateway parent.
+		if a.Type == "aws:acm/certificate:Certificate" && declaredParent(*a) == "" &&
+			awsKind(byKey[a.Parent].Type) == "apigatewayv2:domainname" {
+			a.Parent = ""
+		}
 		a.Dependencies = slices.Sorted(maps.Keys(dependencies))
 		group := byKey[a.LogDestination]
 		if !logWriter(*a) || group.Component || awsKind(group.Type) != "cloudwatch:loggroup" {
