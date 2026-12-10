@@ -11,6 +11,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/lambdawalker/go.infra.composer/deploycli/internal/indexreport"
 	"github.com/lambdawalker/go.infra.composer/deploycli/internal/wizardweb"
 	"github.com/lambdawalker/go.infra.composer/reporting"
 )
@@ -165,7 +166,11 @@ func (r *featureReport) recordDeploymentHistory(ctx context.Context) {
 }
 
 func (r *featureReport) saveBundle(ctx context.Context) error {
-	if err := writeFeatureBundle(r.output, r.report, r.cli.spec.ArtifactAttachments); err != nil {
+	report := r.report
+	if r.cli.hasSharedIndex() && report.Scope.Project == r.cli.spec.DiscoveryStack.PulumiProject {
+		report = indexreport.Group(report)
+	}
+	if err := writeFeatureBundle(r.output, report, r.cli.spec.ArtifactAttachments); err != nil {
 		return err
 	}
 	r.recordDeploymentHistory(ctx)

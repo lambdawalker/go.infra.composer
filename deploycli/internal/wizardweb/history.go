@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/lambdawalker/go.infra.composer/deploycli/internal/indexreport"
 	"github.com/lambdawalker/go.infra.composer/reporting"
 )
 
@@ -51,7 +52,11 @@ func (s *Session) historyReport(id string) (reporting.Report, map[string]string,
 	if !s.vaultLocked() {
 		for _, record := range s.history {
 			if record.ID == id && record.Report.Scope.Environment == s.targetScope() {
-				return record.Report, s.artifactAttachments, true
+				report := record.Report
+				if s.view.IndexSelected {
+					report = indexreport.Group(report)
+				}
+				return report, s.artifactAttachments, true
 			}
 		}
 	}
