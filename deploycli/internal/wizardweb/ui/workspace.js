@@ -211,6 +211,15 @@
     glyph.append(artifactIcon(a));
     names.append(el("div", a.name || a.key, "detail-name"), el("span", a.component ? "Component group" : typeLabelFor(a.type || ""), "resource-type"));
     identity.append(glyph, names);
+    if (a.consoleURL) {
+      const link = el("a", "↗", "artifact-console-link");
+      link.href = a.consoleURL;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.title = "Open " + (a.name || "artifact") + " in AWS Console (new tab)";
+      link.setAttribute("aria-label", link.title);
+      identity.append(link);
+    }
     box.append(identity, el("div", a.type || "Resource", "kind"), el("p", a.description || purposeFor(a.type || ""), "artifact-description"));
     const tags = el("div", "", "detail-actions"); tags.append(badge(a.action), artifactOwnerBadge(a, "depth-label")); box.append(tags);
     const dl = el("dl", "", "data-grid");
