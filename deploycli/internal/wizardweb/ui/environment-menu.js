@@ -172,6 +172,7 @@
 
   tabs.addEventListener("click", async event => {
     const tab = event.target.closest(".environment-tab");
+    if (tab) window.closeGlobalReport?.();
     if (!tab || !selectable(view) || (tab.dataset.index === "true" ? view.indexSelected : (!view.indexSelected && tab.textContent === view.environment))) return;
     pauseCountdown();
     try {
@@ -185,6 +186,7 @@
 
   window.renderEnvironmentMenu = state => {
     view = state;
+    window.updateGlobalReport?.(state);
     menu.hidden = !state;
     const available = Boolean(selectable(state));
     toggle.disabled = !available;

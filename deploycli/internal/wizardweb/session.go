@@ -155,6 +155,7 @@ type reply struct {
 }
 
 type Session struct {
+	reportReader             ReportReader
 	standardIndexAttachments map[string]string
 	standardIndexLinks       map[string]string
 	declarationLinks         map[string]string

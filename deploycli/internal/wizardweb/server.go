@@ -194,7 +194,7 @@ func (s *Session) handler(host, key string) http.Handler {
 			if r.URL.Path == "/" || r.URL.Path == "/favicon.svg" || r.URL.Path == "/wizard.css" || r.URL.Path == "/wizard.js" ||
 				r.URL.Path == "/preview-review.js" || r.URL.Path == "/artifact-dependencies.js" ||
 				r.URL.Path == "/workspace.css" || r.URL.Path == "/workspace.js" || r.URL.Path == "/deployment-history.js" ||
-				r.URL.Path == "/environment-menu.js" ||
+				r.URL.Path == "/environment-menu.js" || r.URL.Path == "/global-report.js" ||
 				r.URL.Path == "/material-lab.html" || r.URL.Path == "/material-lab.js" || r.URL.Path == "/material-lab.css" {
 				if r.URL.Path == "/" {
 					http.ServeContent(w, r, "index.html", time.Time{}, bytes.NewReader(index.Bytes()))
@@ -211,6 +211,8 @@ func (s *Session) handler(host, key string) http.Handler {
 			return
 		}
 		switch {
+		case r.Method == http.MethodGet && r.URL.Path == "/api/global-report":
+			s.globalReport(w, r)
 		case (r.Method == http.MethodGet || r.Method == http.MethodPost) && r.URL.Path == "/api/topology-preferences":
 			s.topologyPreferences(w, r)
 		case r.Method == http.MethodGet && r.URL.Path == "/api/deployment-history/report":
