@@ -25,6 +25,10 @@ const (
 // deploymentHistory reads the latest finished deployment report of each outcome.
 // The exact scope comes from verified saved settings or the active deployment.
 func deploymentHistory(local string, scope reporting.Scope) []wizardweb.DeploymentHistoryRecord {
+	return readDeploymentHistory(local, scope, false)
+}
+
+func readDeploymentHistory(local string, scope reporting.Scope, includeLastApply bool) []wizardweb.DeploymentHistoryRecord {
 	if scope.Account == "" || scope.Region == "" || scope.Backend == "" || scope.Stack == "" ||
 		!pattern(`^[a-z][a-z0-9-]{0,30}$`, scope.Environment) {
 		return nil
@@ -55,7 +59,7 @@ func deploymentHistory(local string, scope reporting.Scope) []wizardweb.Deployme
 	if err != nil {
 		return nil
 	}
-	var success, failure *wizardweb.DeploymentHistoryRecord
+	var success, failure, lastApply, cancelled *wizardweb.DeploymentHistoryRecord
 	for _, entry := range slices.Backward(entries) {
 		id := entry.Name()
 		if !entry.IsDir() {
@@ -73,7 +77,18 @@ func deploymentHistory(local string, scope reporting.Scope) []wizardweb.Deployme
 			report.Scope != scope || report.Metadata.Operation != "deploy" || report.Metadata.FinishedAt.IsZero() {
 			continue
 		}
+		if includeLastApply && lastApply == nil {
+			record := historyRecord(environment, id, report)
+			if record.ApplyStatus == "succeeded" {
+				lastApply = &record
+			}
+		}
 		switch report.Metadata.Outcome {
+		case "cancelled":
+			if includeLastApply && cancelled == nil {
+				record := historyRecord(environment, id, report)
+				cancelled = &record
+			}
 		case "succeeded", "incomplete":
 			if success == nil {
 				record := historyRecord(environment, id, report)
@@ -85,12 +100,12 @@ func deploymentHistory(local string, scope reporting.Scope) []wizardweb.Deployme
 				failure = &record
 			}
 		}
-		if success != nil && failure != nil {
+		if success != nil && failure != nil && (!includeLastApply || lastApply != nil) {
 			break
 		}
 	}
 	var history []wizardweb.DeploymentHistoryRecord
-	for _, record := range []*wizardweb.DeploymentHistoryRecord{success, failure} {
+	for _, record := range []*wizardweb.DeploymentHistoryRecord{success, failure, lastApply, cancelled} {
 		if record != nil {
 			history = append(history, *record)
 		}

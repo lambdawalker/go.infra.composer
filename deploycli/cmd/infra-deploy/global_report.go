@@ -17,14 +17,43 @@ import (
 	"github.com/lambdawalker/go.infra.composer/reporting"
 )
 
-func recordedArtifacts(private string, scope reporting.Scope) *int {
+type healthObservation struct {
+	URL, Method string
+	Expected    int
+	Passed      bool
+	At          time.Time
+}
+
+func addRecordedStatus(row *wizardweb.StackStatus, dir, private string, scope reporting.Scope) {
+	for _, entry := range readDeploymentHistory(dir, scope, true) {
+		e := entry.DeploymentHistoryEntry
+		if row.Attempt == nil || e.FinishedAt.After(row.Attempt.FinishedAt) {
+			row.Attempt = &e
+			row.AttemptPublication = ""
+			for _, w := range entry.Report.Warnings {
+				switch w {
+				case "discovery_publication_skipped":
+					row.AttemptPublication = "Publication skipped"
+				case "discovery_publication_failed":
+					row.AttemptPublication = "Publication failed"
+				}
+			}
+		}
+		if e.ApplyStatus == "succeeded" && (row.Changes == nil || e.FinishedAt.After(row.Changes.FinishedAt)) {
+			row.Changes = &e
+		}
+	}
+	if row.Attempt != nil && row.Attempt.Outcome == "failed" {
+		row.Attention = true
+	}
+
 	path := reporting.CachePath(filepath.Join(private, "reports"), scope)
 	report, err := reporting.LoadCache(path, scope)
 	if err != nil {
-		return nil
+		return
 	}
 	count := len(report.Artifacts)
-	return &count
+	row.ArtifactCount = &count
 }
 
 func (cli deployCLI) globalReport(ctx context.Context, root, project, live string) ([]wizardweb.StackStatus, error) {
@@ -55,6 +84,7 @@ func (cli deployCLI) globalReport(ctx context.Context, root, project, live strin
 		var idx sharedIndexRecord
 		published := map[string]int64{}
 		checked := false
+		directoryAt := ""
 		if d.IndexProject != "" {
 			r := row
 			r.Name = "Shared index"
@@ -62,25 +92,32 @@ func (cli deployCLI) globalReport(ctx context.Context, root, project, live strin
 			if readDeploymentJSON(filepath.Join(dir, "shared", "index.json"), &idx) == nil && idx.Deployment == d.Name {
 				r.Stack = idx.Stack
 				r.Region = idx.Region
-				r.ArtifactCount = recordedArtifacts(filepath.Join(dir, "shared"), reporting.Scope{Repository: "github.com/" + d.Repository, Project: idx.PulumiProject, Environment: "shared-index", Account: idx.Account, Region: idx.Region, Backend: idx.Backend, Stack: idx.Stack})
+				if (discoveryTarget{URL: idx.URL, Region: idx.Region}).validate() == nil {
+					r.EndpointURL = idx.URL
+				}
+				addRecordedStatus(&r, filepath.Join(dir, "shared"), filepath.Join(dir, "shared"), reporting.Scope{Repository: "github.com/" + d.Repository, Project: idx.PulumiProject, Environment: "shared-index", Account: idx.Account, Region: idx.Region, Backend: idx.Backend, Stack: idx.Stack})
 				if !idx.AppliedAt.IsZero() {
 					r.Apply = "Applied"
 				}
 				if !idx.CheckedAt.IsZero() {
 					r.Health = idx.Status
 					r.Checked = idx.CheckedAt.Format(time.RFC3339)
-					r.Attention = idx.Status == "failed"
+					r.EndpointChecked = r.Checked
+					r.Attention = r.Attention || idx.Status == "failed"
 				}
 				if live != "" && (discoveryTarget{URL: idx.URL, Region: idx.Region}).validate() == nil {
 					directory, err := reportDirectory(ctx, idx.URL)
 					r.Checked = time.Now().UTC().Format(time.RFC3339)
+					directoryAt = r.Checked
+					r.EndpointChecked = r.Checked
+					r.DiscoveryChecked = r.Checked
 					if err != nil {
 						r.Health = "Unable to verify directory"
 						r.Attention = true
 					} else {
 						checked = true
 						r.Health = "Directory valid"
-						r.Attention = false
+						r.Attention = r.Attempt != nil && r.Attempt.Outcome == "failed"
 						r.Publication = fmt.Sprintf("%d environments", len(directory.Environments))
 						if len(directory.Environments) == 1 {
 							r.Publication = "1 environment"
@@ -106,33 +143,68 @@ func (cli deployCLI) globalReport(ctx context.Context, root, project, live strin
 				r.Apply = "Applied"
 				r.Stack = receipt.Stack
 				r.Region = receipt.Region
-				r.ArtifactCount = recordedArtifacts(private, reporting.Scope{Repository: "github.com/" + d.Repository, Project: d.PulumiProject, Environment: r.Name, Account: receipt.Account, Region: receipt.Region, Backend: receipt.Backend, Stack: receipt.Stack})
+				addRecordedStatus(&r, dir, private, reporting.Scope{Repository: "github.com/" + d.Repository, Project: d.PulumiProject, Environment: r.Name, Account: receipt.Account, Region: receipt.Region, Backend: receipt.Backend, Stack: receipt.Stack})
+			} else {
+				var target Settings
+				if readDeploymentJSON(filepath.Join(private, "settings.json"), &target) == nil && target.Version == 1 && target.Environment == r.Name {
+					r.Region = target.Region
+					r.Stack = deploymentSlug(d.Name) + "-" + r.Name
+					addRecordedStatus(&r, dir, private, reporting.Scope{Repository: "github.com/" + d.Repository, Project: d.PulumiProject, Environment: r.Name, Account: target.Account, Region: target.Region, Backend: target.Backend, Stack: r.Stack})
+				}
+			}
+			var publication struct {
+				Revision int64
+				At       time.Time
+			}
+			if readDeploymentJSON(filepath.Join(private, "published-revision.json"), &publication) == nil && publication.Revision > 0 {
+				r.Publication = fmt.Sprintf("Published · revision %d", publication.Revision)
+				r.DiscoveryChecked = publication.At.UTC().Format(time.RFC3339)
+			}
+			if directoryAt != "" && !checked {
+				r.Attention = true
 			}
 			if checked {
 				if rev, ok := published[r.Name]; ok {
 					r.Publication = fmt.Sprintf("Published · revision %d", rev)
 				} else {
 					r.Publication = "Unpublished"
-					r.Attention = r.Apply == "Applied"
+					r.Attention = r.Attention || r.Apply == "Applied"
 				}
-				r.Checked = time.Now().UTC().Format(time.RFC3339)
+				r.Checked = directoryAt
+				r.DiscoveryChecked = directoryAt
 			}
 			probe := cli.spec.Discovery
 			if probe == nil {
 				probe = cli.spec.HealthCheck
 			}
-			if live != "" && probe != nil && d.Repository == strings.ToLower(cli.spec.Repository) && probe.ProbeMethod == http.MethodGet {
+			if probe != nil && d.Repository == strings.ToLower(cli.spec.Repository) && probe.ProbeMethod == http.MethodGet {
 				if raw, err := os.ReadFile(filepath.Join(private, "outputs.json")); err == nil {
 					if conf, err := probe.fromOutputs(raw); err == nil {
 						r.Probe = "GET " + probe.ProbePath + fmt.Sprintf(" · expected HTTP %d", probe.ProbeStatus)
-						code, err := reportGet(ctx, strings.TrimRight(conf.APIURL, "/")+probe.ProbePath, nil)
-						r.Checked = time.Now().UTC().Format(time.RFC3339)
-						if err != nil {
-							r.Health = "Unable to check"
-							r.Attention = true
-						} else {
-							r.Health = fmt.Sprintf("HTTP %d", code)
-							r.Attention = r.Attention || code != probe.ProbeStatus
+						r.EndpointURL = strings.TrimRight(conf.APIURL, "/") + probe.ProbePath
+						var observation healthObservation
+						if readDeploymentJSON(filepath.Join(private, "endpoint-check.json"), &observation) == nil && observation.URL == r.EndpointURL && observation.Method == probe.ProbeMethod && observation.Expected == probe.ProbeStatus && !observation.At.IsZero() {
+							r.EndpointChecked = observation.At.UTC().Format(time.RFC3339)
+							if observation.Passed {
+								r.Health = fmt.Sprintf("HTTP %d", probe.ProbeStatus)
+							} else {
+								r.Health = "Readiness failed"
+								if live == "" {
+									r.Attention = true
+								}
+							}
+						}
+						if live != "" {
+							code, err := reportGet(ctx, r.EndpointURL, nil)
+							r.Checked = time.Now().UTC().Format(time.RFC3339)
+							r.EndpointChecked = r.Checked
+							if err != nil {
+								r.Health = "Unable to check"
+								r.Attention = true
+							} else {
+								r.Health = fmt.Sprintf("HTTP %d", code)
+								r.Attention = r.Attention || code != probe.ProbeStatus
+							}
 						}
 					}
 				}
