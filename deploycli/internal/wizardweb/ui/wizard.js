@@ -528,6 +528,7 @@ function renderActions(container, prompt) {
   });
   const targetHint = node("p", "Use the main menu to create or open an environment first.", "standby-note");
   targetHint.id = "action-target-hint";
+  targetHint.hidden = true;
   form.append(targetHint, grid);
   addSubmit(form);
   form.addEventListener("change", () => updateActionTarget(current));
@@ -544,7 +545,7 @@ function updateActionTarget(view) {
   const submit = get("wizard-continue");
   if (!submit) return;
   const selection = submit.form?.querySelector('input[name="action"]:checked');
-  const needsTarget = !view.environment && !projectActions.has(selection?.value);
+  const needsTarget = Boolean(selection) && !view.environment && !projectActions.has(selection.value);
   submit.disabled = needsTarget || !selection || answeringPrompt === view.prompt.id;
   get("action-target-hint").hidden = !needsTarget;
 }
