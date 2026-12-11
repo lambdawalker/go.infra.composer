@@ -8,7 +8,7 @@ require (
 	github.com/aws/aws-sdk-go-v2/credentials v1.17.62
 	github.com/charmbracelet/x/term v0.2.2
 	github.com/lambdawalker/go.infra.composer v0.0.0-20261210100019-d39c39f928a0
-	github.com/lambdawalker/go.infra.composer/standardindex v0.0.0-20261210230109-50a6fe5cf37a
+	github.com/lambdawalker/go.infra.composer/standardindex v0.0.0-20261211043627-a72e251fc91b
 	golang.org/x/sys v0.49.0
 	gopkg.in/yaml.v3 v3.0.1
 )

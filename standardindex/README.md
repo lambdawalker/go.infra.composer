@@ -33,3 +33,7 @@ func main() {
     lambda.StartHandler(indexapi.Publish(indexruntime.Store(), addRequestID))
 }
 ```
+
+## Reusing the API custom domain
+
+A client Pulumi stack can import `github.com/lambdawalker/go.infra.composer/standardindex/customdomain` independently of the directory stack. Call `customdomain.ReadSettings` with the stack configuration. When a provider is configured, call `customdomain.Attach(ctx, settings, api, stage, customdomain.Metadata{})` and export the returned HTTPS endpoint. With no provider configured, use the API Gateway endpoint. The helper registers one custom domain per stack using the existing Pulumi logical names. Optional metadata supplies certificate tags, domain tags and Cloudflare comments for the certificate and endpoint DNS records.

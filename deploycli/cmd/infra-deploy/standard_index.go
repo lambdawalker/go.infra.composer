@@ -14,7 +14,7 @@ import (
 )
 
 // This is the source revision of the embedded Go module, also used for permalinks.
-const standardIndexRevision = "50a6fe5cf37a0a7adfefffd2acccd30665b0fafc"
+const standardIndexRevision = "a72e251fc91b99ab9f29dfd48370fad3df4502d2"
 
 type standardIndexSettings struct {
 	PulumiProject string
