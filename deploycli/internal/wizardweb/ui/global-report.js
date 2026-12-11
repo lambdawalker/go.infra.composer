@@ -76,7 +76,7 @@
     for (const r of issues) {
       const b = element("button",r.Deployment + " / " + r.Name + " — " + r.Health + " · " + r.Publication);
       b.className = "report-issue";
-      b.onclick = () => {selected = key(r); render(); content.querySelector(".report-details")?.scrollIntoView({block:"nearest"});};
+      b.onclick = () => {selected = key(r); render(); content.querySelector(".report-selected")?.scrollIntoView({block:"nearest"});};
       content.append(b);
     }
     content.append(element("h2","All stacks"));
@@ -99,12 +99,9 @@
       const head = table.createTHead().insertRow();
       for (const col of ["Stack","Last recorded apply","Endpoint health","Discovery","Last checked"]) head.append(element("th",col));
       for (const r of groups.get(title)) {
-        const tr = table.insertRow(), toggle = element("button",r.Name);
-        toggle.className = "report-stack";
-        tr.classList.toggle("report-selected",selected === key(r));
-        toggle.setAttribute("aria-expanded",String(selected === key(r)));
-        toggle.onclick = () => {selected = selected === key(r) ? "" : key(r); render();};
-        tr.insertCell().append(toggle);
+        const tr = table.insertRow();
+        tr.classList.toggle("report-selected", selected === key(r));
+        tr.insertCell().append(element("strong",r.Name));
         for (const value of [r.Apply,r.Health,r.Publication]) {
           const status = element("span", value);
           const expected = r.Probe?.match(/expected HTTP (\d+)/)?.[1];
@@ -117,7 +114,6 @@
         const stamp = tr.insertCell();
         stamp.className = "report-stamp";
         stamp.textContent = r.Checked ? new Date(r.Checked).toLocaleString() : "—";
-        if (selected !== key(r)) continue;
         const details = table.insertRow().insertCell();
         details.colSpan = 5; details.className = "report-details";
         details.append(element("p","Pulumi stack · " + (r.Stack || "Unrecorded")));
@@ -127,14 +123,32 @@
           output.onclick = () => { close(); get("console-tab").click(); };
           details.append(output);
         }
-        if (r.Current && state?.prompt?.kind === "actions") {
-          const b = element("button","Open stack");
-          b.onclick = async () => {
-            const index = r.Name === "Shared index";
-            const res = await post("/api/environment",{id:state.prompt.id,mode:index ? "index" : "open",name:index ? "" : r.Name});
-            if (res.ok) { close(); await refresh(); } else get("global-time").textContent = "Unable to open stack.";
-          };
-          details.append(b);
+        if (r.Current) {
+          const active = () => state?.indexSelected ? r.Name === "Shared index" : state?.environment === r.Name;
+          const canSwitch = state?.prompt?.kind === "actions" || ["complete","failed","cancelled"].includes(state?.status);
+          if (active() || canSwitch) {
+            const navigate = async topology => {
+              try {
+                if (!active()) {
+                  const index = r.Name === "Shared index";
+                  const res = await post("/api/environment", {id:state.prompt?.id ?? state.revision, mode:index ? "index" : "open", name:index ? "" : r.Name});
+                  if (!res.ok) throw new Error();
+                  await refresh();
+                  if (!active()) throw new Error();
+                }
+                close();
+                if (topology) get("topology-tab").click();
+              } catch {
+                get("global-time").textContent = "Unable to open " + r.Name + ".";
+              }
+            };
+            for (const [label,topology] of [["View topology",true],["Open stack",false]]) {
+              const action = element("button",label);
+              action.setAttribute("aria-label",label + " · " + r.Name);
+              action.onclick = () => navigate(topology);
+              details.append(action);
+            }
+          }
         }
       }
     }
@@ -146,6 +160,7 @@
   scope.onchange = render;
   get("global-download").onclick = () => {
     const copy = content.cloneNode(true);
+    copy.querySelectorAll(".report-details button").forEach(button => button.remove());
     for (const b of copy.querySelectorAll("button")) b.replaceWith(document.createTextNode(b.textContent === "Open stack" ? "" : b.textContent));
     const doc = document.implementation.createHTMLDocument("Global report");
     doc.body.append(element("h1","Global report"),element("p",(scope.value || "All registered deployments") + " · " + new Date().toLocaleString()),copy);

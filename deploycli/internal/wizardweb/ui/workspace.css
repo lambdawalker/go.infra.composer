@@ -598,9 +598,6 @@ body.global-report-open :is(#preview-workspace,#wizard,#action-bar){display:none
 #global-report .report-group table{min-width:650px}
 #global-report .report-group th{background:var(--chrome);color:var(--muted);font-weight:500;font-size:12px}
 #global-report .report-group :is(th,td){padding:10px 16px}
-.report-stack{display:inline-flex;align-items:center;gap:10px;padding:2px 0;color:var(--text);background:transparent;border:0;font:inherit;font-weight:600}
-.report-stack::before{content:"";width:6px;height:6px;border:solid var(--muted);border-width:1.5px 1.5px 0 0;transform:rotate(45deg)}
-.report-stack[aria-expanded=true]::before{transform:rotate(135deg)}
 .report-selected{background:var(--selected);outline:1px solid var(--focus);outline-offset:-1px}
 .report-stamp,.report-status.unknown{color:var(--muted)}
 .report-status{display:inline-flex;align-items:center;gap:7px}
