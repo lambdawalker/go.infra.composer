@@ -36,8 +36,9 @@
         </div>
       </div>
       <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#ws-layers"></use></svg></span>
-      <button class="environment-tab" type="button" id="global-tab" hidden>Global report</button>
-      <nav id="environment-tabs" class="environment-tabs" aria-label="Open environments" hidden></nav>
+      <nav id="environment-tabs" class="environment-tabs" aria-label="Workspace tabs" hidden>
+        <button class="environment-tab" type="button" id="global-tab" aria-controls="global-report" hidden>Global report</button>
+      </nav>
     </div>
     <div class="topbar-controls">
       {{if .Repository}}<a class="repository-link" href="https://github.com/{{.Repository}}" target="_blank" rel="noopener noreferrer" title="Open /{{.Repository}} on GitHub">/{{.Repository}}</a>{{end}}

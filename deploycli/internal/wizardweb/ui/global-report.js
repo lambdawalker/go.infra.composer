@@ -13,7 +13,7 @@
     generation++;
     panel.hidden = true;
     document.body.classList.remove("global-report-open");
-    get("global-tab").removeAttribute("aria-current");
+    get("environment-tabs").dispatchEvent(new Event("report-visibility"));
   }
   window.closeGlobalReport = close;
   window.updateGlobalReport = view => {
@@ -61,7 +61,7 @@
     if (!state) return;
     panel.hidden = false;
     document.body.classList.add("global-report-open");
-    get("global-tab").setAttribute("aria-current","true");
+    get("environment-tabs").dispatchEvent(new Event("report-visibility"));
     if (live || !rows.length) load(live); else render();
   }
   function visible() {return rows.filter(row => !scope.value || scope.value === row.Deployment);}
