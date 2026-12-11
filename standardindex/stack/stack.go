@@ -2,6 +2,8 @@
 package stack
 
 import (
+	"github.com/lambdawalker/go.infra.composer/standardindex/customdomain"
+
 	"fmt"
 
 	"github.com/pulumi/pulumi-aws/sdk/v7/go/aws/apigatewayv2"
@@ -16,7 +18,7 @@ import (
 func Run(ctx *pulumi.Context) error {
 	const index = true
 	c := config.New(ctx, "")
-	domain, err := readDomain(c)
+	domain, err := customdomain.ReadSettings(c)
 	if err != nil {
 		return err
 	}
@@ -43,7 +45,7 @@ func Run(ctx *pulumi.Context) error {
 	}
 	endpoint := api.ApiEndpoint
 	if domain.Provider != "" {
-		endpoint, err = customDomain(ctx, domain, api, stage, index)
+		endpoint, err = customdomain.Attach(ctx, domain, api, stage, customdomain.Metadata{CertificateTags: indexTags(index, "domainCertificate"), DomainTags: indexTags(index, "domain"), DNSComments: indexDNSComments})
 		if err != nil {
 			return fmt.Errorf("configure domain: %w", err)
 		}

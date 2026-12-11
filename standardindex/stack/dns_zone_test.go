@@ -1,6 +1,8 @@
 package stack
 
 import (
+	"github.com/lambdawalker/go.infra.composer/standardindex/customdomain"
+
 	"errors"
 	"fmt"
 	"reflect"
@@ -33,7 +35,7 @@ func (m *zoneCloud) Call(a pulumi.MockCallArgs) (resource.PropertyMap, error) {
 		m.calls[len(m.calls)-1] += " " + name
 		zones := []any{}
 		for _, z := range m.zones {
-			if dnsName(z.name) == name {
+			if strings.ToLower(strings.TrimSuffix(z.name, ".")) == name {
 				zones = append(zones, map[string]any{"id": z.id, "name": z.name})
 			}
 		}
@@ -69,7 +71,7 @@ func resolveFixture(t *testing.T, provider, base, id string, m *zoneCloud) (stri
 	var got string
 	err := pulumi.RunErr(func(ctx *pulumi.Context) error {
 		var err error
-		got, err = resolveDNSZone(ctx, domainSettings{Provider: provider, Base: base, ZoneID: id})
+		got, err = customdomain.ResolveZone(ctx, customdomain.Settings{Provider: provider, Base: base, ZoneID: id})
 		return err
 	}, pulumi.WithMocks("fixture", "dev", m))
 	return got, err
@@ -162,20 +164,5 @@ func TestZoneSelectionIsSpecificAndRejectsUnsafeFallbacks(t *testing.T) {
 	}
 	if _, err := resolveFixture(t, "route53", "demo.test.example.com", "private", m); err == nil {
 		t.Fatal("explicit private zone accepted")
-	}
-}
-
-func TestZoneNamesRespectDNSLabelBoundariesAndNormalization(t *testing.T) {
-	for _, tc := range []struct {
-		zone, base string
-		want       bool
-	}{
-		{"EXAMPLE.COM.", "demo.Test.Example.COM.", true}, {"example.com", "example.com", true},
-		{"example.com", "notexample.com", false}, {"example.com", "example.com.attacker.test", false},
-		{"test.example.com", "example.com", false}, {"", "example.com", false},
-	} {
-		if got := zoneContains(tc.zone, tc.base); got != tc.want {
-			t.Fatalf("zoneContains(%q,%q)=%t", tc.zone, tc.base, got)
-		}
 	}
 }

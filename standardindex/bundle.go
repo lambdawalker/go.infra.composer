@@ -4,5 +4,5 @@ package standardindex
 
 import "embed"
 
-//go:embed go.mod go.sum catalog.json cmd program stack indexapi indexruntime
+//go:embed go.mod go.sum catalog.json cmd customdomain program stack indexapi indexruntime
 var Files embed.FS

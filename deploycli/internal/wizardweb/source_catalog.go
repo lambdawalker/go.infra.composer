@@ -215,24 +215,26 @@ func resourceNames(expr ast.Expr, tables map[*ast.Object]ast.Expr) []string {
 // LoadStandardIndexSources keeps Composer declarations scoped to the index tab.
 func (s *Session) LoadStandardIndexSources(files fs.FS, revision string, hints map[string]string) {
 	links := map[string]string{}
-	entries, _ := fs.ReadDir(files, "stack")
-	for _, e := range entries {
-		if !strings.HasSuffix(e.Name(), ".go") || strings.HasSuffix(e.Name(), "_test.go") {
-			continue
-		}
-		file := "stack/" + e.Name()
-		data, err := fs.ReadFile(files, file)
-		if err != nil {
-			continue
-		}
-		scanDeclarations(file, data, func(kind, name string, line int) {
-			key := kind + "::" + name
-			dest := declarationURL("github.com/lambdawalker/go.infra.composer", revision, &reporting.Declaration{Path: "standardindex/" + file, Line: line})
-			if prev, ok := links[key]; ok && prev != dest {
-				dest = ""
+	for _, dir := range []string{"stack", "customdomain"} {
+		entries, _ := fs.ReadDir(files, dir)
+		for _, e := range entries {
+			if !strings.HasSuffix(e.Name(), ".go") || strings.HasSuffix(e.Name(), "_test.go") {
+				continue
 			}
-			links[key] = dest
-		})
+			file := dir + "/" + e.Name()
+			data, err := fs.ReadFile(files, file)
+			if err != nil {
+				continue
+			}
+			scanDeclarations(file, data, func(kind, name string, line int) {
+				key := kind + "::" + name
+				dest := declarationURL("github.com/lambdawalker/go.infra.composer", revision, &reporting.Declaration{Path: "standardindex/" + file, Line: line})
+				if prev, ok := links[key]; ok && prev != dest {
+					dest = ""
+				}
+				links[key] = dest
+			})
+		}
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
