@@ -1,4 +1,4 @@
-package stack
+package customdomain
 
 import (
 	"fmt"
@@ -48,7 +48,8 @@ func closestZone(base string, zones []dnsZone) (string, error) {
 	return selectedID, nil
 }
 
-func resolveDNSZone(ctx *pulumi.Context, d domainSettings) (string, error) {
+// ResolveZone returns the public zone that will hold the deployment records.
+func ResolveZone(ctx *pulumi.Context, d Settings) (string, error) {
 	if d.Provider == "cloudflare" {
 		return cloudflareZone(ctx, d)
 	}
@@ -81,7 +82,7 @@ func resolveDNSZone(ctx *pulumi.Context, d domainSettings) (string, error) {
 	return closestZone(d.Base, zones)
 }
 
-func cloudflareZone(ctx *pulumi.Context, d domainSettings) (string, error) {
+func cloudflareZone(ctx *pulumi.Context, d Settings) (string, error) {
 	if d.ZoneID != "" {
 		var zone dnsZone
 		if err := ctx.Invoke("cloudflare:index/getZone:getZone", map[string]any{"zoneId": d.ZoneID}, &zone, pulumi.Version(cloudflareVersion)); err != nil {
