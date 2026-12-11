@@ -155,7 +155,6 @@
   }
   get("global-tab").onclick = () => open(false);
   get("generate-global").onclick = () => { get("main-menu-toggle").click(); open(true); };
-  get("global-return").onclick = close;
   get("global-refresh").onclick = () => load(true);
   scope.onchange = render;
   get("global-download").onclick = () => {

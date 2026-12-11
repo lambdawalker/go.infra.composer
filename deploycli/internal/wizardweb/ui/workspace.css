@@ -590,7 +590,7 @@ body.global-report-open :is(#preview-workspace,#wizard,#action-bar){display:none
 #global-report .report-toolbar button:hover{border-color:var(--muted)}
 #global-refresh::before{content:"↻";margin-right:7px}
 #global-download::before{content:"↓";margin-right:7px}
-#global-report #global-return,.report-details button{color:var(--blue);border:0;background:transparent}
+.report-details button{color:var(--blue);border:0;background:transparent}
 #global-report .report-clear,#global-report .report-issue{border:1px solid var(--line);border-radius:6px;padding:11px 15px;background:var(--surface);margin:0 0 6px}
 .report-clear::before{content:"✓";color:var(--mint);margin-right:9px}
 .report-issue::before{content:"⚠";color:var(--amber);margin-right:9px}
