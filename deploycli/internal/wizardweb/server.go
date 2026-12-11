@@ -211,6 +211,8 @@ func (s *Session) handler(host, key string) http.Handler {
 			return
 		}
 		switch {
+		case r.Method == http.MethodGet && r.URL.Path == "/api/global-report/attempt":
+			s.globalAttemptReport(w, r)
 		case r.Method == http.MethodGet && r.URL.Path == "/api/global-report":
 			s.globalReport(w, r)
 		case (r.Method == http.MethodGet || r.Method == http.MethodPost) && r.URL.Path == "/api/topology-preferences":

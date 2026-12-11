@@ -3,11 +3,17 @@ package wizardweb
 import (
 	"context"
 	"encoding/json"
+	"github.com/lambdawalker/go.infra.composer/discovery"
 	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
 	"time"
 )
 
 type StackStatus struct {
+	Attempt, Changes                                                                *DeploymentHistoryEntry
+	AttemptPublication, EndpointURL, EndpointChecked, DiscoveryChecked              string
 	Region                                                                          string
 	ArtifactCount                                                                   *int
 	Repository, Deployment, Name, Stack, Apply, Health, Publication, Checked, Probe string
@@ -47,4 +53,44 @@ func (s *Session) globalReport(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(rows)
+}
+
+func (s *Session) globalAttemptReport(w http.ResponseWriter, r *http.Request) {
+	s.mu.Lock()
+	locked := s.vaultLocked()
+	s.mu.Unlock()
+	if locked {
+		http.Error(w, "Unlock the wizard", 403)
+		return
+	}
+	q := r.URL.Query()
+	deployment, env, id := q.Get("deployment"), q.Get("env"), q.Get("id")
+	_, err := time.Parse("20060102T150405.000000000Z", id)
+	if err != nil || !filepath.IsLocal(deployment) || filepath.Base(deployment) != deployment || strings.HasPrefix(deployment, ".") || !discovery.ValidEnvironment(env) {
+		http.NotFound(w, r)
+		return
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	base := filepath.Join(home, ".infra-composer", deployment)
+	if q.Get("index") == "true" && env == "shared-index" {
+		base = filepath.Join(base, "shared")
+	}
+	root, err := os.OpenRoot(filepath.Join(base, "reports", env))
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	defer root.Close()
+	f, err := root.Open(filepath.Join(id, "artifacts.html"))
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	defer f.Close()
+	w.Header().Set("Content-Disposition", `attachment; filename="deployment-report.html"`)
+	http.ServeContent(w, r, "artifacts.html", time.Time{}, f)
 }

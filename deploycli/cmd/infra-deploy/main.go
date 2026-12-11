@@ -1523,15 +1523,30 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 		ui.heading("Verify environment readiness")
 		connection, err := cli.spec.Discovery.fromOutputs(outputs)
 		if err != nil {
+			activeFeatureReport.warn("discovery_publication_skipped")
 			return fmt.Errorf("stack applied, discovery publication skipped: %w", err)
 		}
-		if err := cli.spec.Discovery.ready(ctx, index.http, connection); err != nil {
+		probe := cli.spec.Discovery
+		readinessErr := probe.ready(ctx, index.http, connection)
+		observation := healthObservation{URL: strings.TrimRight(connection.APIURL, "/") + probe.ProbePath, Method: probe.ProbeMethod, Expected: probe.ProbeStatus, At: time.Now().UTC(), Passed: readinessErr == nil}
+		if err := saveDeploymentJSON(filepath.Join(private, "endpoint-check.json"), observation); err != nil {
+			activeFeatureReport.warn("endpoint_observation_save_failed")
+		}
+		if err := readinessErr; err != nil {
+			activeFeatureReport.warn("discovery_publication_skipped")
 			return fmt.Errorf("stack applied, discovery publication skipped: %w", err)
 		}
 		ui.phase("apply", "Publish environment discovery")
 		ui.heading("Publish environment discovery")
 		if _, err := index.change(ctx, discovery.Change{Operation: "publish", Revision: revision, Configuration: &connection}); err != nil {
+			activeFeatureReport.warn("discovery_publication_failed")
 			return fmt.Errorf("stack applied, discovery publication failed: %w", err)
+		}
+		if err := saveDeploymentJSON(filepath.Join(private, "published-revision.json"), struct {
+			Revision int64
+			At       time.Time
+		}{revision, time.Now().UTC()}); err != nil {
+			return fmt.Errorf("discovery published, saving revision receipt: %w", err)
 		}
 	}
 	ui.heading("Deployment complete")

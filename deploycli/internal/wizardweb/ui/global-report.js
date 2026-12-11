@@ -108,6 +108,32 @@
         identity.append(element("h4",r.Name), element("small","Pulumi stack · " + (r.Stack || "Unrecorded")));
         identity.append(element("small","AWS region · " + (r.Region || "Unrecorded")),
           element("small","Recorded artifacts · " + (r.ArtifactCount ?? "Unrecorded")));
+        if (r.Attempt) {
+          const attempt = r.Attempt;
+          const detail = ["Last attempt", new Date(attempt.finishedAt).toLocaleString(), attempt.outcome];
+          if (attempt.applyStatus) detail.push("Apply " + attempt.applyStatus);
+          if (r.AttemptPublication) detail.push(r.AttemptPublication);
+          const report = element("button",detail.join(" · "));
+          report.className = "stack-report-link";
+          report.title = "Download the saved deployment report";
+          report.onclick = async () => {
+            const index = r.Name === "Shared index";
+            const params = new URLSearchParams({deployment:r.Deployment,env:index ? "shared-index" : r.Name,index:String(index),id:attempt.id});
+            try {
+              const response = await fetch("/api/global-report/attempt?" + params,{headers:authHeaders});
+              if (!response.ok) throw new Error();
+              const url = URL.createObjectURL(await response.blob());
+              const link = element("a",""); link.href=url; link.download="deployment-" + attempt.id + ".html"; link.click();
+              setTimeout(() => URL.revokeObjectURL(url),30000);
+            } catch { get("global-time").textContent="Saved deployment report unavailable."; }
+          };
+          identity.append(report);
+        }
+        if (r.Changes) {
+          const counts = [["created","created"],["updated","updated"],["replaced","replaced"],["deleted","deleted"],["other","other"]]
+            .filter(([key]) => r.Changes[key] > 0).map(([key,label]) => r.Changes[key] + " " + label);
+          identity.append(element("small","Last completed apply · " + (counts.join(" · ") || "No changes recorded")));
+        }
         summary.append(identity);
         card.append(summary);
         for (const [label,value] of [["Apply",r.Apply],["Endpoint",r.Health],["Discovery",r.Publication]]) {
@@ -120,6 +146,12 @@
           const unknown = ["Unchecked","Unrecorded","checking"].includes(value);
           status.className = "report-status " + (healthy ? "good" : unknown ? "unknown" : "warning");
           field.append(status);
+          const observed = label === "Endpoint" ? r.EndpointChecked : label === "Discovery" ? r.DiscoveryChecked : "";
+          if (observed) field.append(element("small",new Date(observed).toLocaleString()));
+          if (label === "Endpoint" && r.EndpointURL?.startsWith("https://")) {
+            const link = element("a",r.Name === "Shared index" ? "Open directory" : "Open health endpoint");
+            link.href=r.EndpointURL; link.target="_blank"; link.rel="noopener noreferrer"; field.append(link);
+          }
           if (label === "Endpoint" && r.Probe) field.append(element("small",r.Probe));
           summary.append(field);
         }
