@@ -41,16 +41,16 @@
     </div>
     <div class="topbar-controls">
       {{if .Repository}}<a class="repository-link" href="https://github.com/{{.Repository}}" target="_blank" rel="noopener noreferrer" title="Open /{{.Repository}} on GitHub">/{{.Repository}}</a>{{end}}
-      <label class="theme-control">Theme
-        <select id="theme">
-          <option value="system">System</option>
-          <option value="light">Light</option>
-          <option value="dark">Dark</option>
+      <label class="theme-control">
+        <select id="theme" aria-label="Color theme">
+          <option value="system" aria-label="System" title="System">🖥︎</option>
+          <option value="light" aria-label="Light" title="Light">☀︎</option>
+          <option value="dark" aria-label="Dark" title="Dark">☾</option>
         </select>
       </label>
     </div>
   </header>
-  <main id="global-report" hidden>
+  <main id="global-report" class="preview-workspace" hidden>
     <h1>Global report</h1>
     <div class="report-toolbar"><label>Scope <select id="global-scope"></select></label><span id="global-time" role="status"></span><button id="global-refresh">Refresh status</button><button id="global-download">Download HTML</button><button id="global-return">Return to workspace</button></div>
     <section id="global-content"></section>

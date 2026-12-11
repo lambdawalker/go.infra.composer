@@ -68,7 +68,11 @@
   function render() {
     content.replaceChildren(element("h2","Needs attention"));
     const list = visible(), issues = list.filter(row => row.Attention);
-    if (!issues.length) content.append(element("p","No recorded issues."));
+    if (!issues.length) {
+      const empty = element("p","No recorded issues.");
+      empty.className = "report-clear";
+      content.append(empty);
+    }
     for (const r of issues) {
       const b = element("button",r.Deployment + " / " + r.Name + " — " + r.Health + " · " + r.Publication);
       b.className = "report-issue";
@@ -86,15 +90,33 @@
     for (const title of [...groups.keys()].sort()) {
       const section = element("section",""), table = element("table","");
       section.className = "report-group";
-      section.append(element("h3",title),table); content.append(section);
+      const {Repository, Deployment} = groups.get(title)[0];
+      const repo = Repository.split("/").pop();
+      const name = Deployment.startsWith(repo + "-") ? Deployment.slice(repo.length + 1) : Deployment;
+      const heading = element("h3",repo + " / " + name);
+      heading.title = title;
+      section.append(heading,table); content.append(section);
       const head = table.createTHead().insertRow();
       for (const col of ["Stack","Last recorded apply","Endpoint health","Discovery","Last checked"]) head.append(element("th",col));
       for (const r of groups.get(title)) {
         const tr = table.insertRow(), toggle = element("button",r.Name);
+        toggle.className = "report-stack";
+        tr.classList.toggle("report-selected",selected === key(r));
         toggle.setAttribute("aria-expanded",String(selected === key(r)));
         toggle.onclick = () => {selected = selected === key(r) ? "" : key(r); render();};
         tr.insertCell().append(toggle);
-        for (const value of [r.Apply,r.Health,r.Publication,r.Checked ? new Date(r.Checked).toLocaleString() : "—"]) tr.insertCell().textContent = value;
+        for (const value of [r.Apply,r.Health,r.Publication]) {
+          const status = element("span", value);
+          const expected = r.Probe?.match(/expected HTTP (\d+)/)?.[1];
+          const healthy = /^(Applied$|Directory valid$|ready$|Published ·|\d+ environments?$)/.test(value) ||
+            (expected && value === "HTTP " + expected);
+          const unknown = ["Unchecked","Unrecorded","checking"].includes(value);
+          status.className = "report-status " + (healthy ? "good" : unknown ? "unknown" : "warning");
+          tr.insertCell().append(status);
+        }
+        const stamp = tr.insertCell();
+        stamp.className = "report-stamp";
+        stamp.textContent = r.Checked ? new Date(r.Checked).toLocaleString() : "—";
         if (selected !== key(r)) continue;
         const details = table.insertRow().insertCell();
         details.colSpan = 5; details.className = "report-details";
