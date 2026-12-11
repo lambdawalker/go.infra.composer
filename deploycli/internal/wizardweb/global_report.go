@@ -8,6 +8,8 @@ import (
 )
 
 type StackStatus struct {
+	Region                                                                          string
+	ArtifactCount                                                                   *int
 	Repository, Deployment, Name, Stack, Apply, Health, Publication, Checked, Probe string
 	Attention, Current                                                              bool
 }

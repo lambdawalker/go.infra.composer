@@ -608,3 +608,13 @@ body.global-report-open :is(#preview-workspace,#wizard,#action-bar){display:none
 .report-details p{margin:4px 0}
 .report-details button{padding:5px 12px 2px 0;font:inherit}
 .topbar .theme-control select {width:3.4rem;padding:2px 5px;font:18px/1.2 "Segoe UI Symbol",system-ui,sans-serif;text-align:center}
+
+
+#global-report .stack-cards h3 {padding:0;margin:12px 0;background:transparent}
+.stack-card {margin:10px 0;border:1px solid var(--line);border-radius:7px;background:var(--surface);overflow:hidden}
+.stack-summary {display:grid;grid-template-columns:minmax(0,2fr) repeat(4,minmax(0,1fr));align-items:start;gap:18px;padding:16px}
+.stack-summary > div {overflow-wrap:anywhere}
+.stack-summary h4 {margin:0;font-size:16px}
+.stack-summary small {display:block;margin:2px 0 5px;color:var(--muted);font-size:12px}
+#global-report .stack-card .report-details {padding:5px 16px;border-top:1px solid var(--line)}
+@media(max-width:800px){.stack-summary{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 16px}.stack-summary > div:first-child{grid-column:1/-1}}

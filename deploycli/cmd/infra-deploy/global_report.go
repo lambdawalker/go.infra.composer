@@ -14,7 +14,18 @@ import (
 
 	"github.com/lambdawalker/go.infra.composer/deploycli/internal/wizardweb"
 	"github.com/lambdawalker/go.infra.composer/discovery"
+	"github.com/lambdawalker/go.infra.composer/reporting"
 )
+
+func recordedArtifacts(private string, scope reporting.Scope) *int {
+	path := reporting.CachePath(filepath.Join(private, "reports"), scope)
+	report, err := reporting.LoadCache(path, scope)
+	if err != nil {
+		return nil
+	}
+	count := len(report.Artifacts)
+	return &count
+}
 
 func (cli deployCLI) globalReport(ctx context.Context, root, project, live string) ([]wizardweb.StackStatus, error) {
 	home, err := os.UserHomeDir()
@@ -50,6 +61,8 @@ func (cli deployCLI) globalReport(ctx context.Context, root, project, live strin
 			r.Stack = d.IndexProject
 			if readDeploymentJSON(filepath.Join(dir, "shared", "index.json"), &idx) == nil && idx.Deployment == d.Name {
 				r.Stack = idx.Stack
+				r.Region = idx.Region
+				r.ArtifactCount = recordedArtifacts(filepath.Join(dir, "shared"), reporting.Scope{Repository: "github.com/" + d.Repository, Project: idx.PulumiProject, Environment: "shared-index", Account: idx.Account, Region: idx.Region, Backend: idx.Backend, Stack: idx.Stack})
 				if !idx.AppliedAt.IsZero() {
 					r.Apply = "Applied"
 				}
@@ -92,6 +105,8 @@ func (cli deployCLI) globalReport(ctx context.Context, root, project, live strin
 			if readDeploymentJSON(filepath.Join(private, "applied.json"), &receipt) == nil && receipt.Version == 1 && receipt.Environment == r.Name && receipt.Project == d.Name && !receipt.AppliedAt.IsZero() {
 				r.Apply = "Applied"
 				r.Stack = receipt.Stack
+				r.Region = receipt.Region
+				r.ArtifactCount = recordedArtifacts(private, reporting.Scope{Repository: "github.com/" + d.Repository, Project: d.PulumiProject, Environment: r.Name, Account: receipt.Account, Region: receipt.Region, Backend: receipt.Backend, Stack: receipt.Stack})
 			}
 			if checked {
 				if rev, ok := published[r.Name]; ok {
