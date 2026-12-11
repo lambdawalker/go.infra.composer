@@ -88,41 +88,44 @@
       groups.get(title).push(r);
     }
     for (const title of [...groups.keys()].sort()) {
-      const section = element("section",""), table = element("table","");
-      section.className = "report-group";
+      const section = element("section","");
+      section.className = "stack-cards";
       const {Repository, Deployment} = groups.get(title)[0];
       const repo = Repository.split("/").pop();
       const name = Deployment.startsWith(repo + "-") ? Deployment.slice(repo.length + 1) : Deployment;
       const heading = element("h3",repo + " / " + name);
       heading.title = title;
-      section.append(heading,table); content.append(section);
-      const head = table.createTHead().insertRow();
-      for (const col of ["Stack","Last recorded apply","Endpoint health","Discovery","Last checked"]) head.append(element("th",col));
+      section.append(heading);
+      content.append(section);
       for (const r of groups.get(title)) {
-        const tr = table.insertRow();
-        tr.classList.toggle("report-selected", selected === key(r));
-        tr.insertCell().append(element("strong",r.Name));
-        for (const value of [r.Apply,r.Health,r.Publication]) {
+        const card = element("article","");
+        card.className = "stack-card";
+        card.classList.toggle("report-selected", selected === key(r));
+        section.append(card);
+        const summary = element("div","");
+        summary.className = "stack-summary";
+        const identity = element("div","");
+        identity.append(element("h4",r.Name), element("small","Pulumi stack · " + (r.Stack || "Unrecorded")));
+        identity.append(element("small","AWS region · " + (r.Region || "Unrecorded")),
+          element("small","Recorded artifacts · " + (r.ArtifactCount ?? "Unrecorded")));
+        summary.append(identity);
+        card.append(summary);
+        for (const [label,value] of [["Apply",r.Apply],["Endpoint",r.Health],["Discovery",r.Publication]]) {
+          const field = element("div","");
+          field.append(element("small",label));
           const status = element("span", value);
           const expected = r.Probe?.match(/expected HTTP (\d+)/)?.[1];
           const healthy = /^(Applied$|Directory valid$|ready$|Published ·|\d+ environments?$)/.test(value) ||
             (expected && value === "HTTP " + expected);
           const unknown = ["Unchecked","Unrecorded","checking"].includes(value);
           status.className = "report-status " + (healthy ? "good" : unknown ? "unknown" : "warning");
-          tr.insertCell().append(status);
+          field.append(status);
+          if (label === "Endpoint" && r.Probe) field.append(element("small",r.Probe));
+          summary.append(field);
         }
-        const stamp = tr.insertCell();
-        stamp.className = "report-stamp";
-        stamp.textContent = r.Checked ? new Date(r.Checked).toLocaleString() : "—";
-        const details = table.insertRow().insertCell();
-        details.colSpan = 5; details.className = "report-details";
-        details.append(element("p","Pulumi stack · " + (r.Stack || "Unrecorded")));
-        if (r.Probe) details.append(element("p",r.Probe));
-        if (r.Current && ((state.indexSelected && r.Name === "Shared index") || (!state.indexSelected && state.environment === r.Name))) {
-          const output = element("button","View process output");
-          output.onclick = () => { close(); get("console-tab").click(); };
-          details.append(output);
-        }
+        const checked = element("div","");
+        checked.append(element("small","Last checked"), element("span",r.Checked ? new Date(r.Checked).toLocaleString() : "—"));
+        summary.append(checked);
         if (r.Current) {
           const active = () => state?.indexSelected ? r.Name === "Shared index" : state?.environment === r.Name;
           const canSwitch = state?.prompt?.kind === "actions" || ["complete","failed","cancelled"].includes(state?.status);
@@ -142,6 +145,9 @@
                 get("global-time").textContent = "Unable to open " + r.Name + ".";
               }
             };
+            const details = element("div","");
+            details.className = "report-details";
+            card.append(details);
             for (const [label,topology] of [["View topology",true],["Open stack",false]]) {
               const action = element("button",label);
               action.setAttribute("aria-label",label + " · " + r.Name);
@@ -159,11 +165,11 @@
   scope.onchange = render;
   get("global-download").onclick = () => {
     const copy = content.cloneNode(true);
-    copy.querySelectorAll(".report-details button").forEach(button => button.remove());
+    copy.querySelectorAll(".report-details").forEach(actions => actions.remove());
     for (const b of copy.querySelectorAll("button")) b.replaceWith(document.createTextNode(b.textContent === "Open stack" ? "" : b.textContent));
     const doc = document.implementation.createHTMLDocument("Global report");
     doc.body.append(element("h1","Global report"),element("p",(scope.value || "All registered deployments") + " · " + new Date().toLocaleString()),copy);
-    const style = element("style","body{font:16px system-ui;margin:2rem}table{border-collapse:collapse;width:100%}td,th{padding:.6rem;border-bottom:1px solid #aaa;text-align:left}");
+    const style = element("style","body{font:16px system-ui;margin:2rem}.stack-card{border:1px solid #aaa;border-radius:6px;padding:1rem;margin:.7rem 0;break-inside:avoid}.stack-summary{display:grid;grid-template-columns:2fr repeat(4,1fr);gap:1rem;overflow-wrap:anywhere}.stack-summary small{display:block;color:#555}.stack-summary h4{margin:0}@media(max-width:700px){.stack-summary{grid-template-columns:1fr 1fr}.stack-summary>div:first-child{grid-column:1/-1}}");
     doc.head.append(style);
     const url = URL.createObjectURL(new Blob(["<!doctype html>",doc.documentElement.outerHTML],{type:"text/html"}));
     const a = element("a",""); a.href=url; a.download="global-report.html"; a.click();
