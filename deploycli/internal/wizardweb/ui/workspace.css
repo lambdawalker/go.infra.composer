@@ -579,3 +579,36 @@ body.global-report-open #environment-tabs [aria-current]{border-bottom-color:tra
 .report-issue {display:block;padding:.65rem;width:100%;text-align:left;color:var(--text);background:var(--elevated)}
 .report-alert {color:var(--warning,#d8a449)}
 .report-details {background:var(--elevated)}
+
+#global-report[hidden]{display:none!important}
+#global-report:not([hidden]){display:block;height:calc(100dvh - 44px);padding:24px clamp(16px,2.3vw,40px);background:var(--editor);color:var(--text);overflow:auto}
+#global-report h1{margin:0 0 16px;font-size:24px;line-height:1.2;letter-spacing:-.025em}
+#global-report h2{margin:24px 0 10px;font-size:17px}
+#global-report h3{background:var(--header);font-size:15px;padding:12px 16px}
+#global-report .report-toolbar label{display:inline-flex;align-items:center;gap:9px;color:var(--muted)}
+#global-report .report-toolbar :is(select,button){width:auto;margin:0;padding:6px 11px;min-height:32px;border:1px solid var(--line);border-radius:5px;background:var(--elevated);color:var(--text);font:inherit}
+#global-report .report-toolbar select{max-width:min(48vw,32rem)}
+#global-report .report-toolbar button:hover{border-color:var(--muted)}
+#global-refresh::before{content:"↻";margin-right:7px}
+#global-download::before{content:"↓";margin-right:7px}
+#global-report #global-return,.report-details button{color:var(--blue);border:0;background:transparent}
+#global-report .report-clear,#global-report .report-issue{border:1px solid var(--line);border-radius:6px;padding:11px 15px;background:var(--surface);margin:0 0 6px}
+.report-clear::before{content:"✓";color:var(--mint);margin-right:9px}
+.report-issue::before{content:"⚠";color:var(--amber);margin-right:9px}
+#global-report .report-group{background:var(--surface);border-radius:7px}
+#global-report .report-group table{min-width:650px}
+#global-report .report-group th{background:var(--chrome);color:var(--muted);font-weight:500;font-size:12px}
+#global-report .report-group :is(th,td){padding:10px 16px}
+.report-stack{display:inline-flex;align-items:center;gap:10px;padding:2px 0;color:var(--text);background:transparent;border:0;font:inherit;font-weight:600}
+.report-stack::before{content:"";width:6px;height:6px;border:solid var(--muted);border-width:1.5px 1.5px 0 0;transform:rotate(45deg)}
+.report-stack[aria-expanded=true]::before{transform:rotate(135deg)}
+.report-selected{background:var(--selected);outline:1px solid var(--focus);outline-offset:-1px}
+.report-stamp,.report-status.unknown{color:var(--muted)}
+.report-status{display:inline-flex;align-items:center;gap:7px}
+.report-status.good::before,.report-status.warning::before{display:inline-grid;place-items:center;width:15px;height:15px;font:700 11px/1 system-ui}
+.report-status.good::before{content:"✓";border-radius:50%;color:var(--surface);background:var(--mint)}
+.report-status.warning::before{content:"!";border-radius:3px;color:var(--surface);background:var(--amber)}
+#global-report .report-details{background:var(--editor)}
+.report-details p{margin:4px 0}
+.report-details button{padding:5px 12px 2px 0;font:inherit}
+.topbar .theme-control select {width:3.4rem;padding:2px 5px;font:18px/1.2 "Segoe UI Symbol",system-ui,sans-serif;text-align:center}

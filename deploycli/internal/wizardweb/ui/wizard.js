@@ -15,6 +15,7 @@ themeControl.value = savedTheme === "light" || savedTheme === "dark" ? savedThem
 
 function applyTheme() {
   const theme = themeControl.value;
+  themeControl.title = "Color theme · " + themeControl.selectedOptions[0].title;
   if (theme === "system") {
     delete document.documentElement.dataset.theme;
     sessionStorage.removeItem(themeKey);

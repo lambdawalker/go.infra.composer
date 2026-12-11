@@ -69,6 +69,9 @@ func (cli deployCLI) globalReport(ctx context.Context, root, project, live strin
 						r.Health = "Directory valid"
 						r.Attention = false
 						r.Publication = fmt.Sprintf("%d environments", len(directory.Environments))
+						if len(directory.Environments) == 1 {
+							r.Publication = "1 environment"
+						}
 						for _, env := range directory.Environments {
 							published[env.ID] = env.Revision
 						}
