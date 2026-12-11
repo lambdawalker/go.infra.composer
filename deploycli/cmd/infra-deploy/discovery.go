@@ -230,10 +230,13 @@ func (c *discoveryClient) loadChangeProtocol(ctx context.Context) error {
 }
 
 func (s discoverySpec) ready(ctx context.Context, client *http.Client, connection discovery.Configuration) error {
-	ctx, stop := context.WithTimeout(ctx, time.Minute)
+	parent := ctx
+	ctx, stop := context.WithTimeout(ctx, 2*time.Minute)
 	defer stop()
 	address := strings.TrimSuffix(connection.APIURL, "/") + s.ProbePath
-	for {
+	label := fmt.Sprintf("%s %s (expected HTTP %d)", s.ProbeMethod, address, s.ProbeStatus)
+	last := "request timed out"
+	for attempt := 1; ; attempt++ {
 		req, err := http.NewRequestWithContext(ctx, s.ProbeMethod, address, nil)
 		if err != nil {
 			return err
@@ -242,14 +245,22 @@ func (s discoverySpec) ready(ctx context.Context, client *http.Client, connectio
 		if err == nil {
 			res.Body.Close()
 			if res.StatusCode == s.ProbeStatus {
+				wizard(ctx).note(fmt.Sprintf("Readiness %s succeeded on attempt %d.", label, attempt))
 				return nil
 			}
+			last = fmt.Sprintf("HTTP %d", res.StatusCode)
+		} else if ctx.Err() == nil {
+			last = describeTransportFailure(err).detail
 		}
+		wizard(ctx).note(fmt.Sprintf("Readiness %s, attempt %d: %s", label, attempt, last))
 		timer := time.NewTimer(3 * time.Second)
 		select {
 		case <-ctx.Done():
 			timer.Stop()
-			return errors.New("discovery readiness check did not reach the expected response")
+			if parent.Err() != nil {
+				return parent.Err()
+			}
+			return fmt.Errorf("readiness timed out for %s after %d attempts; last observation: %s", label, attempt, last)
 		case <-timer.C:
 		}
 	}

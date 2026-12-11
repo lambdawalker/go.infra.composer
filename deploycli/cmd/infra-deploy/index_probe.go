@@ -94,7 +94,13 @@ func indexTransportFailure(ctx context.Context, endpoint string, err error) erro
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
-	failure := &indexProbeError{endpoint: endpoint, detail: "connection failed; check connectivity and proxy settings", retryable: true, cause: err}
+	failure := describeTransportFailure(err)
+	failure.endpoint = endpoint
+	return failure
+}
+
+func describeTransportFailure(err error) *indexProbeError {
+	failure := &indexProbeError{detail: "connection failed; check connectivity and proxy settings", retryable: true, cause: err}
 	var dns *net.DNSError
 	var certificate *tls.CertificateVerificationError
 	var timeout net.Error
