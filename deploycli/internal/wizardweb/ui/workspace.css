@@ -565,7 +565,6 @@ body:has(#vault-lock:not([hidden])) .theme-control select { min-height:27px; bac
 .preview-workspace .artifact-declaration-link:hover,.preview-workspace .artifact-declaration-link:focus-visible {color:inherit;text-decoration:underline}
 
 body.global-report-open :is(#preview-workspace,#wizard,#action-bar){display:none!important}
-body.global-report-open #environment-tabs [aria-current]{border-bottom-color:transparent}
 #global-report {padding:1.5rem 2rem;overflow:auto;height:calc(100dvh - 4rem);box-sizing:border-box}
 #global-report h1 {font-size:1.5rem}
 #global-report h2 {font-size:1.15rem;margin-top:1.6rem}
