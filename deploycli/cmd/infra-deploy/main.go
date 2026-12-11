@@ -1516,7 +1516,8 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 		}
 	}
 	if index != nil {
-		ui.heading("Publish environment discovery")
+		ui.phase("apply", "Verify environment readiness")
+		ui.heading("Verify environment readiness")
 		connection, err := cli.spec.Discovery.fromOutputs(outputs)
 		if err != nil {
 			return fmt.Errorf("stack applied, discovery publication skipped: %w", err)
@@ -1524,6 +1525,8 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 		if err := cli.spec.Discovery.ready(ctx, index.http, connection); err != nil {
 			return fmt.Errorf("stack applied, discovery publication skipped: %w", err)
 		}
+		ui.phase("apply", "Publish environment discovery")
+		ui.heading("Publish environment discovery")
 		if _, err := index.change(ctx, discovery.Change{Operation: "publish", Revision: revision, Configuration: &connection}); err != nil {
 			return fmt.Errorf("stack applied, discovery publication failed: %w", err)
 		}
