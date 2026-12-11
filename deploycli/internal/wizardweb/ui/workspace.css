@@ -563,3 +563,19 @@ body:has(#vault-lock:not([hidden])) .theme-control select { min-height:27px; bac
 .preview-workspace .artifact-console-link:hover,.preview-workspace .artifact-console-link:focus-visible {color:inherit;outline:1px solid currentColor}
 .preview-workspace .artifact-declaration-link {flex:none;align-self:flex-start;padding:4px;color:var(--muted);font-size:12px;text-decoration:none}
 .preview-workspace .artifact-declaration-link:hover,.preview-workspace .artifact-declaration-link:focus-visible {color:inherit;text-decoration:underline}
+
+body.global-report-open :is(#preview-workspace,#wizard,#action-bar){display:none!important}
+body.global-report-open #environment-tabs [aria-current]{border-bottom-color:transparent}
+#global-report {padding:1.5rem 2rem;overflow:auto;height:calc(100dvh - 4rem);box-sizing:border-box}
+#global-report h1 {font-size:1.5rem}
+#global-report h2 {font-size:1.15rem;margin-top:1.6rem}
+#global-report h3 {font-size:1rem;margin:0;padding:.8rem}
+.report-toolbar {display:flex;align-items:center;gap:.75rem;flex-wrap:wrap}
+#global-time {margin-right:auto;color:var(--muted)}
+.report-group,.report-issue {border:1px solid var(--line);border-radius:6px;margin:.6rem 0;overflow:auto}
+.report-group table {width:100%;border-collapse:collapse}
+.report-group :is(td,th) {padding:.65rem .8rem;border-top:1px solid var(--line);text-align:left}
+#global-report button {cursor:pointer}
+.report-issue {display:block;padding:.65rem;width:100%;text-align:left;color:var(--text);background:var(--elevated)}
+.report-alert {color:var(--warning,#d8a449)}
+.report-details {background:var(--elevated)}

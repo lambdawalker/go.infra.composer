@@ -17,6 +17,7 @@
   <script src="/preview-review.js" defer></script>
   <script src="/artifact-dependencies.js" defer></script>
   <script src="/deployment-history.js" defer></script>
+  <script src="/global-report.js" defer></script>
   <script src="/workspace.js" defer></script>
 </head>
 <body>
@@ -25,6 +26,7 @@
       <div class="environment-menu" id="environment-menu" hidden>
         <button class="main-menu-toggle" id="main-menu-toggle" type="button" aria-label="Main menu" title="Main menu" aria-expanded="false" aria-controls="main-menu-items"><span aria-hidden="true">☰</span></button>
         <div class="main-menu-items" id="main-menu-items" hidden>
+          <button id="generate-global" type="button">Generate global report</button>
           <button type="button" data-environment-mode="new"><span aria-hidden="true">+</span> New Environment…</button>
           <button type="button" data-environment-mode="open"><span aria-hidden="true">↗</span> Open Environment…</button>
           <a id="open-material-lab" href="/material-lab.html" target="_blank" rel="noopener noreferrer"><span aria-hidden="true">◇</span> Glass material lab</a>
@@ -34,6 +36,7 @@
         </div>
       </div>
       <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#ws-layers"></use></svg></span>
+      <button class="environment-tab" type="button" id="global-tab" hidden>Global report</button>
       <nav id="environment-tabs" class="environment-tabs" aria-label="Open environments" hidden></nav>
     </div>
     <div class="topbar-controls">
@@ -47,6 +50,11 @@
       </label>
     </div>
   </header>
+  <main id="global-report" hidden>
+    <h1>Global report</h1>
+    <div class="report-toolbar"><label>Scope <select id="global-scope"></select></label><span id="global-time" role="status"></span><button id="global-refresh">Refresh status</button><button id="global-download">Download HTML</button><button id="global-return">Return to workspace</button></div>
+    <section id="global-content"></section>
+  </main>
   <main class="shell" id="vault-lock" hidden>
     <section class="panel lock-panel" aria-labelledby="vault-lock-title">
       <div class="panel-heading">

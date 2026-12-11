@@ -399,6 +399,9 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 		}
 		return wizardweb.Serve(ctx, cli.spec.Title, cli.spec.Repository, !*noOpen, register, func(ctx context.Context, session *wizardweb.Session, showActions bool) error {
 			if !showActions {
+				session.SetReportReader(func(ctx context.Context, live string) ([]wizardweb.StackStatus, error) {
+					return cli.globalReport(ctx, root, *project, live)
+				})
 				session.LoadDeclarationSources(root, cli.owner())
 				if idx := cli.spec.DiscoveryStack; idx != nil && idx.standardBuilds != nil {
 					loadStandardSources(session, idx)
