@@ -21,6 +21,7 @@
   <script src="/action-progress.js" defer></script>
   <script src="/issue-copy.js" defer></script>
   <script src="/workspace.js" defer></script>
+  <link rel="stylesheet" href="/dialog-motion.css">
 </head>
 <body>
   <header class="topbar">
@@ -238,10 +239,14 @@
       </div>
     </div>
   </footer>
+  <div class="preview-workspace dialog-theme">
     <dialog id="teardown-loading" aria-labelledby="teardown-loading-title" aria-describedby="teardown-loading-detail">
-      <h2 id="teardown-loading-title">Preparing removal review…</h2>
-      <p id="teardown-loading-detail">Checking the environment stacks and shared index. You’ll review the targets before removal.</p>
-      <progress aria-label="Preparing removal review"></progress>
+      <div class="panel-heading"><h2 id="teardown-loading-title">Preparing removal review…</h2></div>
+      <div class="environment-dialog-body">
+        <p id="teardown-loading-detail">Checking the environment stacks and shared index. You’ll review the targets before removal.</p>
+        <progress aria-label="Preparing removal review"></progress>
+      </div>
     </dialog>
+  </div>
 </body>
 </html>

@@ -196,7 +196,7 @@ func (s *Session) handler(host, key string) http.Handler {
 				r.URL.Path == "/fonts/inter.woff2" || r.URL.Path == "/fonts/jetbrains-mono.woff2" ||
 				r.URL.Path == "/workspace.css" || r.URL.Path == "/action-progress.js" || r.URL.Path == "/workspace.js" || r.URL.Path == "/deployment-history.js" ||
 				r.URL.Path == "/environment-menu.js" || r.URL.Path == "/global-report.js" ||
-				r.URL.Path == "/material-lab.html" || r.URL.Path == "/material-lab.js" || r.URL.Path == "/material-lab.css" {
+				r.URL.Path == "/material-lab.html" || r.URL.Path == "/material-lab.js" || r.URL.Path == "/material-lab.css" || r.URL.Path == "/dialog-motion.css" {
 				if r.URL.Path == "/" {
 					http.ServeContent(w, r, "index.html", time.Time{}, bytes.NewReader(index.Bytes()))
 					return
