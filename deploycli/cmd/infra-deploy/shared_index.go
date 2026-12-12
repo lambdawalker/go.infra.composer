@@ -428,7 +428,20 @@ func (cli deployCLI) configureSharedIndex(ctx context.Context, root, deployment,
 			}
 			return saveDeploymentJSON(path, record)
 		}
-		if err := ui.deliberate("Type the shared stack name to apply its saved preview", record.Stack); err != nil {
+		destructive, err := destructivePlan(plan)
+		if err != nil {
+			return err
+		}
+		if destructive {
+			err = ui.deliberate("Type the shared stack name to approve deletion or replacement", record.Stack)
+		} else {
+			var approved bool
+			approved, err = ui.choose("Apply the shared index saved preview? [Y/n]", "Apply saved plan", true, 5, "Stack "+record.Stack, "Region "+record.Region)
+			if err == nil && !approved {
+				err = ui.declined("deployment cancelled")
+			}
+		}
+		if err != nil {
 			return err
 		}
 		current, err := os.ReadFile(file.Name())
