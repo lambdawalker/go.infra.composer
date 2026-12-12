@@ -335,6 +335,19 @@ func (s *Session) handler(host, key string) http.Handler {
 				return
 			}
 			w.WriteHeader(http.StatusNoContent)
+		case r.Method == http.MethodPost && r.URL.Path == "/api/stop-readiness":
+			var control struct {
+				ID uint64 `json:"id"`
+			}
+			if !decodeReply(w, r, &control) {
+				http.Error(w, "Invalid request", http.StatusBadRequest)
+				return
+			}
+			if !s.stopReadiness(control.ID) {
+				http.Error(w, "Readiness check has ended", http.StatusConflict)
+				return
+			}
+			w.WriteHeader(http.StatusNoContent)
 		case r.Method == http.MethodPost && r.URL.Path == "/api/stop":
 			var control struct {
 				Run   uint64 `json:"run"`

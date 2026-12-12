@@ -532,6 +532,25 @@
     s.onpointerup=()=>{drag=null;};s.onkeydown=e=>{if(["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"].includes(e.key)){e.preventDefault();const horizontal=s.dataset.side==="left"||s.dataset.side==="right",sign=["ArrowRight","ArrowDown"].includes(e.key)?1:-1;const base=horizontal?{clientX:0,clientY:0}:{clientX:0,clientY:0};drag={s,x:0,y:0};s.onpointermove({...base,clientX:horizontal?sign*16:0,clientY:horizontal?0:sign*16});drag=null;}};
   }
   function renderOverviewStatus(view, progress) {
+    const check = view.readiness;
+    $("readiness-check").hidden = !check;
+    if (check) {
+      $("overview-status-title").textContent = "Verifying environment readiness";
+      $("overview-status-result").textContent = "Stack applied · Waiting for HTTP " + check.expected;
+      $("overview-status-detail").textContent = "Attempt " + check.attempt;
+      $("readiness-method").textContent = check.method;
+      $("readiness-url").href = check.url;
+      $("readiness-url").textContent = check.url;
+      $("readiness-observation").textContent = check.observation ? "Last observation · " + check.observation : "Waiting for a response…";
+      $("stop-readiness").onclick = async () => {
+        try {
+          const response = await post("/api/stop-readiness", {id:check.id});
+          if (!response.ok && response.status !== 409) throw new Error("Could not stop the readiness check.");
+          await refresh();
+        } catch (error) { showConnection(error.message); }
+      };
+      return;
+    }
     const active = !progress.inactive;
     $("overview-status-title").textContent = active ? "Current action" : "Latest deployment";
     let result, detail;
