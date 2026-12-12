@@ -52,8 +52,10 @@
     </div>
   </header>
   <main id="global-report" class="preview-workspace" hidden>
-    <h1>Global report</h1>
-    <div class="report-toolbar"><label>Scope <select id="global-scope"></select></label><span id="global-time" role="status"></span><button id="global-refresh">Refresh status</button><button id="global-download">Download HTML</button></div>
+    <header class="report-banner">
+      <div class="report-titlebar"><h1>Global report</h1><div class="report-toolbar"><button id="global-refresh">Refresh status</button><button id="global-download">Download HTML</button></div></div>
+      <div class="report-toolbar report-filter"><label>Scope <select id="global-scope"></select></label><span id="global-time" role="status"></span></div>
+    </header>
     <section id="global-content"></section>
   </main>
   <main class="shell" id="vault-lock" hidden>
