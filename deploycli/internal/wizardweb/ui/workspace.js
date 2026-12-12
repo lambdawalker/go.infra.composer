@@ -453,13 +453,44 @@
   $("stripe-application").onclick=()=>setDeployment("application");$("stripe-deployment-details").onclick=()=>setDeployment("details");
   $("search").oninput=tree;$("filter").onchange=tree;
   const tabs=[$("overview-tab"),$("actions-tab"),$("inputs-tab"),$("topology-tab"),$("console-tab")], tablist=workspace.querySelector(".tabs");
+  const defaultOrder = [...tablist.querySelectorAll(".tab")];
+  const stackOrders = new Map();
+  let orderScope;
+  function applyOrder(order) {
+    const ordered = order.split(",").map(id => tabs.find(tab => tab.id === id)).filter(Boolean);
+    for (const tab of [...new Set([...ordered,...defaultOrder])]) tablist.append(tab);
+  }
+  function switchOrder(scope) {
+    if (scope === orderScope) return;
+    if (tabDrag) { tabDrag.tab.classList.remove("dragging"); tabDrag = null; }
+    orderScope = scope;
+    const defaults = defaultOrder.map(tab => tab.id).join(",");
+    if (!scope) { applyOrder(defaults); return; }
+    if (!stackOrders.has(scope)) {
+      const entry = {order:defaults, edited:false, preference:layoutPreferences(scope,"tab-order")};
+      stackOrders.set(scope,entry);
+      entry.preference.read().then(saved => {
+        if (!saved || entry.edited) return;
+        entry.order = saved;
+        if (orderScope === scope && !tabDrag) applyOrder(saved);
+      });
+    }
+    applyOrder(stackOrders.get(scope).order);
+  }
+  function saveOrder() {
+    const entry = stackOrders.get(orderScope);
+    if (!entry) return;
+    entry.edited = true;
+    entry.order = [...tablist.querySelectorAll(".tab")].map(tab => tab.id).join(",");
+    entry.preference.save(entry.order);
+  }
   function activate(tab,focus=false){for(const t of tabs){const selected=t===tab;t.setAttribute("aria-selected",String(selected));t.tabIndex=selected?0:-1;$(t.getAttribute("aria-controls")).hidden=!selected;}if(tab===$("topology-tab"))topology.activate();else topology.deactivate();if(focus)tab.focus();}
   function selectTab(tab, focus = false) {
     if (workspaceKey !== null) selectedTabs.set(workspaceKey, tab);
     activate(tab, focus);
   }
-  for(const tab of tabs) {tab.onclick=()=>selectTab(tab);tab.onkeydown=e=>{const order=[...tablist.querySelectorAll(".tab")],index=order.indexOf(tab);if(e.altKey&&e.shiftKey&&["ArrowLeft","ArrowRight"].includes(e.key)){e.preventDefault();const neighbor=order[index+(e.key==="ArrowLeft"?-1:1)];if(neighbor)tablist.insertBefore(tab,e.key==="ArrowLeft"?neighbor:neighbor.nextSibling);return;}const next=e.key==="ArrowRight"?order[(index+1)%order.length]:e.key==="ArrowLeft"?order[(index+order.length-1)%order.length]:e.key==="Home"?order[0]:e.key==="End"?order.at(-1):null;if(next){e.preventDefault();selectTab(next,true);}};}
-  let tabDrag=null;tablist.addEventListener("pointerdown",e=>{const tab=e.target.closest(".tab");if(tab&&e.button===0)tabDrag={tab,x:e.clientX,y:e.clientY,id:e.pointerId,started:false};});window.addEventListener("pointermove",e=>{if(!tabDrag||e.pointerId!==tabDrag.id)return;if(!tabDrag.started&&Math.hypot(e.clientX-tabDrag.x,e.clientY-tabDrag.y)<6)return;tabDrag.started=true;tabDrag.tab.classList.add("dragging");e.preventDefault();const before=[...tablist.querySelectorAll(".tab")].filter(t=>t!==tabDrag.tab).find(t=>e.clientX<t.getBoundingClientRect().left+t.getBoundingClientRect().width/2);tablist.insertBefore(tabDrag.tab,before||null);});window.addEventListener("pointerup",e=>{if(tabDrag?.id===e.pointerId){tabDrag.tab.classList.remove("dragging");tabDrag=null;}});
+  for(const tab of tabs) {tab.onclick=()=>selectTab(tab);tab.onkeydown=e=>{const order=[...tablist.querySelectorAll(".tab")],index=order.indexOf(tab);if(e.altKey&&e.shiftKey&&["ArrowLeft","ArrowRight"].includes(e.key)){e.preventDefault();const neighbor=order[index+(e.key==="ArrowLeft"?-1:1)];if(neighbor){tablist.insertBefore(tab,e.key==="ArrowLeft"?neighbor:neighbor.nextSibling);saveOrder();tab.focus();}return;}const next=e.key==="ArrowRight"?order[(index+1)%order.length]:e.key==="ArrowLeft"?order[(index+order.length-1)%order.length]:e.key==="Home"?order[0]:e.key==="End"?order.at(-1):null;if(next){e.preventDefault();selectTab(next,true);}};}
+  let tabDrag=null;tablist.addEventListener("pointerdown",e=>{const tab=e.target.closest(".tab");if(tab&&e.button===0)tabDrag={tab,x:e.clientX,y:e.clientY,id:e.pointerId,started:false};});window.addEventListener("pointermove",e=>{if(!tabDrag||e.pointerId!==tabDrag.id)return;if(!tabDrag.started&&Math.hypot(e.clientX-tabDrag.x,e.clientY-tabDrag.y)<6)return;tabDrag.started=true;tabDrag.tab.classList.add("dragging");e.preventDefault();const before=[...tablist.querySelectorAll(".tab")].filter(t=>t!==tabDrag.tab).find(t=>e.clientX<t.getBoundingClientRect().left+t.getBoundingClientRect().width/2);tablist.insertBefore(tabDrag.tab,before||null);});window.addEventListener("pointerup",e=>{if(tabDrag?.id===e.pointerId){tabDrag.tab.classList.remove("dragging");if(tabDrag.started)saveOrder();tabDrag=null;}});
   $("wrap-output").onclick=e=>{const pressed=e.currentTarget.getAttribute("aria-pressed")!=="true";e.currentTarget.setAttribute("aria-pressed",String(pressed));$("console-output").classList.toggle("wrapped",pressed);};
   const ws=$("workspace");let drag=null;const clamp=(n,min,max)=>Math.min(max,Math.max(min,n));
   for(const s of workspace.querySelectorAll('[role="separator"]')){
@@ -482,6 +513,7 @@
     window.renderStandbyWorkspace?.(view);
     const nextWorkspace = view.indexSelected ? "shared-index" : view.environment ? "environment:" + view.environment : null;
     const switchedWorkspace = canSwitchWorkspace && workspaceKey !== null && nextWorkspace !== null && workspaceKey !== nextWorkspace;
+    switchOrder(nextWorkspace && JSON.stringify([view.inventory?.project || "",nextWorkspace]));
     workspaceKey = nextWorkspace;
     canSwitchWorkspace = choosingTarget || ["complete", "failed", "cancelled"].includes(view.status);
     if (switchedWorkspace) {

@@ -90,6 +90,27 @@ async function post(path, payload = null, signal) {
   });
 }
 
+// Wizard ports change between launches. Keep layout choices with the repository preferences.
+function layoutPreferences(scope, key) {
+  const url = "/api/topology-preferences?project=" + encodeURIComponent("layout:" + scope);
+  let writes = Promise.resolve();
+  return {
+    async read() {
+      try {
+        const response = await fetch(url, {headers:authHeaders});
+        if (!response.ok) throw new Error();
+        return (await response.json())[key];
+      } catch { showConnection("Could not load layout preferences."); }
+    },
+    save(value) {
+      writes = writes.then(async () => {
+        const response = await post(url, {key, value});
+        if (!response.ok) throw new Error();
+      }).catch(() => showConnection("Could not save layout preferences."));
+    }
+  };
+}
+
 function reportActivity() {
   if (closed || vaultLocked || document.hidden) return;
   lastActivityReport = performance.now();
