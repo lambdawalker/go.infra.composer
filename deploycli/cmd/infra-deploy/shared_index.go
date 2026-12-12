@@ -339,10 +339,12 @@ func (cli deployCLI) configureSharedIndex(ctx context.Context, root, deployment,
 			record.Status = previousStatus
 			return saveDeploymentJSON(path, record)
 		}
+		ui.phase("apply", "Verify shared index")
 		return completeSharedIndex(ctx, dir, private, &record, probeIndex)
 	}
 
 	if deploy {
+		ui.phase("prepare", "Build shared index artifacts")
 		archives, unlock, err := cli.buildIndex(ctx, root)
 		if err != nil {
 			return err

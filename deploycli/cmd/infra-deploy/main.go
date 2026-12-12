@@ -458,6 +458,7 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 		banner(cli.spec, *action, *env)
 	}
 	if *action == "clean-cache" {
+		ui.phase("prepare", "Clear the build cache")
 		root, e := os.Getwd()
 		if e != nil {
 			return e
@@ -581,6 +582,7 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 		}
 	}
 	if *action == "configure-domain" {
+		ui.phase("settings", "Configure the deployment domain")
 		if *ci {
 			return errors.New("configure the deployment domain in an interactive run")
 		}
@@ -1263,6 +1265,7 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 	if *action == "report" || *action == "preview" || *action == "deploy" {
 		attempt := cli.newFeatureReport(ctx, root, dir, stack, private, local, Settings{1, *env, *profile, *region, *account, *backend}, projectName, *action)
 		if *action == "report" {
+			ui.phase("prepare", "Generate environment artifact report")
 			if err := attempt.finish(ctx, nil, *refreshReport); err != nil {
 				return err
 			}
@@ -1286,6 +1289,7 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 
 	}
 	if *action == "status" {
+		ui.phase("prepare", "Read stack outputs")
 		raw, e := outputIn(ctx, dir, "pulumi", "stack", "output", "--stack", stack, "--json")
 		if e != nil {
 			return e

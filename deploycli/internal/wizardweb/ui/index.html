@@ -18,6 +18,7 @@
   <script src="/artifact-dependencies.js" defer></script>
   <script src="/deployment-history.js" defer></script>
   <script src="/global-report.js" defer></script>
+  <script src="/action-progress.js" defer></script>
   <script src="/workspace.js" defer></script>
 </head>
 <body>
@@ -90,7 +91,7 @@
         <div class="stripe-zone"><button class="stripe-button active" id="stripe-application" type="button" aria-label="Application and features" aria-pressed="true" title="Application and features"><svg class="icon"><use href="#ws-globe"></use></svg></button><button class="stripe-button" id="stripe-deployment-details" type="button" aria-label="Deployment details" aria-pressed="false" title="Deployment details"><svg class="icon"><use href="#ws-bolt"></use></svg></button></div>
       </nav>
       <aside class="sidebar" id="sidebar" aria-label="Deployment context">
-        <section class="panel progress"><div class="panel-heading"><h2>Progress</h2><button class="panel-toggle" id="toggle-progress" type="button" aria-label="Collapse progress" aria-expanded="true">−</button></div><div id="progress-body"><ol class="steps" id="workspace-phases"></ol></div></section>
+        <section class="panel progress" id="progress-panel"><div class="panel-heading"><h2>Progress</h2><button class="panel-toggle" id="toggle-progress" type="button" aria-label="Collapse progress" aria-expanded="true">−</button></div><div id="progress-body"><div class="progress-summary"><span id="progress-caption"></span><output id="progress-percent"></output><progress id="action-progress" max="100" value="0" aria-label="Action completion"></progress></div><ol class="steps" id="workspace-phases"></ol></div></section>
         <div class="h-divider" role="separator" tabindex="0" aria-label="Resize progress and deployment information" aria-orientation="horizontal" data-side="sidebar-height"></div>
         <section class="panel deployment"><div class="panel-heading"><h2 id="deployment-title">Application &amp; features</h2><span id="deployment-context" class="header-context"></span></div><div class="deployment-content"><section id="application-view" class="deployment-view"></section><section id="deployment-details-view" class="deployment-view deployment-details" hidden></section></div></section>
       </aside>
