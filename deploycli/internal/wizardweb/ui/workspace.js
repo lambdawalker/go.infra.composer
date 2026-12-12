@@ -158,7 +158,8 @@
     const previous=resources.get(state.selected?.key);
     selectionExplicit=selectionExplicit&&Boolean(previous);
     state.selected = (selectionExplicit && previous) || window.defaultTopologyHost(state.roots) || previous || state.plan[0]?.node || nodes[0] || null;
-    topology.setArtifacts(nodes,inventory.project || inventory.repository || "");
+    const project=inventory.project || inventory.repository || "";
+    topology.setArtifacts(nodes,project,JSON.stringify([project,workspaceKey,inventory.environment || ""]));
     topology.setSelection(state.selected?.key);
   }
   function setOwnerFilter(owner) {
@@ -500,7 +501,7 @@
       if(kind || view.action || view.status !== "running") switchedRun = null;
       if(modal) (modal==="signIn" ? signIn : dialog.querySelector("input:not([type=hidden])") || dialog.querySelector("button"))?.focus();
     }
-    const key=view.run+":"+JSON.stringify(view.inventory)+":"+JSON.stringify(view.changes)+":"+JSON.stringify(view.changeCountsByOwner);
+    const key=JSON.stringify(workspaceKey)+":"+view.run+":"+JSON.stringify(view.inventory)+":"+JSON.stringify(view.changes)+":"+JSON.stringify(view.changeCountsByOwner);
     if(key!==state.reportRun) {state.reportRun=key;buildInventory(view);renderOwnerFilters();details();tree();changes();}
     context(view);
     const source=[...$("phases").children], progressBody=$("progress-body"), previousScroll=progressBody.scrollTop;
