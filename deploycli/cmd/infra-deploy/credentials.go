@@ -9,7 +9,9 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/lambdawalker/go.infra.composer/deploycli/internal/wizardweb"
@@ -29,6 +31,27 @@ type providerCredentials struct {
 
 type credentialsKey struct{}
 
+// Authentication errors identify the file but never include credentials or key material.
+type vaultUnlockError struct {
+	path, kind string
+}
+
+func (e *vaultUnlockError) Error() string {
+	return fmt.Sprintf("%s vault unlock failed at %s; existing file preserved", e.kind, e.path)
+}
+
+// Once promoted, the deployment vault is authoritative. A retained legacy vault
+// must not prevent access to valid current credentials or resurrect an old token.
+func readDeploymentCredentials(central, legacy, pass string) (providerCredentials, error) {
+	path := filepath.Join(central, "credentials.bin")
+	if _, err := os.Stat(path); err == nil {
+		return readCredentials(path, pass)
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return providerCredentials{}, err
+	}
+	return readCredentials(filepath.Join(legacy, "credentials.bin"), pass)
+}
+
 func credentialsFrom(ctx context.Context) providerCredentials {
 	credentials, _ := ctx.Value(credentialsKey{}).(providerCredentials)
 	return credentials
@@ -37,12 +60,12 @@ func credentialsFrom(ctx context.Context) providerCredentials {
 func (c providerCredentials) fields() []wizardweb.Field {
 	return []wizardweb.Field{
 		{
-			Name: cloudflareField, Group: "Credentials", Label: "Cloudflare API token", Kind: "password",
+			Name: cloudflareField, Group: "Credentials and vault", Label: "Cloudflare API token", Kind: "password",
 			Saved: c.Cloudflare != "",
 			Help:  "Used for Cloudflare DNS. Leave blank to keep the existing credential.",
 		},
 		{
-			Name: githubField, Group: "Credentials", Label: "GitHub token", Kind: "password",
+			Name: githubField, Group: "Credentials and vault", Label: "GitHub token", Kind: "password",
 			Saved: c.GitHub != "",
 			Help:  "Used for GitHub deployment setup. Leave blank to keep the existing credential or sign in with GitHub CLI.",
 		},
@@ -98,7 +121,7 @@ func readCredentials(path, pass string) (providerCredentials, error) {
 		return credentials, err
 	}
 	if len(data) < vaultHeaderSize || string(data[:4]) != credentialMagic {
-		return credentials, errors.New("invalid credential vault; existing file preserved")
+		return credentials, fmt.Errorf("invalid credential vault at %s; existing file preserved", path)
 	}
 	g, err := vaultCipher(pass, data[4:vaultHeaderSize])
 	if err != nil {
@@ -106,15 +129,15 @@ func readCredentials(path, pass string) (providerCredentials, error) {
 	}
 	end := vaultHeaderSize + g.NonceSize()
 	if len(data) < end+g.Overhead() {
-		return credentials, errors.New("corrupt credential vault; existing file preserved")
+		return credentials, fmt.Errorf("corrupt credential vault at %s; existing file preserved", path)
 	}
 	plain, err := g.Open(nil, data[vaultHeaderSize:end], data[end:], []byte(path))
 	if err != nil {
-		return credentials, errors.New("credential vault unlock failed; existing file preserved")
+		return credentials, &vaultUnlockError{path: path, kind: "credential"}
 	}
 	defer clear(plain)
 	if err := json.Unmarshal(plain, &credentials); err != nil {
-		return providerCredentials{}, errors.New("invalid credential vault contents; existing file preserved")
+		return providerCredentials{}, fmt.Errorf("invalid credential vault contents at %s; existing file preserved", path)
 	}
 	return credentials, nil
 }

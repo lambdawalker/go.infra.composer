@@ -60,7 +60,7 @@ func (cli deployCLI) newFeatureReport(ctx context.Context, root, dir, stack, pri
 		var receipt bucketReceipt
 		u, _ := url.Parse(s.Backend)
 		if json.Unmarshal(b, &receipt) == nil && u != nil && receipt.Created && receipt.Name == u.Host && receipt.Account == s.Account && receipt.Region == s.Region {
-			a := reporting.Artifact{Key: "bootstrap:state-bucket:" + receipt.Name, Name: receipt.Name, Type: "aws:s3/stateBucket", Description: "Stores Pulumi deployment state for this feature's environments.", Provider: "aws", ProviderID: receipt.Name, Owner: cli.owner(), Feature: cli.spec.Feature, Priority: 20, Observation: reporting.Observation{Status: reporting.Unknown, Reason: reporting.CheckFailed, Source: "aws-s3-head-bucket", ObservedAt: time.Now().UTC()}}
+			a := reporting.Artifact{Key: "bootstrap:state-bucket:" + receipt.Name, Name: receipt.Name, Type: "aws:s3/stateBucket", Description: cli.stateBucketDescription(), Provider: "aws", ProviderID: receipt.Name, Owner: cli.owner(), Feature: cli.spec.Feature, Priority: 20, Observation: reporting.Observation{Status: reporting.Unknown, Reason: reporting.CheckFailed, Source: "aws-s3-head-bucket", ObservedAt: time.Now().UTC()}}
 			if _, e := r.run(ctx, root, "aws", "s3api", "head-bucket", "--bucket", receipt.Name, "--expected-bucket-owner", s.Account); e == nil {
 				a.Observation.Status = reporting.Present
 				a.Observation.Reason = ""
@@ -93,32 +93,72 @@ func (cli deployCLI) ownFeature(as []reporting.Artifact) []reporting.Artifact {
 	for i := range as {
 		as[i].Owner = cli.owner()
 		as[i].Feature = cli.spec.artifactFeature(as[i].Key, as[i].Name)
+		if as[i].Type == "aws:s3/stateBucket" && strings.HasPrefix(as[i].Key, "bootstrap:state-bucket:") {
+			as[i].Description = cli.stateBucketDescription()
+			continue
+		}
+		if idx := cli.spec.DiscoveryStack; idx != nil && idx.standardBuilds != nil && cli.spec.Feature == "Shared index" {
+			as[i].Owner = "github.com/lambdawalker/go.infra.composer"
+		}
 		if description := cli.spec.ArtifactDescriptions[as[i].Name]; description != "" {
 			as[i].Description = description
 		}
 	}
 	return as
 }
+
+func (cli deployCLI) stateBucketDescription() string {
+	if cli.spec.Feature == "Shared index" {
+		return "Stores the shared index's Pulumi state, resource IDs and encrypted configuration for updates and teardown. Separate from the runtime environment directory."
+	}
+	return "Stores Pulumi deployment state for this feature's environments."
+}
 func (r *featureReport) warn(code string) { r.report.Warnings = append(r.report.Warnings, code) }
 
-func (r *featureReport) publish(ctx context.Context, includePreview bool, plans ...[]byte) {
-	if wizard(ctx).browser == nil {
+func (r *featureReport) readPreview(plan []byte) {
+	if r.previewLog != "" {
+		if f, err := os.Open(r.previewLog); err == nil {
+			artifacts, err := cli.ApplyPreview(r.report.Artifacts, f)
+			f.Close()
+			r.report.Artifacts = r.cli.ownFeature(artifacts)
+			if err != nil {
+				r.warn("preview_events_invalid")
+			}
+		} else {
+			r.warn("preview_events_unavailable")
+		}
+	}
+	if len(plan) != 0 {
+		if artifacts, err := cli.ApplyPlanDependencies(r.report.Artifacts, bytes.NewReader(plan)); err == nil {
+			r.report.Artifacts = r.cli.ownFeature(artifacts)
+		} else {
+			r.warn("preview_plan_invalid")
+		}
+	}
+}
+
+// preview keeps the plan's safe relationship metadata for the final report.
+// An interrupted apply can leave planned resources without a state row.
+func (r *featureReport) preview(ctx context.Context, plan []byte) error {
+	eventLog := r.previewLog
+	r.readPreview(plan)
+	r.previewLog = ""
+	if eventLog != "" {
+		defer os.Remove(eventLog)
+	}
+	r.publish(ctx)
+	if ui := wizard(ctx); ui.browser != nil {
+		return ui.preview(plan, r.cli.spec, eventLog)
+	}
+	return nil
+}
+
+func (r *featureReport) publish(ctx context.Context) {
+	browser := wizard(ctx).browser
+	if browser == nil {
 		return
 	}
 	report := r.report
-	if includePreview && r.previewLog != "" {
-		if f, err := os.Open(r.previewLog); err == nil {
-			if artifacts, err := cli.ApplyPreview(report.Artifacts, f); err == nil {
-				report.Artifacts = r.cli.ownFeature(artifacts)
-			}
-			f.Close()
-		}
-	}
-	if len(plans) > 0 {
-		if artifacts, err := cli.ApplyPlanDependencies(report.Artifacts, bytes.NewReader(plans[0])); err == nil {
-			report.Artifacts = r.cli.ownFeature(artifacts)
-		}
-	}
 	if r.bootstrap != nil {
 		found := false
 		for _, a := range report.Artifacts {
@@ -131,9 +171,10 @@ func (r *featureReport) publish(ctx context.Context, includePreview bool, plans 
 			report.Artifacts = append(report.Artifacts, *r.bootstrap)
 		}
 	}
-	wizard(ctx).browser.Inventory(reporting.Normalize(report))
+	browser.Inventory(reporting.Normalize(report))
 }
 func (r *featureReport) readState(ctx context.Context) {
+	wizard(ctx).note("Reading Pulumi stack state for " + r.stack)
 	b, e := r.run(ctx, r.dir, "pulumi", "stack", "export", "--stack", r.stack)
 	if e != nil {
 		r.warn("state_read_failed")
@@ -142,7 +183,7 @@ func (r *featureReport) readState(ctx context.Context) {
 		}
 		return
 	}
-	as, e := cli.ReadState(bytes.NewReader(b), time.Now().UTC())
+	as, e := cli.ReadStateWithProject(bytes.NewReader(b), time.Now().UTC(), filepath.ToSlash(r.cli.spec.PulumiDir))
 	clear(b)
 	if e != nil {
 		r.warn("state_invalid")
@@ -151,6 +192,7 @@ func (r *featureReport) readState(ctx context.Context) {
 		}
 		return
 	}
+	wizard(ctx).detail("Resources read from stack state", fmt.Sprint(len(as)))
 	previous := r.report
 	r.report.Artifacts = r.cli.ownFeature(as)
 	// Retain planned actions and old identities only as unknown on replacements/removal.
@@ -186,17 +228,9 @@ func (r refreshReportRunner) Run(ctx context.Context, dir string, args []string,
 }
 func (r *featureReport) finish(ctx context.Context, runErr error, refresh bool) error {
 	if r.previewLog != "" {
-		if f, e := os.Open(r.previewLog); e == nil {
-			as, e := cli.ApplyPreview(r.report.Artifacts, f)
-			f.Close()
-			r.report.Artifacts = r.cli.ownFeature(as)
-			if e != nil {
-				r.warn("preview_events_invalid")
-			}
-		} else {
-			r.warn("preview_events_unavailable")
-		}
+		r.readPreview(nil)
 		os.Remove(r.previewLog)
+		r.previewLog = ""
 	}
 	if r.applied {
 		r.readState(ctx)
@@ -227,10 +261,15 @@ func (r *featureReport) finish(ctx context.Context, runErr error, refresh bool) 
 		r.report.Metadata.Outcome = "incomplete"
 	}
 	r.report = reporting.Normalize(r.report)
+	wizard(ctx).note("Writing HTML, JSON and Markdown artifact reports")
+	for _, warning := range r.report.Warnings {
+		wizard(ctx).detail("Report warning", warning)
+	}
 	if e := r.saveBundle(ctx); e != nil {
 		return e
 	}
 	if r.report.Metadata.Operation != "preview" {
+		wizard(ctx).note("Saving inventory for the topology view")
 		if e := reporting.SaveCache(r.cache, r.report); e != nil {
 			return e
 		}

@@ -1,14 +1,15 @@
 module github.com/lambdawalker/go.infra.composer/deploycli
 
-go 1.25.0
+go 1.27.3
 
 require (
 	github.com/aws/aws-sdk-go-v2 v1.36.3
 	github.com/aws/aws-sdk-go-v2/config v1.29.9
 	github.com/aws/aws-sdk-go-v2/credentials v1.17.62
-	github.com/charmbracelet/x/term v0.2.1
-	github.com/lambdawalker/go.infra.composer v0.0.0-20261130194825-ec30572498d7
-	golang.org/x/sys v0.36.0
+	github.com/charmbracelet/x/term v0.2.2
+	github.com/lambdawalker/go.infra.composer v0.0.0-20261210100019-d39c39f928a0
+	github.com/lambdawalker/go.infra.composer/standardindex v0.0.0-20261211043627-a72e251fc91b
+	golang.org/x/sys v0.49.0
 	gopkg.in/yaml.v3 v3.0.1
 )
 

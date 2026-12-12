@@ -45,6 +45,7 @@
     EventRule:"Schedules or responds to background events", EventTarget:"Routes a background event to its handler"
   })[type.split(":").at(-1)] || "Deployment resource for this application";
   let selectionExplicit=false;
+  let dependencyPreview = new Set(), clearDependencyPreview = () => {}, previewScroll = null;
   const state = { selected:null, expanded:new Set(), filterKey:null, detailOpen:true, progressOpen:true, progressKey:null, progressTarget:null, deploymentView:"application", inventory:null, plan:[], nodes:[], roots:[], reportRun:null };
   const ownerLabel = artifact => artifact.feature || artifact.owner?.split("/").at(-1) || state.inventory?.repository?.split("/").at(-1) || "Project";
   let ownerFilter = "", ownerScope = "", ownerCounts = new Map(), driftRenderKey = "";
@@ -57,11 +58,15 @@
     changesOnly:$("topology-changes"),trace:$("topology-trace"),relationship:$("topology-relationship"),
     frameButton:$("topology-frame"),branchButton:$("topology-branch"),labels:$("topology-labels"),
     iconSettings:$("topology-icon-settings"),iconDialog:$("topology-icon-dialog"),iconRows:$("topology-icon-rows"),
-    onSelect:key=>{const artifact=state.nodes.find(a=>a.key===key);if(artifact)select(artifact,true);}
+    onSelect:(key,event)=>{const artifact=state.nodes.find(a=>a.key===key);if(artifact)select(artifact,true,event);}
   });
   const dialog = $("workspace-dialog"), dialogContent = $("dialog-content"), promptActions = $("prompt-actions"), signInActions = $("sign-in-actions"), countdown = $("countdown"), stop = $("stop"), lockPanel = document.querySelector("#vault-lock .lock-panel");
   const actionHome = promptActions.parentNode, signInActionHome = signInActions.parentNode, countdownHome = countdown.parentNode, stopHome = stop.parentNode, lockHome = $("vault-lock");
   let routeKey = null;
+  let workspaceKey = null;
+  let canSwitchWorkspace = false;
+  let switchedRun = null;
+  const selectedTabs = new Map();
   dialog.addEventListener("cancel", event => {
     event.preventDefault();
     if (dialog.dataset.mode === "teardown") stop.click();
@@ -101,7 +106,7 @@
     if (!show && signIn.parentNode !== originalParent) originalParent.prepend(signIn);
     if (!show && panel.parentNode !== originalParent) originalParent.insertBefore(panel, signIn);
     wizard.hidden = show; workspace.hidden = !show;
-    if(!show)topology.deactivate();
+    if(!show){clearDependencyPreview();topology.deactivate();}
     return show;
   }
   function buildInventory(view) {
@@ -112,6 +117,8 @@
     const resources = new Map();
     const nodes = (inventory.artifacts || []).map((raw, id) => ({...raw, id, children:[], parentNode:null, action:view.reviewed ? "same" : operation(raw.action), symbol:symbolFor(raw.type || "")}));
     for (const a of nodes) resources.set(a.key, a);
+    const stack = view.indexSelected && nodes.find(a => a.component && a.type === "pulumi:pulumi:Stack");
+    if (stack && !state.nodes.some(previous => previous.key === stack.key)) state.expanded.add(stack.key);
 
     state.inventory = inventory;
     state.filterKey = null;
@@ -121,7 +128,7 @@
     for (const change of state.plan) if (!change.node) { // Some Pulumi plan entries are not managed artifacts in the report.
       const resource = change.resource, name = resource.split("::").at(-1);
       const type = resource.split("::").at(-2)?.split("$").at(-1) || "Resource";
-      const a = resources.get(resource) || {key:resource, name, type, id:nodes.length, parent:"", children:[], parentNode:null, owner:inventory.repository, feature:change.feature, description:purposeFor(type), presence:"unknown", action:operation(change.operation), symbol:symbolFor(type)};
+      const a = resources.get(resource) || {key:resource, name, type, id:nodes.length, parent:stack?.key || "", children:[], parentNode:null, owner:inventory.repository, feature:change.feature, description:purposeFor(type), presence:"unknown", action:operation(change.operation), symbol:symbolFor(type)};
       if (!resources.has(resource)) { nodes.push(a); resources.set(resource,a); }
       change.node = a;
     }
@@ -196,6 +203,7 @@
     return button;
   }
   function details() {
+    clearDependencyPreview();
     const box = $("detail-content"); box.replaceChildren();
     const a = state.selected;
     if (!a) { box.append(el("p", "No artifacts loaded. Connect to a deployment stack to check.", "muted")); return; }
@@ -203,6 +211,26 @@
     glyph.append(artifactIcon(a));
     names.append(el("div", a.name || a.key, "detail-name"), el("span", a.component ? "Component group" : typeLabelFor(a.type || ""), "resource-type"));
     identity.append(glyph, names);
+    names.onclick = event => openModifiedConsole(a, event);
+    glyph.onclick = event => openModifiedConsole(a, event);
+    if (a.consoleURL) {
+      const link = el("a", "↗", "artifact-console-link");
+      link.href = a.consoleURL;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.title = "Open " + (a.name || "artifact") + " in AWS Console (new tab)";
+      link.setAttribute("aria-label", link.title);
+      identity.append(link);
+    }
+    if (a.declarationURL) {
+      const source = el("a", "GitHub ↗", "artifact-declaration-link");
+      source.href = a.declarationURL;
+      source.target = "_blank";
+      source.rel = "noopener noreferrer";
+      source.title = "Open the Pulumi declaration on GitHub (new tab)";
+      source.setAttribute("aria-label", source.title);
+      identity.append(source);
+    }
     box.append(identity, el("div", a.type || "Resource", "kind"), el("p", a.description || purposeFor(a.type || ""), "artifact-description"));
     const tags = el("div", "", "detail-actions"); tags.append(badge(a.action), artifactOwnerBadge(a, "depth-label")); box.append(tags);
     const dl = el("dl", "", "data-grid");
@@ -213,20 +241,22 @@
       const owner=state.nodes.find(node=>node.key===key);
       if (owner && (label!=="Pulumi group" || owner.component)) {
         const value=el("dd"),button=el("button",owner.name || owner.key,"detail-tree-entry");
-        button.type="button";button.onclick=()=>select(owner);
+        button.type="button";button.onclick=event=>select(owner,false,event);
         value.append(button);dl.append(el("dt",label),value);
       }
     }
     box.append(dl);
     window.renderWizardPreviewChange?.(box, state.plan.find(change => change.resource === a.key));
-    window.renderArtifactDependencies?.(box, a, state.nodes, navigateToArtifact);
-    const count = a.children.reduce(function visit(n,c){return n + 1 + c.children.reduce(visit,0)},0);
-    const heading = el("h3", "Subartifacts (" + count + ")"); heading.className="subartifact-heading"; box.append(heading);
-    if (!a.children.length) box.append(el("p", "No subartifacts", "muted"));
-    else { const list=el("ul","","detail-tree"); for (const child of a.children) { const item=el("li"); const button=el("button",child.name || child.key,"detail-tree-entry"); button.type="button"; button.onclick=()=>select(child); item.append(button);list.append(item); }box.append(list); }
+    clearDependencyPreview = window.renderArtifactDependencies?.(box, a, state.nodes, navigateToArtifact, previewDependency) || (() => {});
   }
-  function select(a, reveal=false) { selectionExplicit=true;state.selected=a; for(let p=a.parentNode;p;p=p.parentNode) state.expanded.add(p.key); if(reveal) toggleDetails(true); details(); tree(); changes(); topology.setSelection(a.key); }
-  function navigateToArtifact(artifact) {
+  function openModifiedConsole(artifact, event) {
+    if (!artifact.consoleURL || !(event?.ctrlKey || event?.metaKey)) return false;
+    window.open(artifact.consoleURL, "_blank", "noopener,noreferrer");
+    return true;
+  }
+  function select(a, reveal=false, event) { if (openModifiedConsole(a, event)) return; selectionExplicit=true;state.selected=a; for(let p=a.parentNode;p;p=p.parentNode) state.expanded.add(p.key); if(reveal) toggleDetails(true); details(); tree(); changes(); topology.setSelection(a.key); }
+  function navigateToArtifact(artifact,event) {
+    if (openModifiedConsole(artifact,event)) return;
     if (ownerFilter && ownerLabel(artifact) !== ownerFilter) {
       ownerFilter = "";
       renderOwnerFilters();
@@ -239,17 +269,33 @@
     }
   }
   function matches(a,q,filter) { return (!ownerFilter || ownerLabel(a) === ownerFilter) && (a.name || a.key).toLowerCase().includes(q) && (filter==="all" || filter==="changed" && a.action!=="same" && a.action!=="unknown" || filter==="unchanged" && a.action==="same" || filter==="unknown" && a.presence==="unknown"); }
+  function previewDependency(artifacts) {
+    const keys = new Set((Array.isArray(artifacts) ? artifacts : [artifacts]).map(a => a?.key));
+    const next = new Set(state.nodes.filter(a => keys.has(a.key)));
+    if (next.size === dependencyPreview.size && [...next].every(a => dependencyPreview.has(a))) return;
+    if (!dependencyPreview.size && next.size) previewScroll = $("list").scrollTop;
+    dependencyPreview = next;
+    topology.setHighlight([...next].map(a => a.key));
+    tree();
+    if (next.size) $("list").querySelector(".dependency-preview")?.scrollIntoView({block:"nearest"});
+    else { if (previewScroll !== null) $("list").scrollTop = previewScroll; previewScroll = null; }
+  }
+  window.addEventListener("blur", () => clearDependencyPreview());
   function tree() {
     const q=$("search").value.trim().toLowerCase(), filter=$("filter").value;
     const filterKey=[q, filter, ownerFilter].join("\0"), filterChanged=state.filterKey!==filterKey;
     state.filterKey=filterKey;
     const matching=state.nodes.filter(a=>matches(a,q,filter)); $("count").textContent=matching.length+" of "+state.nodes.length;
     const included=new Set(); for(const a of matching) for(let p=a;p;p=p.parentNode) {included.add(p);if(filterChanged&&(q||filter!=="all"||ownerFilter)) state.expanded.add(p.key);}
-    const box=$("list");box.replaceChildren(); if(!matching.length) {box.append(el("p",state.nodes.length ? "No artifacts match." : "No artifacts loaded. Connect to a deployment stack to check.","muted"));return;}
+    const previewParents=new Set();
+    for(const a of dependencyPreview)for(let p=a;p;p=p.parentNode){included.add(p);if(p!==a)previewParents.add(p.key);}
+    const revealed=[...dependencyPreview].filter(a=>!matching.includes(a)).length;
+    if(revealed)$("count").textContent+=" · "+revealed+" related artifact"+(revealed===1?"":"s")+" shown";
+    const box=$("list");box.replaceChildren(); if(!included.size) {box.append(el("p",state.nodes.length ? "No artifacts match." : "No artifacts loaded. Connect to a deployment stack to check.","muted"));return;}
     const list=el("ul","","artifact-tree");
     function appendNode(parent,a) {
       const item=el("li","","tree-node"), row=el("div","","tree-row"), children=a.children.filter(c=>included.has(c));
-      const expanded=children.length>0 && state.expanded.has(a.key);
+      const expanded=children.length>0 && (state.expanded.has(a.key)||previewParents.has(a.key));
       item.classList.toggle("expanded",expanded);
       if(children.length) {
         const toggle=el("button","","branch-toggle");toggle.type="button";toggle.id="artifact-toggle-"+a.id;
@@ -260,11 +306,13 @@
         toggle.onclick=()=>{expanded?state.expanded.delete(a.key):state.expanded.add(a.key);tree();$(toggle.id)?.focus();};row.append(toggle);
       } else row.append(el("span","","branch-spacer"));
       const card = el("div", "", "tree-card");
+      card.classList.toggle("dependency-preview", a !== state.selected && dependencyPreview.has(a));
+      card.dataset.artifactKey = a.key;
       const entry = el("button", "", "tree-entry");
       entry.type = "button";
       entry.append(artifactIcon(a), el("span", a.name || a.key, "artifact-name"));
       entry.setAttribute("aria-current", String(state.selected === a));
-      entry.onclick = () => select(a);
+      entry.onclick = event => select(a,false,event);
       const meta = el("div", "", "tree-meta");
       meta.append(badge(a.action), artifactOwnerBadge(a, "tree-owner"));
       card.classList.toggle("tree-context", Boolean(ownerFilter) && ownerLabel(a) !== ownerFilter);
@@ -292,7 +340,7 @@
       const meta = el("span", "", "change-meta");
       meta.append(el("small", a.type), badge(operation(change.operation)));
       card.append(top, meta);
-      card.onclick = () => select(a, true);
+      card.onclick = event => select(a,true,event);
       row.append(card, artifactOwnerBadge(a, "change-owner depth-label"));
       box.append(row);
     }
@@ -337,7 +385,7 @@
         if (node) {
           const link = el("button", artifact.name || artifact.key, "detail-tree-entry");
           link.type = "button";
-          link.onclick = () => navigateToArtifact(state.nodes.find(candidate => candidate.key === artifact.key) || node);
+          link.onclick = event => navigateToArtifact(state.nodes.find(candidate => candidate.key === artifact.key) || node,event);
           item.append(link);
         } else item.append(el("span", artifact.name || artifact.key));
         list.append(item);
@@ -368,10 +416,10 @@
     $("artifact-total").textContent=String(i.artifacts?.length || 0);
     $("change-total").textContent=view.reviewed ? String(view.total || 0) : "—";
     $("unknown-total").textContent=String((i.artifacts || []).filter(a=>a.presence==="unknown").length);
-    $("plan-state").textContent=view.reviewed ? "Plan ready" : view.action === "report" ? "Artifact report" : ["preview","deploy"].includes(view.action) ? "Preparing plan" : (i.artifacts?.length ? "Recorded state" : "Awaiting inventory");
+    $("plan-state").textContent=view.reviewed ? "Plan ready" : view.action === "report-index" && view.status === "complete" ? "Report generated" : ["report", "report-index"].includes(view.action) ? "Artifact report" : ["preview","deploy","preview-index","deploy-index"].includes(view.action) ? "Preparing plan" : (i.artifacts?.length ? "Recorded state" : "Awaiting inventory");
     $("changes").dataset.state = view.reviewed ? "ready" : "pending";
     $("preview-summary").hidden = false;
-    $("proposed-changes").hidden = !["preview", "deploy", "report"].includes(view.action);
+    $("proposed-changes").hidden = !["preview", "deploy", "report", "preview-index", "deploy-index"].includes(view.action);
     const planLimit = $("plan-limit");
     planLimit.hidden = !view.reviewed || state.plan.length >= view.total;
     planLimit.textContent = planLimit.hidden ? "" : "Showing " + state.plan.length + " of " + view.total + " changes. Owner counts include the full plan.";
@@ -388,7 +436,7 @@
     const output=$("console-output"),atBottom=output.scrollHeight-output.scrollTop-output.clientHeight<35;
     const lines=view.activity || [];output.replaceChildren(...lines.map(line=>el("div",line,"log-line")));$("line-count").textContent=String(lines.length);if(atBottom)output.scrollTop=output.scrollHeight;
   }
-  function toggleDetails(open) { state.detailOpen=open;const body=$("detail-content");body.hidden=!open;const pane=$("right"),toggle=$("toggle-details"),stripe=$("stripe-details");toggle.textContent=open?"−":"+";for(const b of [toggle,stripe]){b.setAttribute("aria-expanded",String(open));b.setAttribute("aria-label",(open?"Collapse":"Expand")+" artifact details");}pane.dataset.detailsCollapsed=String(!open);pane.style.gridTemplateRows=open?(pane.dataset.openRows||""):"36px 0 minmax(225px,1fr)";stripe.classList.toggle("active",open); }
+  function toggleDetails(open) { if(!open)clearDependencyPreview();state.detailOpen=open;const body=$("detail-content");body.hidden=!open;const pane=$("right"),toggle=$("toggle-details"),stripe=$("stripe-details");toggle.textContent=open?"−":"+";for(const b of [toggle,stripe]){b.setAttribute("aria-expanded",String(open));b.setAttribute("aria-label",(open?"Collapse":"Expand")+" artifact details");}pane.dataset.detailsCollapsed=String(!open);pane.style.gridTemplateRows=open?(pane.dataset.openRows||""):"36px 0 minmax(225px,1fr)";stripe.classList.toggle("active",open); }
   function revealProgress(target) {
     const body=$("progress-body");
     if(!target || !target.isConnected || body.hidden || !body.clientHeight || getComputedStyle(body).overflowY==="visible")return;
@@ -404,7 +452,11 @@
   $("search").oninput=tree;$("filter").onchange=tree;
   const tabs=[$("overview-tab"),$("actions-tab"),$("inputs-tab"),$("topology-tab"),$("console-tab")], tablist=workspace.querySelector(".tabs");
   function activate(tab,focus=false){for(const t of tabs){const selected=t===tab;t.setAttribute("aria-selected",String(selected));t.tabIndex=selected?0:-1;$(t.getAttribute("aria-controls")).hidden=!selected;}if(tab===$("topology-tab"))topology.activate();else topology.deactivate();if(focus)tab.focus();}
-  for(const tab of tabs) {tab.onclick=()=>activate(tab);tab.onkeydown=e=>{const order=[...tablist.querySelectorAll(".tab")],index=order.indexOf(tab);if(e.altKey&&e.shiftKey&&["ArrowLeft","ArrowRight"].includes(e.key)){e.preventDefault();const neighbor=order[index+(e.key==="ArrowLeft"?-1:1)];if(neighbor)tablist.insertBefore(tab,e.key==="ArrowLeft"?neighbor:neighbor.nextSibling);return;}const next=e.key==="ArrowRight"?order[(index+1)%order.length]:e.key==="ArrowLeft"?order[(index+order.length-1)%order.length]:e.key==="Home"?order[0]:e.key==="End"?order.at(-1):null;if(next){e.preventDefault();activate(next,true);}};}
+  function selectTab(tab, focus = false) {
+    if (workspaceKey !== null) selectedTabs.set(workspaceKey, tab);
+    activate(tab, focus);
+  }
+  for(const tab of tabs) {tab.onclick=()=>selectTab(tab);tab.onkeydown=e=>{const order=[...tablist.querySelectorAll(".tab")],index=order.indexOf(tab);if(e.altKey&&e.shiftKey&&["ArrowLeft","ArrowRight"].includes(e.key)){e.preventDefault();const neighbor=order[index+(e.key==="ArrowLeft"?-1:1)];if(neighbor)tablist.insertBefore(tab,e.key==="ArrowLeft"?neighbor:neighbor.nextSibling);return;}const next=e.key==="ArrowRight"?order[(index+1)%order.length]:e.key==="ArrowLeft"?order[(index+order.length-1)%order.length]:e.key==="Home"?order[0]:e.key==="End"?order.at(-1):null;if(next){e.preventDefault();selectTab(next,true);}};}
   let tabDrag=null;tablist.addEventListener("pointerdown",e=>{const tab=e.target.closest(".tab");if(tab&&e.button===0)tabDrag={tab,x:e.clientX,y:e.clientY,id:e.pointerId,started:false};});window.addEventListener("pointermove",e=>{if(!tabDrag||e.pointerId!==tabDrag.id)return;if(!tabDrag.started&&Math.hypot(e.clientX-tabDrag.x,e.clientY-tabDrag.y)<6)return;tabDrag.started=true;tabDrag.tab.classList.add("dragging");e.preventDefault();const before=[...tablist.querySelectorAll(".tab")].filter(t=>t!==tabDrag.tab).find(t=>e.clientX<t.getBoundingClientRect().left+t.getBoundingClientRect().width/2);tablist.insertBefore(tabDrag.tab,before||null);});window.addEventListener("pointerup",e=>{if(tabDrag?.id===e.pointerId){tabDrag.tab.classList.remove("dragging");tabDrag=null;}});
   $("wrap-output").onclick=e=>{const pressed=e.currentTarget.getAttribute("aria-pressed")!=="true";e.currentTarget.setAttribute("aria-pressed",String(pressed));$("console-output").classList.toggle("wrapped",pressed);};
   const ws=$("workspace");let drag=null;const clamp=(n,min,max)=>Math.min(max,Math.max(min,n));
@@ -418,7 +470,7 @@
     const kind=view.prompt?.kind;
     const choosingTarget=kind==="actions" || kind==="environment";
     const target=choosingTarget?$("actions-slot"):kind==="form"?$("inputs-slot"):slot;
-    const modal=kind && !choosingTarget && kind!=="form" ? (kind==="teardown" ? "teardown" : "prompt") :
+    const modal=kind && !choosingTarget && (kind!=="form" || view.prompt?.modal) ? (kind==="teardown" ? "teardown" : "prompt") :
       view.signIn ? "signIn" : null;
     setDialog(modal);
     if(!modal && panel.parentNode!==target) target.prepend(panel);
@@ -426,12 +478,26 @@
     // the center panel for forms, questions, outcomes, and diagnostics.
     panel.hidden=!kind && Boolean(view.action) && ["running","stopping"].includes(view.status);
     window.renderStandbyWorkspace?.(view);
+    const nextWorkspace = view.indexSelected ? "shared-index" : view.environment ? "environment:" + view.environment : null;
+    const switchedWorkspace = canSwitchWorkspace && workspaceKey !== null && nextWorkspace !== null && workspaceKey !== nextWorkspace;
+    workspaceKey = nextWorkspace;
+    canSwitchWorkspace = choosingTarget || ["complete", "failed", "cancelled"].includes(view.status);
+    if (switchedWorkspace) {
+      const selectedTab = selectedTabs.get(workspaceKey);
+      if (selectedTab) activate(selectedTab);
+      switchedRun = view.run;
+    }
     const nextRoute=view.run+":"+(view.prompt?.id||view.phase+":"+view.status);
-    if(routeKey!==nextRoute) {
+    if(routeKey!==nextRoute || switchedWorkspace) {
       routeKey=nextRoute;
-      if(choosingTarget) activate($("actions-tab"));
-      else if(kind==="form") activate($("inputs-tab"));
+      // Switching targets can publish a new action prompt immediately or on the next update.
+      const preserveTab = kind === "actions" && switchedRun === view.run;
+      if(choosingTarget) {
+        if(!preserveTab) activate($("actions-tab"));
+      }
+      else if(kind==="form" && !modal) activate($("inputs-tab"));
       else if(!modal && view.action) activate($("overview-tab"));
+      if(kind || view.action || view.status !== "running") switchedRun = null;
       if(modal) (modal==="signIn" ? signIn : dialog.querySelector("input:not([type=hidden])") || dialog.querySelector("button"))?.focus();
     }
     const key=view.run+":"+JSON.stringify(view.inventory)+":"+JSON.stringify(view.changes)+":"+JSON.stringify(view.changeCountsByOwner);

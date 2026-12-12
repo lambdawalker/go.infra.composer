@@ -154,8 +154,8 @@ func (w interaction) deliberate(label, expected string) error {
 	return nil
 }
 
-func wizardActionOptions() []wizardweb.Option {
-	return []wizardweb.Option{
+func (cli deployCLI) wizardActionOptions() []wizardweb.Option {
+	options := []wizardweb.Option{
 		{Value: "preview", Label: "Preview changes", Description: "Build and see what Pulumi plans to change. The run stops after the preview."},
 		{Value: "deploy", Label: "Preview and deploy", Description: "Review the Pulumi plan, then approve it to make changes in AWS."},
 		{Value: "setup", Label: "Set up deployment", Description: "Prepare the state bucket, Pulumi stack, and deployment settings."},
@@ -165,10 +165,16 @@ func wizardActionOptions() []wizardweb.Option {
 		{Value: "destroy", Label: "Remove this environment", Description: "Retire the open environment from discovery and destroy its Pulumi stack. Requires its stack name to confirm."},
 		{Value: "github-teardown", Label: "Remove GitHub configuration", Description: "Remove the selected environment's GitHub deployment configuration and its dedicated IAM role when managed here."},
 	}
+	if cli.spec.DeploymentRegistry && cli.spec.DiscoveryStack != nil {
+		options = append(options, indexActions(sharedIndexRecord{})...)
+	}
+	if cli.spec.DeploymentDomain {
+		options = append(options, domainAction())
+	}
+	return options
 }
 
-func (w interaction) selectAction() (string, error) {
-	options := wizardActionOptions()
+func (w interaction) selectAction(options []wizardweb.Option) (string, error) {
 	prompt := wizardweb.Prompt{Kind: "actions", Label: "What would you like to run?", Options: options}
 	for {
 		value, err := w.browser.Ask(w.ctx, prompt)

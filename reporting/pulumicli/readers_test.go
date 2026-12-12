@@ -280,3 +280,19 @@ func TestComponentHierarchyFromStatePreviewAndPlan(t *testing.T) {
 	check(ApplyPreview(legacy, strings.NewReader(events)))
 	check(ApplyPlanDependencies(legacy, strings.NewReader(plan)))
 }
+
+func TestHostnameMatchDoesNotParentCertificateUnderEndpoint(t *testing.T) {
+	const cert = "urn:pulumi:shared::index::aws:acm/certificate:Certificate::cert"
+	const domain = "urn:pulumi:shared::index::aws:apigatewayv2/domainName:DomainName::domain"
+	state := `{"deployment":{"resources":[{"urn":"` + cert + `","type":"aws:acm/certificate:Certificate","outputs":{"domainName":"index.example.test"}},{"urn":"` + domain + `","type":"aws:apigatewayv2/domainName:DomainName","id":"index.example.test"}]}}`
+	items, err := ReadState(strings.NewReader(state), time.Now())
+	if err != nil || items[0].Parent != "" {
+		t.Fatalf("hostname became certificate parent: %v, %v", items, err)
+	}
+	items[0].Parent = domain
+	for _, a := range r.Normalize(r.Report{Artifacts: items}).Artifacts {
+		if a.Key == cert && a.Parent != "" {
+			t.Fatalf("stale parent in saved report: %s", a.Parent)
+		}
+	}
+}

@@ -42,7 +42,7 @@ func (cli deployCLI) browserEnvironments(root, requestedProject string) ([]wizar
 		return nil, err
 	}
 	composerDir := filepath.Join(home, ".infra-composer")
-	project := registeredProject(root, composerDir, requestedProject)
+	project := cli.spec.registeredProject(root, composerDir, requestedProject)
 	if project == "" {
 		return nil, nil
 	}
@@ -83,6 +83,9 @@ func (cli deployCLI) browserEnvironments(root, requestedProject string) ([]wizar
 }
 
 func (cli deployCLI) resolveBrowserEnvironment(root, project, mode, name string) (wizardweb.EnvironmentTarget, error) {
+	if mode == "index" && cli.hasSharedIndex() {
+		return cli.indexWorkspace(root, project), nil
+	}
 	if !cli.spec.validEnvironment(name) {
 		return wizardweb.EnvironmentTarget{}, errors.New("Use up to 31 lowercase letters, digits, or hyphens, starting with a letter. Production must be enabled by the project.")
 	}
@@ -120,11 +123,24 @@ func (cli deployCLI) resolveBrowserEnvironment(root, project, mode, name string)
 func (cli deployCLI) browserEnvironmentTarget(root, project, name string) wizardweb.EnvironmentTarget {
 	report, source := cli.savedInventory(root, project, name)
 	report.Scope.Environment = name
+	actions := cli.wizardActionOptions()
+	var index *wizardweb.SharedIndex
+	if cli.hasSharedIndex() {
+		index = cli.indexWorkspace(root, project).Index
+		filtered := make([]wizardweb.Option, 0, len(actions))
+		for _, action := range actions {
+			if !indexAction(action.Value) && (index.Ready || !requiresIndex(action.Value)) {
+				filtered = append(filtered, action)
+			}
+		}
+		actions = filtered
+	}
 	return wizardweb.EnvironmentTarget{
+		Actions: actions, Index: index,
 		Inventory: report, Source: source,
 		Drift:       cli.savedDrift(root, project, report.Scope),
 		Fields:      cli.startupSettingsFields(root, project, name, report, source),
-		History:     deploymentHistory(filepath.Join(root, ".deploy"), report.Scope),
+		History:     deploymentHistory(cli.browserDataPath(root, project), report.Scope),
 		Directories: cli.browserDeploymentDirectories(root, project, name),
 	}
 }

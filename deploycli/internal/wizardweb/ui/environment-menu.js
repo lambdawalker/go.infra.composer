@@ -148,32 +148,47 @@
   }
 
   function renderTabs(state, available) {
-    const names = state?.openEnvironments || [];
-    const key = JSON.stringify([names, state?.environment, available]);
+    const names = (state?.openEnvironments || []).map(name => ({name, index: false}));
+    if (state?.sharedIndex) names.unshift({name: "Shared index", index: true});
+    const key = JSON.stringify([Boolean(state), names, state?.environment, state?.indexSelected, state?.sharedIndex, available]);
     if (key === tabsKey) return;
     tabsKey = key;
     const focused = tabs.contains(document.activeElement) ? document.activeElement.textContent : "";
-    tabs.hidden = names.length === 0;
-    tabs.replaceChildren(...names.map(name => {
+    tabs.hidden = !state;
+    tabs.querySelectorAll("[data-index]").forEach(tab => tab.remove());
+    tabs.append(...names.map(({name, index}) => {
       const tab = node("button", name);
       tab.type = "button";
       tab.className = "environment-tab";
-      tab.title = name;
-      tab.disabled = !available;
-      if (name === state.environment) tab.setAttribute("aria-current", "true");
+      tab.title = index ? "Shared index · " + state.sharedIndex.status : name;
+      tab.dataset.index = String(index);
+      tab.disabled = !available || (index && state.prompt?.kind === "environment");
+      if (index ? state.indexSelected : (!state.indexSelected && name === state.environment)) tab.dataset.target = "current";
       return tab;
     }));
+    syncTabSelection();
     if (focused && available) {
       [...tabs.children].find(tab => tab.textContent === focused)?.focus();
     }
   }
 
+  function syncTabSelection() {
+    const reportOpen = !get("global-report").hidden;
+    for (const tab of tabs.children) {
+      const active = reportOpen ? tab.id === "global-tab" : tab.dataset.target === "current";
+      if (active) tab.setAttribute("aria-current", "true");
+      else tab.removeAttribute("aria-current");
+    }
+  }
+  tabs.addEventListener("report-visibility", syncTabSelection);
   tabs.addEventListener("click", async event => {
     const tab = event.target.closest(".environment-tab");
-    if (!tab || !selectable(view) || tab.textContent === view.environment) return;
+    if (tab?.id === "global-tab") return;
+    if (tab) window.closeGlobalReport?.();
+    if (!tab || !selectable(view) || (tab.dataset.index === "true" ? view.indexSelected : (!view.indexSelected && tab.textContent === view.environment))) return;
     pauseCountdown();
     try {
-      const response = await post("/api/environment", {id: selectionID(view), mode: "switch", name: tab.textContent});
+      const response = await post("/api/environment", {id: selectionID(view), mode: tab.dataset.index === "true" ? "index" : "switch", name: tab.dataset.index === "true" ? "" : tab.textContent});
       if (!response.ok && response.status !== 409) throw new Error((await response.text()).trim());
       await refresh();
     } catch (err) {
@@ -183,6 +198,7 @@
 
   window.renderEnvironmentMenu = state => {
     view = state;
+    window.updateGlobalReport?.(state);
     menu.hidden = !state;
     const available = Boolean(selectable(state));
     toggle.disabled = !available;

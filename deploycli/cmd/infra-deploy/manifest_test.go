@@ -56,10 +56,17 @@ func TestArtifactDescriptionsMustBeSafeAndNamed(t *testing.T) {
 		{"testhost.app", "First line\nSecond line"},
 		{"testhost.app", strings.Repeat("x", 301)},
 	} {
-		m := fixture(t, "email").spec
-		m.ArtifactDescriptions = map[string]string{tc.name: tc.description}
-		if err := m.validate(); err == nil {
-			t.Errorf("accepted artifact description %q: %q", tc.name, tc.description)
+		for _, index := range []bool{false, true} {
+			m := fixture(t, "email").spec
+			descriptions := map[string]string{tc.name: tc.description}
+			if index {
+				m.DiscoveryStack = &discoveryStackSpec{PulumiDir: "infrastructure/discovery", PulumiProject: "index", Stack: "shared", ArtifactDescriptions: descriptions}
+			} else {
+				m.ArtifactDescriptions = descriptions
+			}
+			if err := m.validate(); err == nil {
+				t.Errorf("index=%t accepted artifact description %q: %q", index, tc.name, tc.description)
+			}
 		}
 	}
 	m := fixture(t, "email").spec

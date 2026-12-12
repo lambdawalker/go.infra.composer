@@ -29,7 +29,7 @@ func (cli deployCLI) savedDrift(root, requestedProject string, scope reporting.S
 		return reporting.Report{}
 	}
 	composerDir := filepath.Join(home, ".infra-composer")
-	project := registeredProject(root, composerDir, requestedProject)
+	project := cli.spec.registeredProject(root, composerDir, requestedProject)
 	if project == "" {
 		return reporting.Report{}
 	}
@@ -151,7 +151,7 @@ func (cli deployCLI) checkDrift(ctx context.Context, root, private, project stri
 			return err
 		}
 	}
-	artifacts, err := pulumicli.ReadState(bytes.NewReader(state), report.Metadata.StartedAt)
+	artifacts, err := pulumicli.ReadStateWithProject(bytes.NewReader(state), report.Metadata.StartedAt, filepath.ToSlash(cli.spec.PulumiDir))
 	if err != nil {
 		return errors.New("could not parse the saved Pulumi stack for drift verification")
 	}

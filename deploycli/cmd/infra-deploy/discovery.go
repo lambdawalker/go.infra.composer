@@ -86,9 +86,11 @@ func (t discoveryTarget) validate() error {
 
 type discoveryClient struct {
 	discoveryTarget
-	environment string
-	credentials aws.CredentialsProvider
-	http        *http.Client
+	environment    string
+	credentials    aws.CredentialsProvider
+	http           *http.Client
+	changeProtocol string
+	protocolLoaded bool
 }
 
 func openDiscovery(ctx context.Context, private, environment, endpoint, discoveryRegion, stackRegion string) (*discoveryClient, error) {
@@ -146,11 +148,21 @@ func (c *discoveryClient) begin(ctx context.Context, private string) (int64, err
 }
 
 func (c *discoveryClient) change(ctx context.Context, change discovery.Change) (int64, error) {
+	if change.Operation != "begin" && change.Operation != "publish" && change.Operation != "retire" {
+		return 0, errors.New("unsupported discovery change")
+	}
+	if err := c.loadChangeProtocol(ctx); err != nil {
+		return 0, err
+	}
 	raw, err := json.Marshal(change)
 	if err != nil {
 		return 0, err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.URL+"/"+c.environment+"/changes", bytes.NewReader(raw))
+	endpoint := c.URL + "/" + c.environment + "/changes"
+	if c.changeProtocol == "operation-paths-v1" {
+		endpoint += "/" + change.Operation
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(raw))
 	if err != nil {
 		return 0, err
 	}
@@ -182,11 +194,49 @@ func (c *discoveryClient) change(ctx context.Context, change discovery.Change) (
 	return 0, fmt.Errorf("discovery %s was rejected (HTTP %d)", change.Operation, res.StatusCode)
 }
 
+// The directory advertises the fixed write protocol, never arbitrary URLs.
+// Missing capabilities mean the legacy /changes API. Failed writes are never
+// retried against another endpoint, avoiding duplicate revision reservations.
+func (c *discoveryClient) loadChangeProtocol(ctx context.Context) error {
+	if c.protocolLoaded {
+		return nil
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.URL, nil)
+	if err != nil {
+		return err
+	}
+	res, err := c.http.Do(req)
+	if err != nil {
+		return errors.New("could not read discovery write protocol")
+	}
+	defer res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		return fmt.Errorf("discovery directory was rejected (HTTP %d)", res.StatusCode)
+	}
+	const limit = 1 << 20
+	raw, err := io.ReadAll(io.LimitReader(res.Body, limit+1))
+	var directory struct {
+		discovery.Index
+		ChangeProtocol string `json:"changeProtocol"`
+	}
+	if err != nil || len(raw) > limit || json.Unmarshal(raw, &directory) != nil || directory.SchemaVersion != 1 || directory.Environments == nil {
+		return errors.New("invalid discovery directory for write protocol")
+	}
+	if directory.ChangeProtocol != "" && directory.ChangeProtocol != "operation-paths-v1" {
+		return errors.New("unsupported discovery write protocol; update the deployment wizard")
+	}
+	c.changeProtocol, c.protocolLoaded = directory.ChangeProtocol, true
+	return nil
+}
+
 func (s discoverySpec) ready(ctx context.Context, client *http.Client, connection discovery.Configuration) error {
-	ctx, stop := context.WithTimeout(ctx, time.Minute)
+	parent := ctx
+	ctx, stop := context.WithTimeout(ctx, 2*time.Minute)
 	defer stop()
 	address := strings.TrimSuffix(connection.APIURL, "/") + s.ProbePath
-	for {
+	label := fmt.Sprintf("%s %s (expected HTTP %d)", s.ProbeMethod, address, s.ProbeStatus)
+	last := "request timed out"
+	for attempt := 1; ; attempt++ {
 		req, err := http.NewRequestWithContext(ctx, s.ProbeMethod, address, nil)
 		if err != nil {
 			return err
@@ -195,14 +245,22 @@ func (s discoverySpec) ready(ctx context.Context, client *http.Client, connectio
 		if err == nil {
 			res.Body.Close()
 			if res.StatusCode == s.ProbeStatus {
+				wizard(ctx).note(fmt.Sprintf("Readiness %s succeeded on attempt %d.", label, attempt))
 				return nil
 			}
+			last = fmt.Sprintf("HTTP %d", res.StatusCode)
+		} else if ctx.Err() == nil {
+			last = describeTransportFailure(err).detail
 		}
+		wizard(ctx).note(fmt.Sprintf("Readiness %s, attempt %d: %s", label, attempt, last))
 		timer := time.NewTimer(3 * time.Second)
 		select {
 		case <-ctx.Done():
 			timer.Stop()
-			return errors.New("discovery readiness check did not reach the expected response")
+			if parent.Err() != nil {
+				return parent.Err()
+			}
+			return fmt.Errorf("readiness timed out for %s after %d attempts; last observation: %s", label, attempt, last)
 		case <-timer.C:
 		}
 	}

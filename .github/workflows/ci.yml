@@ -81,3 +81,18 @@ jobs:
       - run: go test -race -p=2 ./...
       - run: go vet -p=2 ./...
       - run: go build -o "$RUNNER_TEMP/discovery-registry" ./cmd/registry
+
+  standard-index:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: standardindex
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-go@v7.0.0
+        with:
+          go-version-file: standardindex/go.mod
+          cache-dependency-path: standardindex/go.sum
+      - run: go test -race -p=2 ./...
+      - run: go vet -p=2 ./...
+      - run: GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -tags lambda.norpc ./cmd/...
