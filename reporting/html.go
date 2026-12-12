@@ -3,6 +3,7 @@ package reporting
 import (
 	"embed"
 	"encoding/json"
+	"fmt"
 	"github.com/lambdawalker/go.infra.composer/internal/reportui"
 	"html/template"
 	"io"
@@ -88,6 +89,51 @@ func artifactIcon(a Artifact) string {
 	}
 }
 
+type issueCard struct{ Title, Log string }
+
+func reportIssueCards(r Report) []issueCard {
+	var cards []issueCard
+	seen := map[string]bool{}
+	add := func(code string) {
+		if seen[code] {
+			return
+		}
+		seen[code] = true
+		title := strings.ReplaceAll(code, "_", " ")
+		if code == "state_read_failed" {
+			title = "Pulumi could not read the stack state"
+		}
+		log := strings.Join(r.IssueLogs[code], "\n\n")
+		if log == "" {
+			log = "No additional diagnostic output was recorded for this issue."
+		}
+		cards = append(cards, issueCard{title, code + "\nStack: " + r.Scope.Stack + "\n" + log})
+	}
+	for _, code := range r.Warnings {
+		add(code)
+	}
+	if r.Metadata.Outcome == "failed" || r.Metadata.Outcome == "cancelled" {
+		add("deployment_" + r.Metadata.Outcome)
+	}
+	for _, a := range issues(r) {
+		var lines []string
+		for _, f := range artifactFields(a) {
+			if f.Value != "" {
+				lines = append(lines, f.Label+": "+f.Value)
+			}
+		}
+		reason := string(a.Observation.Reason)
+		if reason == "" {
+			reason = string(a.Observation.Status)
+		}
+		if a.PlannedAction != "" {
+			reason += " · " + a.PlannedAction
+		}
+		cards = append(cards, issueCard{fmt.Sprintf("%s · %s", display(a), reason), strings.Join(lines, "\n")})
+	}
+	return cards
+}
+
 var page = template.Must(template.Must(template.New("report.html").Funcs(template.FuncMap{
 	"style": func() template.CSS { return workspaceStyle }, "runtime": func() template.JS { return workspaceRuntime },
 	"controller": func() template.JS { return template.JS(staticText(reportTemplates, "workspace.js")) },
@@ -124,10 +170,11 @@ func WriteHTMLWithAttachmentHints(w io.Writer, r Report, hints map[string]string
 		Nodes       []Node
 		Context     []field
 		Summary     string
+		IssueCards  []issueCard
 		Issues      []Artifact
 		Features    []repositoryRow
 		Artwork     map[string]string
 		Counts      map[Status]int
 		Attachments map[string]string
-	}{r, displayHierarchy(r.Artifacts, attachments), contextFields(r)[2:], summary(r), issues(r), featureRows(r), artwork, counts, attachments})
+	}{r, displayHierarchy(r.Artifacts, attachments), contextFields(r)[2:], summary(r), reportIssueCards(r), issues(r), featureRows(r), artwork, counts, attachments})
 }

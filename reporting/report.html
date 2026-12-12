@@ -20,7 +20,7 @@
 <div class="layout"><aside class="sidebar" aria-label="Deployment overview"><h2>Deployment context</h2>
 <section class="context"><h2>Application &amp; features</h2><table><thead><tr><th scope="col">Application / Feature</th><th scope="col">Repository</th></tr></thead><tbody><tr><td>{{.Scope.Application}}</td><td>{{.Scope.Repository}}</td></tr>{{range .Features}}<tr><td>{{.Name}}</td><td>{{.Repository}}</td></tr>{{end}}</tbody></table></section>
 <section class="context"><h2>Deployment details</h2><dl>{{range .Context}}<dt>{{.Label}}</dt><dd>{{.Value}}</dd>{{end}}</dl></section>
-</aside><main class="main"><nav id="views" aria-label="Report views" hidden><button data-view="summary">Summary</button><button data-view="inventory">Artifacts</button>{{if .Nodes}}<button data-view="topology" id="topology-tab">Topology</button>{{end}}</nav>
+</aside><main class="main"><nav id="views" aria-label="Report views" hidden><button data-view="summary">Summary</button><button data-view="inventory">Artifacts</button>{{if .Nodes}}<button data-view="topology" id="topology-tab">Topology</button>{{end}}<button data-view="issues">Issues ({{len .IssueCards}})</button></nav>
 <section id="summary-panel"><h1>Deployment summary</h1><h2>{{.Scope.Application}}</h2>
 <p class="outcome">Outcome: {{.Metadata.Outcome}}</p><dl><dt>Environment</dt><dd>{{.Scope.Environment}}</dd><dt>Stack</dt><dd>{{.Scope.Stack}}</dd><dt>Revision</dt><dd>{{.Metadata.Revision}}{{if .Metadata.Dirty}} (dirty){{end}}</dd><dt>Duration</dt><dd>{{duration .Metadata}}</dd></dl>
 <div class="metrics">{{range $status,$count := .Counts}}<button class="metric status-{{$status}}" data-status="{{$status}}" {{if not $count}}disabled{{end}}><strong>{{$count}}</strong>{{$status}}</button>{{end}}</div><p>{{.Summary}}</p><p>Cached evidence loaded: {{.CacheLoaded}}</p>
@@ -28,6 +28,9 @@
 {{range .Warnings}}<p class="warning">Warning: {{.}}</p>{{end}}
 </section>
 {{if .Nodes}}{{template "topology.html" .}}{{end}}
+<section id="issues-panel"><h1>Deployment issues</h1>
+{{range .IssueCards}}<article class="issue-card"><details><summary>{{.Title}}</summary><pre>{{.Log}}</pre></details><button type="button" class="copy-issue" aria-label="Copy issue: {{.Title}}">Copy</button></article>
+{{else}}<p>No issues recorded for this attempt.</p>{{end}}</section>
 <section id="inventory-panel"><header class="toolbar"><h2>Artifacts</h2><label for="sort">Sort by</label><select id="sort"><option value="priority">Importance</option><option value="owner">Owner</option><option value="type">Type</option><option value="name">Name</option><option value="status">Status</option><option value="feature">Feature</option></select><button id="direction" type="button" aria-label="Reverse sort direction" aria-pressed="false">Ascending ↑</button><button id="expand" type="button">Expand all</button><button id="collapse" type="button">Collapse all</button></header>
 <section class="filters" aria-label="Filter artifacts">
 <label for="search">Search artifacts<input id="search" type="search" placeholder="Name, key, owner, type…" aria-describedby="filter-help"></label>
