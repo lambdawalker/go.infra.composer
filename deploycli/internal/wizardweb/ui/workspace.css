@@ -45,7 +45,7 @@
 .preview-workspace .progress, .preview-workspace .deployment, .preview-workspace .details, .preview-workspace .inventory {display:flex;flex-direction:column}
 .preview-workspace .progress {padding:0}
 .preview-workspace #progress-body, .preview-workspace .deployment-content, .preview-workspace .detail-content {min-height:0;flex:1;overflow:auto}
-.preview-workspace #progress-body {padding:8px 4px}
+.preview-workspace #progress-body {padding:0 4px 8px}
 .preview-workspace .steps {list-style:none;padding:0;margin:0}
 .preview-workspace .steps > li {display:block;padding:0;border-radius:0;background:transparent;color:var(--muted);font-size:12px}
 .preview-workspace .steps > li + li {margin-top:1px}
@@ -291,7 +291,8 @@
 .preview-workspace .tool-stripe, .preview-workspace .divider, .preview-workspace .h-divider {display:none}
 .preview-workspace .sidebar, .preview-workspace .right {width:100%;display:flex;flex-direction:column;gap:6px}
 .preview-workspace .progress, .preview-workspace .deployment, .preview-workspace .details {min-height:0}
-.preview-workspace #progress-body, .preview-workspace .deployment-content, .preview-workspace .detail-content {flex:none;overflow:visible}
+.preview-workspace #progress-body {flex:none;max-height:55vh;overflow:auto}
+.preview-workspace .deployment-content, .preview-workspace .detail-content {flex:none;overflow:visible}
 .preview-workspace .main {width:100%;min-height:500px}
 .preview-workspace .right {min-height:0}
 .preview-workspace .inventory {height:400px}
@@ -700,7 +701,13 @@ body.global-report-open :is(#preview-workspace,#wizard,#action-bar){display:none
 #global-report .stack-identity strong {font:500 12px/16px var(--report-mono);color:var(--text)}
 #global-report :is(time,#global-time,.stack-summary,.stack-identity strong,.stacks-title small) {font-variant-numeric:tabular-nums}
 
-.preview-workspace .progress-summary {display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px;padding:2px 6px 10px;font-size:12px}
+.preview-workspace .progress-summary {
+  position:sticky;top:0;z-index:1;
+  display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px;
+  margin-inline:-4px;padding:10px;font-size:12px;
+  background:color-mix(in srgb,var(--surface) 85%,transparent);
+  backdrop-filter:blur(6px);
+}
 .preview-workspace #progress-percent {font-variant-numeric:tabular-nums;color:var(--blue)}
 .preview-workspace #action-progress {grid-column:1/-1;width:100%;height:6px;appearance:none;border:0;border-radius:4px;overflow:hidden;background:var(--line);color:var(--blue)}
 #action-progress::-webkit-progress-bar {background:var(--line)}

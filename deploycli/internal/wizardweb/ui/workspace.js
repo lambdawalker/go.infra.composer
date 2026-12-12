@@ -442,8 +442,9 @@
     const body=$("progress-body");
     if(!target || !target.isConnected || body.hidden || !body.clientHeight || getComputedStyle(body).overflowY==="visible")return;
     const frame=body.getBoundingClientRect(), item=target.getBoundingClientRect();
+    const visibleTop=body.querySelector(".progress-summary").getBoundingClientRect().bottom+8;
     if(item.bottom>frame.bottom-8)body.scrollTop+=item.bottom-(frame.bottom-8);
-    else if(item.top<frame.top+8)body.scrollTop+=item.top-(frame.top+8);
+    else if(item.top<visibleTop)body.scrollTop+=item.top-visibleTop;
   }
   function toggleProgress(open) {state.progressOpen=open;const pane=$("sidebar"),toggle=$("toggle-progress"),stripe=$("stripe-progress");$("progress-body").hidden=!open;toggle.textContent=open?"−":"+";for(const b of [toggle,stripe]){b.setAttribute("aria-expanded",String(open));b.setAttribute("aria-label",(open?"Collapse":"Expand")+" progress");}pane.dataset.progressCollapsed=String(!open);pane.style.gridTemplateRows=open?(pane.dataset.openRows||""):"36px 0 minmax(225px,1fr)";stripe.classList.toggle("active",open);if(open)requestAnimationFrame(()=>revealProgress(state.progressTarget)); }
   $("toggle-details").onclick=()=>toggleDetails(!state.detailOpen);$("stripe-details").onclick=()=>toggleDetails(!state.detailOpen);
