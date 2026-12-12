@@ -92,7 +92,7 @@ func readDeploymentHistory(local string, scope reporting.Scope, includeLastApply
 		}
 		switch report.Metadata.Outcome {
 		case "cancelled":
-			if includeLastApply && cancelled == nil {
+			if cancelled == nil {
 				record := historyRecord(environment, id, report)
 				cancelled = &record
 			}

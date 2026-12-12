@@ -26,7 +26,7 @@ func (p topologyPreference) valid() bool {
 		seen := map[string]bool{}
 		for _, tab := range strings.Split(p.Value, ",") {
 			switch tab {
-			case "overview-tab", "actions-tab", "inputs-tab", "topology-tab", "console-tab", "issues-tab":
+			case "overview-tab", "actions-tab", "inputs-tab", "topology-tab", "console-tab", "issues-tab", "history-tab":
 				if seen[tab] {
 					return false
 				}
@@ -35,7 +35,7 @@ func (p topologyPreference) valid() bool {
 				return false
 			}
 		}
-		return len(seen) == 6 || (len(seen) == 5 && !seen["issues-tab"])
+		return seen["overview-tab"] && seen["actions-tab"] && seen["inputs-tab"] && seen["topology-tab"] && seen["console-tab"]
 	case "arrows", "focus":
 		return p.Value == "true" || p.Value == "false"
 	case "spacing":
