@@ -801,3 +801,25 @@ body.deletion-open :is(#preview-workspace,#wizard,#action-bar){display:none!impo
 .dialog-target {margin:12px 20px 0;font-size:12px;color:var(--muted)}
 .dialog-target strong {color:var(--text)}
 #environment-dialog input[name="environment"] {font-weight:700}
+
+.preview-workspace .overview-status {padding:0;overflow:hidden;background:var(--surface);border:1px solid var(--line);border-radius:8px}
+.overview-status .operation-heading,.probe-heading,.operation-step,.probe-footer,.probe-endpoint {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.overview-status .operation-heading {padding:10px 16px;background:var(--header);border-bottom:1px solid var(--line)}
+.preview-workspace .operation-heading h2 {margin:0;font-size:13px}
+#overview-action-icon,#overview-percent {color:var(--blue);font-weight:600}
+.operation-step {padding:12px 16px 8px;justify-content:space-between;font-weight:600}
+.operation-running,#readiness-elapsed,#probe-attempt,#readiness-method {padding:2px 7px;border:1px solid var(--line);border-radius:4px;font-size:11px}
+.operation-running {color:var(--blue);background:color-mix(in srgb,var(--blue) 12%,var(--surface))}
+#readiness-elapsed,#probe-attempt {margin-left:auto;color:var(--muted);background:var(--surface)}
+#readiness-elapsed,#probe-attempt,#overview-percent,.probe-endpoint {font-family:monospace;font-variant-numeric:tabular-nums}
+#overview-action-meter {display:block;width:calc(100% - 32px);height:6px;margin:0 16px 14px;accent-color:var(--blue)}
+#overview-action-meter[hidden] {display:none}
+#readiness-check {border-top:1px solid var(--line);padding:14px 16px 0}
+.probe-heading,#readiness-observation,.probe-footer {font-size:12px}
+#probe-expectation,.probe-footer {color:var(--muted)}
+.probe-endpoint,#readiness-observation {padding:8px 12px;margin:10px 0;border:1px solid var(--line);background:var(--surface);border-radius:6px}
+.probe-endpoint {flex-wrap:nowrap}
+#readiness-url {flex:1;overflow-wrap:anywhere}
+#readiness-observation.probe-warning {color:var(--amber);background:color-mix(in srgb,var(--amber) 10%,var(--surface));border-color:color-mix(in srgb,var(--amber) 40%,var(--line))}
+.probe-footer {justify-content:space-between;margin:14px -16px 0;padding:10px 16px;border-top:1px solid var(--line)}
+#overview-action-outcome:not(:empty) {padding:12px 16px}

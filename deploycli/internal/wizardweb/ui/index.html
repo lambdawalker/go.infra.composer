@@ -126,16 +126,20 @@
         <span class="sr-only" id="tab-reorder-help">Drag tabs to reorder. Keyboard: Alt Shift Left or Right.</span>
         <section class="tab-panel overview" id="overview-panel" role="tabpanel" aria-labelledby="overview-tab" tabindex="0" hidden>
           <article class="deployment-history-entry overview-status" aria-labelledby="overview-status-title">
-            <h2 id="overview-status-title">Latest deployment</h2>
-            <div id="overview-progress-content">
+            <header class="operation-heading">
+              <span id="overview-action-icon" aria-hidden="true" hidden>↻</span><h2 id="overview-status-title">Latest deployment</h2>
               <strong id="overview-status-result"></strong>
-              <p id="overview-status-detail"></p>
-              <div id="readiness-check" hidden>
-                <p><span id="readiness-method"></span> <a id="readiness-url" target="_blank" rel="noopener noreferrer"></a></p>
-                <p id="readiness-observation"></p>
-                <button class="button outline" type="button" id="stop-readiness">Stop checking</button>
-                <p>Stopping keeps the applied stack and ends verification.</p>
-              </div>
+              <time id="readiness-elapsed" title="Elapsed verification time" hidden></time>
+            </header>
+            <div id="overview-progress-content">
+              <div class="operation-step"><span id="overview-status-detail"></span><span id="overview-percent" hidden></span></div>
+              <progress id="overview-action-meter" aria-label="Current action progress" max="100" value="0" hidden></progress>
+              <section id="readiness-check" hidden>
+                <div class="probe-heading"><strong id="probe-title"></strong><span id="probe-expectation"></span><span id="probe-attempt"></span></div>
+                <div class="probe-endpoint"><strong id="readiness-method"></strong><a id="readiness-url" target="_blank" rel="noopener noreferrer"></a><span aria-hidden="true">↗</span></div>
+                <p id="readiness-observation" role="status"></p>
+                <footer class="probe-footer"><span>Stopping keeps the applied stack and ends verification.</span><button class="button outline" type="button" id="stop-readiness">Stop checking</button></footer>
+              </section>
             </div>
             <div id="overview-action-outcome"></div>
           </article>
