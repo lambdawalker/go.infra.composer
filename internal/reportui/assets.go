@@ -11,5 +11,5 @@ func Files() embed.FS {
 	return assets
 }
 
-//go:embed topology.js topology.css topology.html theme.css vendor/*
+//go:embed issue-copy.js topology.js topology.css topology.html theme.css vendor/*
 var UI embed.FS
