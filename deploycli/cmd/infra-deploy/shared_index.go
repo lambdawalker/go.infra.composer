@@ -436,7 +436,7 @@ func (cli deployCLI) configureSharedIndex(ctx context.Context, root, deployment,
 			err = ui.deliberate("Type the shared stack name to approve deletion or replacement", record.Stack)
 		} else {
 			var approved bool
-			approved, err = ui.choose("Apply the shared index saved preview? [Y/n]", "Apply saved plan", true, 5, "Stack "+record.Stack, "Region "+record.Region)
+			approved, err = ui.choose("Apply the shared index saved preview? [Y/n]", "Apply saved plan", true, defaultCountdownSeconds, "Stack "+record.Stack, "Region "+record.Region)
 			if err == nil && !approved {
 				err = ui.declined("deployment cancelled")
 			}

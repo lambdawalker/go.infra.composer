@@ -97,7 +97,7 @@
     status.setAttribute("role", "status");
     prune.onclick = async () => {
       const stack = view.inventory?.stack || (view.indexSelected ? "Shared index" : environment);
-      if (!window.confirm("Delete older deployment and teardown reports for " + stack + "? Only the latest result and its report will be kept.")) return;
+      if (!(await confirmTarget(deploymentTarget(view, ""), "Delete older reports for " + stack + "?", "Only the latest result and its report will be kept."))) return;
       prune.disabled = true;
       try {
         const response = await post("/api/deployment-history/prune", {key:keyRecord.pruneKey});

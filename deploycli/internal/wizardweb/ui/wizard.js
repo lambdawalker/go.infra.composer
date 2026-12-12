@@ -522,6 +522,31 @@ function renderTeardown(container, prompt) {
 
 const projectActions = new Set(["configure-domain", "deploy-index", "register-index", "preview-index", "status-index", "report-index", "destroy-index"]);
 
+function deploymentTarget(view, action = view.action) {
+  if (action === "configure-domain" || action === "destroy-all") return "All environments";
+  if (view.indexSelected || projectActions.has(action)) return "Shared index";
+  return view.environment || "No environment selected";
+}
+
+function confirmTarget(target, title, detail) {
+  pauseCountdown();
+  const dialog = get("manual-confirm");
+  get("manual-confirm-target").textContent = target;
+  get("manual-confirm-title").textContent = title;
+  get("manual-confirm-detail").textContent = detail;
+  dialog.returnValue = "";
+  return new Promise(resolve => {
+    dialog.addEventListener("close", () => resolve(dialog.returnValue === "confirm"), {once:true});
+    dialog.showModal();
+  });
+}
+
+function actionTitle(view, option) {
+  const title = node("span", option.label, "action-title");
+  title.append(node("strong", deploymentTarget(view, option.value), "action-environment"));
+  return title;
+}
+
 function renderActions(container, prompt) {
   const form = node("form", "", "wide-form");
   if (current.sharedIndex && !current.sharedIndex.ready) {
@@ -545,7 +570,7 @@ function renderActions(container, prompt) {
   prompt.options.forEach((option, index) => {
     const card = node("label", "", "action-card");
     const radio = node("input");
-    const title = node("span", option.label, "action-title");
+    const title = actionTitle(current, option);
     const description = node("span", option.description, "action-description");
     title.id = "action-title-" + index;
     description.id = "action-description-" + index;
@@ -888,7 +913,7 @@ function renderStandbyWorkspace(view) {
 
   if (!choosing) {
     const options = view.actionOptions || [];
-    const key = JSON.stringify([options, view.actionDefault, view.action]);
+    const key = JSON.stringify([options, view.actionDefault, view.action, view.environment, view.indexSelected]);
     if (key !== standbyActionsKey) {
       standbyActionsKey = key;
       actions.replaceChildren();
@@ -906,7 +931,7 @@ function renderStandbyWorkspace(view) {
           radio.value = option.value;
           radio.disabled = true;
           radio.checked = option.value === (view.action || view.actionDefault);
-          card.append(radio, node("span", option.label, "action-title"),
+          card.append(radio, actionTitle(view, option),
             node("span", option.description, "action-description"));
           grid.append(card);
         }
@@ -1181,6 +1206,7 @@ function renderPlan(view) {
 
 function render(view) {
   current = view;
+  get("dialog-target").textContent = view.prompt?.teardown?.name || deploymentTarget(view);
   window.renderEnvironmentMenu?.(view);
   get("project").textContent = view.title;
   get("action").textContent = actions[view.action] || "Deployment wizard";
@@ -1260,7 +1286,7 @@ stopControl.addEventListener("click", async () => {
   const {run, phase, status} = current;
   const close = canClose(current);
   if (phase === "apply" && status === "running" &&
-      !confirm("Stop this operation? Changes already sent to the cloud may still finish.")) return;
+      !(await confirmTarget(deploymentTarget(current), "Stop this operation?", "Changes already sent to the cloud may still finish."))) return;
   try {
     const response = await post("/api/stop", {run, close});
     if (response.status === 409) {
