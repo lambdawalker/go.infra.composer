@@ -450,7 +450,7 @@
     $("change-total").textContent=view.reviewed ? String(view.total || 0) : "—";
     $("unknown-total").textContent=String((i.artifacts || []).filter(a=>a.presence==="unknown").length);
     $("plan-state").classList.toggle("teardown-status", i.source === "teardown");
-    $("plan-state").textContent=i.source==="teardown" ? "Resources removed" : view.reviewed ? "Plan ready" : view.action === "report-index" && view.status === "complete" ? "Report generated" : ["report", "report-index"].includes(view.action) ? "Artifact report" : ["preview","deploy","preview-index","deploy-index"].includes(view.action) ? "Preparing plan" : (i.artifacts?.length ? "Recorded state" : "Awaiting inventory");
+    $("plan-state").textContent=i.source==="teardown" ? "Resources removed" : i.source==="drift" ? (view.drift?.incomplete ? "Drift check incomplete" : "Drift checked") : view.reviewed ? "Plan ready" : view.action === "report-index" && view.status === "complete" ? "Report generated" : ["report", "report-index"].includes(view.action) ? "Artifact report" : ["preview","deploy","preview-index","deploy-index"].includes(view.action) ? "Preparing plan" : (i.artifacts?.length ? "Recorded state" : "Awaiting inventory");
     $("changes").dataset.state = view.reviewed ? "ready" : "pending";
     $("preview-summary").hidden = false;
     $("proposed-changes").hidden = !["preview", "deploy", "report", "preview-index", "deploy-index"].includes(view.action);
