@@ -784,3 +784,22 @@ test("icon spacing moves siblings and resizes their floor without changing the s
   }
   h.topology.dispose();
 });
+
+test("environment switches restore independent cameras even with identical artifacts", () => {
+  const h=topologyHarness(), artifacts=[{key:"root",type:"custom"}];
+  const show=env=>{h.topology.setArtifacts(artifacts,"",env);h.flush();};
+  h.topology.activate();show("dev");
+  const {camera}=h.renders.at(-1),stage=h.elements.stage;
+  const opening=camera.position.clone();
+  stage.emit("keydown",{key:"ArrowLeft"});stage.emit("keydown",{key:"+"});h.flush();
+  const dev=camera.position.clone();
+  show("prod");assert.ok(camera.position.equals(opening));
+  stage.emit("pointerdown",{button:1,pointerId:1,clientX:400,clientY:200});
+  stage.emit("pointermove",{pointerId:1,clientX:480,clientY:230});
+  stage.emit("pointerup",{pointerId:1,clientX:480,clientY:230});h.flush();
+  const prod=camera.position.clone();
+  assert.ok(!dev.equals(prod) && !prod.equals(opening));
+  show("dev");assert.ok(camera.position.equals(dev));
+  show("prod");assert.ok(camera.position.equals(prod));
+  h.topology.dispose();
+});

@@ -151,7 +151,7 @@
     const previous=resources.get(state.selected?.key);
     selectionExplicit=selectionExplicit&&Boolean(previous);
     state.selected = (selectionExplicit && previous) || window.defaultTopologyHost(state.roots) || previous || state.plan[0]?.node || nodes[0] || null;
-    topology.setArtifacts(nodes,inventory.project || inventory.repository || "");
+    topology.setArtifacts(nodes,inventory.project || inventory.repository || "",scope);
     topology.setSelection(state.selected?.key);
   }
   function setOwnerFilter(owner) {

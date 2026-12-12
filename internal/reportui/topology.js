@@ -1065,7 +1065,17 @@
       items=layoutArtifacts(inventory,Number(spacing.value)/100);
       byKey=new Map(items.map(a=>[a.key,a]));
     }
-    function setArtifacts(artifacts,scope="") {
+    const cameraViews=new Map();
+    let cameraScope=null;
+    function setArtifacts(artifacts,scope="",viewScope=scope) {
+      const switched=cameraScope!==viewScope;
+      if(switched){
+        if(cameraScope!==null && items.length){
+          cameraViews.set(cameraScope,{yaw,pitch,distance,target:[...target],cropSize,cropX,cropY});
+        }
+        cancelGesture();
+        cameraScope=viewScope;
+      }
       if(projectScope!==scope){transition=null;switchProject(scope);}
       const previousStructure=items.map(a=>a.key+"\0"+a.parent).join("\n");
       inventory=artifacts;relayout();
@@ -1077,7 +1087,13 @@
       }rebuildCollapsed();syncIconSettings();
       if(!byKey.has(selectedKey))selectedKey="";
       canvas.hidden=!items.length||!renderer;syncArtifacts();updateSelection();
-      if(previousStructure!==items.map(a=>a.key+"\0"+a.parent).join("\n"))fitView();else requestDraw();
+      const saved=(switched || !previousStructure) && cameraViews.get(cameraScope);
+      if(saved && items.length){
+        ({yaw,pitch,distance,target,cropSize,cropX,cropY}=saved);
+        requestDraw();
+      }else if(switched){
+        yaw=openingYaw;pitch=openingPitch;fitView();
+      }else if(previousStructure!==items.map(a=>a.key+"\0"+a.parent).join("\n"))fitView();else requestDraw();
       if(!items.length||renderer)updateMessage();
     }
     function setSelection(key) {
