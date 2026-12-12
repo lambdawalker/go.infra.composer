@@ -665,3 +665,37 @@ body.global-report-open :is(#preview-workspace,#wizard,#action-bar){display:none
 .report-filter > .report-icon {margin-inline-end:-6px}
 
 .stack-history .report-status .report-icon {margin-inline-end:0}
+
+@font-face {
+  font-family: "Inter";
+  src: url("/fonts/inter.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("/fonts/jetbrains-mono.woff2") format("woff2");
+  font-weight: 100 800;
+  font-display: swap;
+}
+#global-report {
+  --report-sans: Inter, system-ui, sans-serif;
+  --report-mono: "JetBrains Mono", ui-monospace, monospace;
+  font: 400 13px/18px var(--report-sans);
+}
+#global-report .report-titlebar h1, #global-report .stack-identity h4 {
+  font: 600 15px/20px var(--report-sans);
+  letter-spacing: -.01em;
+}
+#global-report h2 {font:600 13px/18px var(--report-sans)}
+#global-report .stack-cards summary h3 {font:500 12.5px/18px var(--report-mono)}
+#global-report :is(.report-toolbar button,.report-filter label,#global-time,.stacks-title small,.stack-identity small,.stack-summary small,.report-status,.stack-summary a,.stack-history small,.stack-report-link,.report-details button) {
+  font:500 12px/16px var(--report-sans);
+}
+#global-report .report-toolbar select {font:400 13px/18px var(--report-sans)}
+#global-report :is(.stack-identity code,.stack-identity small:first-of-type,.stack-summary small:not(:first-child),.stack-summary > div:last-child span,.stack-history time) {
+  font:400 12px/17px var(--report-mono);
+}
+#global-report .stack-summary small:first-child {color:var(--muted)}
+#global-report .stack-identity strong {font:500 12px/16px var(--report-mono);color:var(--text)}
+#global-report :is(time,#global-time,.stack-summary,.stack-identity strong,.stacks-title small) {font-variant-numeric:tabular-nums}
