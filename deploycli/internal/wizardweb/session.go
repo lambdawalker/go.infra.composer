@@ -226,6 +226,7 @@ type reply struct {
 }
 
 type Session struct {
+	recheckingHistory        bool
 	stopReadinessCheck       context.CancelCauseFunc
 	reportReader             ReportReader
 	standardIndexAttachments map[string]string

@@ -1519,6 +1519,11 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 		}
 		client := &http.Client{Timeout: 15 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 		if err := cli.spec.HealthCheck.ready(ctx, client, connection); err != nil {
+			check := cli.spec.HealthCheck
+			activeFeatureReport.pendingCheck = &historyURLCheck{URL: strings.TrimRight(connection.APIURL, "/") + check.ProbePath, Method: check.ProbeMethod, Expected: check.ProbeStatus}
+			if index != nil {
+				activeFeatureReport.warn("discovery_publication_skipped")
+			}
 			return fmt.Errorf("stack applied, readiness failed: %w", err)
 		}
 	}
@@ -1539,6 +1544,7 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 			activeFeatureReport.diagnostic(ctx, "endpoint_observation_save_failed", "endpoint observation save failed", err)
 		}
 		if err := readinessErr; err != nil {
+			activeFeatureReport.pendingCheck = &historyURLCheck{URL: observation.URL, Method: probe.ProbeMethod, Expected: probe.ProbeStatus}
 			activeFeatureReport.warn("discovery_publication_skipped")
 			activeFeatureReport.diagnostic(ctx, "discovery_publication_skipped", "discovery publication skipped", err)
 			return fmt.Errorf("stack applied, discovery publication skipped: %w", err)

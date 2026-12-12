@@ -21,6 +21,7 @@ func (cli deployCLI) owner() string { return "github.com/" + cli.spec.Repository
 
 type reportRunner func(context.Context, string, ...string) ([]byte, error)
 type featureReport struct {
+	pendingCheck                     *historyURLCheck
 	cli                              deployCLI
 	bootstrap                        *reporting.Artifact
 	report                           reporting.Report
@@ -302,6 +303,15 @@ func (r *featureReport) finish(ctx context.Context, runErr error, refresh bool) 
 		r.report.Metadata.Outcome = "cancelled"
 	} else if runErr != nil {
 		r.report.Metadata.Outcome = "failed"
+		if r.applyCompleted && r.pendingCheck != nil {
+			r.report.Metadata.Outcome = "inconclusive"
+			if err := os.MkdirAll(r.output, 0700); err != nil {
+				return err
+			}
+			if err := saveDeploymentJSON(filepath.Join(r.output, "readiness-check.json"), r.pendingCheck); err != nil {
+				return err
+			}
+		}
 	} else if len(r.report.Warnings) > 0 {
 		r.report.Metadata.Outcome = "incomplete"
 	}
@@ -334,9 +344,9 @@ func writeFeatureBundle(dir string, r reporting.Report, hints map[string]string)
 	for _, f := range []struct {
 		ext   string
 		write func(io.Writer, reporting.Report) error
-	}{{"json", reporting.WriteJSON}, {"md", reporting.WriteMarkdown}, {"html", func(w io.Writer, report reporting.Report) error {
+	}{{"md", reporting.WriteMarkdown}, {"html", func(w io.Writer, report reporting.Report) error {
 		return reporting.WriteHTMLWithAttachmentHints(w, report, hints)
-	}}} {
+	}}, {"json", reporting.WriteJSON}} {
 		var b bytes.Buffer
 		if e := f.write(&b, r); e != nil {
 			return fmt.Errorf("render report: %w", e)
