@@ -21,7 +21,7 @@ test("startup, timer and manual refresh share one live check", async () => {
   };
   let tick, stopped = false, release;
   const urls = [], window = {};
-  const context = {window, document, Event, Option: Element, authHeaders: {},
+  const context = {layoutPreferences: () => ({read:async()=>undefined}), window, document, Event, Option: Element, authHeaders: {},
     setInterval(fn, delay) { assert.equal(delay, 60000); assert.equal(tick, undefined); tick = fn; return 1; },
     clearInterval(id) { stopped = id === 1; },
     async fetch(url) {

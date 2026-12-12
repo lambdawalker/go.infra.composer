@@ -3,14 +3,20 @@
   const get = id => document.getElementById(id);
   const panel = get("global-report"), scope = get("global-scope"), content = get("global-content");
   const attention = get("report-attention"), stacks = get("report-stacks"), divider = get("report-divider");
+  const widthPreference = layoutPreferences("global-report","attention-width");
+  let widthEdited = false;
+  widthPreference.read().then(value => {
+    if (!widthEdited && Number.isFinite(Number(value))) resizeAttention(Number(value));
+  });
   let widthPercent = 25, drag = null;
   function resizeAttention(percent) {
-    widthPercent = Math.max(20, Math.min(50, percent));
+    widthPercent = Math.max(14, Math.min(50, percent));
     content.style.setProperty("--attention-width", widthPercent + "%");
     divider.setAttribute("aria-valuenow", String(Math.round(widthPercent)));
   }
   divider.onpointerdown = event => {
     if (event.button !== 0 || drag) return;
+    widthEdited = true;
     divider.setPointerCapture(event.pointerId);
     drag = {id:event.pointerId, x:event.clientX, percent:widthPercent};
   };
@@ -19,12 +25,14 @@
       resizeAttention(drag.percent + 100 * (event.clientX - drag.x) / content.clientWidth);
     }
   };
-  divider.onlostpointercapture = () => { drag = null; };
+  divider.onlostpointercapture = () => { if (drag) widthPreference.save(String(widthPercent)); drag = null; };
   divider.onkeydown = event => {
-    const values = {ArrowLeft:widthPercent-1, ArrowRight:widthPercent+1, Home:20, End:50};
+    const values = {ArrowLeft:widthPercent-1, ArrowRight:widthPercent+1, Home:14, End:50};
     if (!Object.hasOwn(values,event.key)) return;
     event.preventDefault();
+    widthEdited = true;
     resizeAttention(values[event.key]);
+    widthPreference.save(String(widthPercent));
   };
   let rows = [], selected = "", state, generation = 0;
   let refreshTimer = null, loading = false;

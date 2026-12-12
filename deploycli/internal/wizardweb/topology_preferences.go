@@ -19,6 +19,23 @@ type topologyPreference struct {
 
 func (p topologyPreference) valid() bool {
 	switch p.Key {
+	case "attention-width":
+		n, err := strconv.ParseFloat(p.Value, 64)
+		return err == nil && n >= 14 && n <= 50
+	case "tab-order":
+		seen := map[string]bool{}
+		for _, tab := range strings.Split(p.Value, ",") {
+			switch tab {
+			case "overview-tab", "actions-tab", "inputs-tab", "topology-tab", "console-tab":
+				if seen[tab] {
+					return false
+				}
+				seen[tab] = true
+			default:
+				return false
+			}
+		}
+		return len(seen) == 5
 	case "arrows", "focus":
 		return p.Value == "true" || p.Value == "false"
 	case "spacing":

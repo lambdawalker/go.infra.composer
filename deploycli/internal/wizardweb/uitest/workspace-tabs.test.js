@@ -12,7 +12,7 @@ const shared = {indexSelected: true};
 const dev = {environment: "dev"};
 const prompt = (kind, id) => ({prompt: {kind, id}});
 
-function workspace() {
+function workspace(saved = new Map()) {
   const elements = new Map();
   let focused;
   let topologyActive = false;
@@ -32,6 +32,11 @@ function workspace() {
         child.parentNode = this;
         this.children.push(child);
       }
+    }
+
+    insertBefore(child, neighbor) {
+      this.append(child);
+      if (neighbor) this.children.splice(this.children.indexOf(neighbor), 0, this.children.pop());
     }
 
     prepend(child) {
@@ -80,6 +85,7 @@ function workspace() {
   get("filter").value = "all";
   for (const panel of panels) {
     const tab = get(panel + "-tab");
+    tab.id = panel + "-tab";
     const selected = panel === "inputs";
     tab.setAttribute("aria-controls", panel + "-panel");
     tab.setAttribute("aria-selected", String(selected));
@@ -108,12 +114,14 @@ function workspace() {
   for (const phase of ["settings","connect","prepare","preview","apply"]) {
     const row = new Element(); row.dataset.phase = phase; row.textContent = phase; get("phases").append(row);
   }
-  vm.runInNewContext(script, {window, document, actionProgress: require("../ui/action-progress.js")}, {filename: "workspace.js"});
+  vm.runInNewContext(script, {layoutPreferences: scope => ({read:async()=>saved.get(scope), save:order=>saved.set(scope,order)}), window, document, actionProgress: require("../ui/action-progress.js")}, {filename: "workspace.js"});
 
   return {
     update(...parts) {
       window.updatePreviewWorkspace(Object.assign({run: 1, phase: "settings", status: "running"}, ...parts));
     },
+    order() { return tablist.children.map(tab=>tab.id); },
+    moveLeft(panel) { get(panel+"-tab").onkeydown({altKey:true,shiftKey:true,key:"ArrowLeft",preventDefault(){}}); },
     select(panel) { get(panel + "-tab").onclick(); },
     press(panel, key) {
       let prevented = false;
@@ -184,4 +192,22 @@ test("domain setup stays in a dialog without resetting the selected stack tab", 
   ui.expect("topology");
   ui.update(shared, prompt("actions", 3));
   ui.expect("actions");
+});
+
+test("tab order belongs to each stack and survives reopening", async () => {
+  const saved = new Map();
+  let ui = workspace(saved);
+  ui.update(dev);
+  const defaults = ui.order();
+  ui.moveLeft("topology");
+  const custom = ui.order();
+  assert.notDeepEqual(custom, defaults);
+  ui.update(shared);
+  assert.deepEqual(ui.order(), defaults);
+  ui.update(dev);
+  assert.deepEqual(ui.order(), custom);
+  ui = workspace(saved);
+  ui.update(dev);
+  await new Promise(setImmediate);
+  assert.deepEqual(ui.order(), custom);
 });
