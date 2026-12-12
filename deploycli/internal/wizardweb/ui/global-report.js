@@ -91,14 +91,17 @@
       groups.get(title).push(r);
     }
     for (const title of [...groups.keys()].sort()) {
-      const section = element("section","");
+      const section = element("details","");
+      section.open = true;
       section.className = "stack-cards";
       const {Repository, Deployment} = groups.get(title)[0];
       const repo = Repository.split("/").pop();
       const name = Deployment.startsWith(repo + "-") ? Deployment.slice(repo.length + 1) : Deployment;
       const heading = element("h3",repo + " / " + name);
       heading.title = title;
-      section.append(heading);
+      const groupLabel = element("summary","");
+      groupLabel.append(heading);
+      section.append(groupLabel);
       content.append(section);
       for (const r of groups.get(title)) {
         const card = element("article","");
