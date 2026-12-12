@@ -3,6 +3,7 @@
   const get = id => document.getElementById(id);
   const panel = get("global-report"), scope = get("global-scope"), content = get("global-content");
   let rows = [], selected = "", state, generation = 0;
+  let refreshTimer = null, loading = false;
   function element(tag, text) {
     const el = document.createElement(tag);
     el.textContent = text;
@@ -48,7 +49,6 @@
   get("global-time").before(icon("schedule"));
   const key = row => row.Deployment + "/" + row.Name;
   function close() {
-    generation++;
     panel.hidden = true;
     document.body.classList.remove("global-report-open");
     get("environment-tabs").dispatchEvent(new Event("report-visibility"));
@@ -57,7 +57,16 @@
   window.updateGlobalReport = view => {
     state = view;
     get("global-tab").hidden = !view;
-    if (!view) { close(); rows = []; content.replaceChildren(); scope.replaceChildren(); }
+    if (!view) {
+      clearInterval(refreshTimer);
+      refreshTimer = null;
+      generation++;
+      loading = false;
+      close(); rows = []; content.replaceChildren(); scope.replaceChildren();
+    } else if (refreshTimer === null) {
+      refreshTimer = setInterval(() => load(true), 60_000);
+      load(true);
+    }
   };
   async function request(live) {
     const response = await fetch("/api/global-report?refresh=" + encodeURIComponent(live), {headers:authHeaders});
@@ -65,6 +74,8 @@
     return response.json();
   }
   async function load(live) {
+    if (loading || !state) return;
+    loading = true;
     const id = ++generation;
     get("global-time").textContent = live ? "Checking stack status…" : "Reading saved status…";
     try {
@@ -94,6 +105,7 @@
       }
       get("global-time").textContent = (live ? "Last refreshed " : "Saved status loaded ") + new Date().toLocaleTimeString();
     } catch (err) { if (id === generation) get("global-time").textContent = err.message; }
+    finally { if (id === generation) loading = false; }
   }
   function open(live) {
     if (!state) return;
