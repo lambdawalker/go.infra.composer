@@ -69,6 +69,17 @@
 .preview-workspace .substeps .complete .substep-marker {background:var(--mint)}
 .preview-workspace .substeps .running, .preview-workspace .substeps .stopping {color:var(--blue)}
 .preview-workspace .substeps .running .substep-marker, .preview-workspace .substeps .stopping .substep-marker {background:var(--blue)}
+@media (prefers-reduced-motion: no-preference) {
+  .preview-workspace .progress.is-working .steps > li.active .phase-row::before {
+    border-right-color:transparent;
+    animation:phase-spin 1.2s linear infinite;
+  }
+  .progress.is-working .substeps .running :is(.substep-marker,.substep-title) {
+    animation:substep-pulse 2s ease-in-out infinite;
+  }
+}
+@keyframes phase-spin {to {transform:rotate(1turn)}}
+@keyframes substep-pulse {50% {opacity:.76}}
 .preview-workspace .substeps .failed {color:var(--rose)}
 .preview-workspace .substeps .failed .substep-marker {background:var(--rose)}
 .preview-workspace .deployment-content {padding:13px 12px 16px}
