@@ -162,8 +162,9 @@
       tab.className = "environment-tab";
       tab.title = index ? "Shared index · " + state.sharedIndex.status : name;
       tab.dataset.index = String(index);
-      tab.disabled = !available || (index && state.prompt?.kind === "environment");
-      if (index ? state.indexSelected : (!state.indexSelected && name === state.environment)) tab.dataset.target = "current";
+      const current = index ? state.indexSelected : !state.indexSelected && name === state.environment;
+      if (current) tab.dataset.target = "current";
+      tab.disabled = !current && (!available || (index && state.prompt?.kind === "environment"));
       return tab;
     }));
     syncTabSelection();
