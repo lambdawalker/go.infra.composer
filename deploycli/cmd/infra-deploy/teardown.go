@@ -114,7 +114,7 @@ func (plan stackTeardown) destroy(stack string, run func(...string) error) error
 
 // destroyAll works through the normal single-environment teardown path so each
 // entry is retired before its own stack is destroyed. The shared index is last.
-func (cli deployCLI) destroyAll(ctx context.Context, project, indexBackend, vaultPassphrase string, ci bool) error {
+func (cli deployCLI) destroyAll(ctx context.Context, project, indexBackend, vaultPassphrase string, ci bool) (result error) {
 	if ci {
 		return errors.New("all-environments teardown requires interactive confirmation")
 	}
@@ -295,12 +295,38 @@ func (cli deployCLI) destroyAll(ctx context.Context, project, indexBackend, vaul
 	} else if cli.spec.DeploymentRegistry {
 		ctx = context.WithValue(ctx, teardownBatchKey{}, batch)
 	}
+	report := wizardweb.DeletionReport{ID: uint64(time.Now().UnixMilli())}
+	for _, env := range environments {
+		report.Targets = append(report.Targets, wizardweb.DeletionTarget{Stack: cli.spec.stackName(name, env), Status: "Pending"})
+	}
+	report.Targets = append(report.Targets, wizardweb.DeletionTarget{Stack: index.Stack, Status: "Pending"})
+	current := 0
+	update := func(status string) {
+		report.Targets[current].Status = status
+		if ui.browser != nil {
+			ui.browser.SetDeletionReport(report)
+		}
+	}
+	defer func() {
+		if result != nil && ui.browser != nil {
+			report.Error = result.Error()
+			if report.Targets[current].Status != "Resources deleted" {
+				update("Stopped")
+			} else {
+				ui.browser.SetDeletionReport(report)
+			}
+		}
+	}()
+	update("Removing resources")
 	for _, environment := range environments {
 		ui.note("Removing environment " + environment)
 		// The destroy action verifies each target again before retiring discovery.
 		if err := cli.runWizard(ctx, []string{"--action", "destroy", "--project", name, "--environment", environment, "--terminal"}, false); err != nil {
 			return fmt.Errorf("environment %s: %w", environment, err)
 		}
+		update("Resources deleted")
+		current++
+		update("Removing resources")
 	}
 	stack := index.Stack
 	if ui.browser == nil {
@@ -329,6 +355,7 @@ func (cli deployCLI) destroyAll(ctx context.Context, project, indexBackend, vaul
 	}); err != nil {
 		return err
 	}
+	update("Resources deleted")
 	if shared.Version != 0 {
 		shared.URL, shared.ExecutionARN, shared.AppliedAt = "", "", time.Time{}
 		shared.Status, shared.LastError = "removed", ""
