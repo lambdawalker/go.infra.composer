@@ -120,6 +120,7 @@ function workspace(saved = new Map()) {
     update(...parts) {
       window.updatePreviewWorkspace(Object.assign({run: 1, phase: "settings", status: "running"}, ...parts));
     },
+    get,
     order() { return tablist.children.map(tab=>tab.id); },
     moveLeft(panel) { get(panel+"-tab").onkeydown({altKey:true,shiftKey:true,key:"ArrowLeft",preventDefault(){}}); },
     select(panel) { get(panel + "-tab").onclick(); },
@@ -210,4 +211,17 @@ test("tab order belongs to each stack and survives reopening", async () => {
   ui.update(dev);
   await new Promise(setImmediate);
   assert.deepEqual(ui.order(), custom);
+});
+
+test("Overview shows the finished action in its status card until returning to Actions", () => {
+  for (const status of ["complete", "failed", "cancelled"]) {
+    const ui = workspace();
+    ui.update(dev, {action:"drift", status});
+    assert.equal(ui.get("panel").parentNode, ui.get("overview-action-outcome"));
+    assert.equal(ui.get("overview-progress-content").hidden, true);
+    assert.equal(ui.get("overview-status-title").textContent, "Action result");
+    ui.update(dev, prompt("actions", 2));
+    assert.equal(ui.get("panel").parentNode, ui.get("actions-slot"));
+    assert.equal(ui.get("overview-progress-content").hidden, false);
+  }
 });

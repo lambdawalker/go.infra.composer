@@ -572,7 +572,9 @@
     if(!showWorkspace(view)) {state.reportRun=null;return;}
     const kind=view.prompt?.kind;
     const choosingTarget=kind==="actions" || kind==="environment";
-    const target=choosingTarget?$("actions-slot"):kind==="form"?$("inputs-slot"):slot;
+    const finished = !kind && ["complete","failed","cancelled"].includes(view.status);
+    $("overview-progress-content").hidden = finished;
+    const target=finished ? $("overview-action-outcome") : choosingTarget?$("actions-slot"):kind==="form"?$("inputs-slot"):slot;
     const modal=kind && !choosingTarget && (kind!=="form" || view.prompt?.modal) ? (kind==="teardown" ? "teardown" : "prompt") :
       view.signIn ? "signIn" : null;
     setDialog(modal);
@@ -615,7 +617,11 @@
     const latest=(view.substeps||[]).at(-1), progressKey=[view.run,view.phase,view.phaseTitle,(view.substeps||[]).length,view.status].join(":");
     let progressTarget=null;
     const progress=actionProgress(view,source.map(n=>({phase:n.dataset.phase,label:n.textContent})));
-    renderOverviewStatus(view, progress);
+    if (finished) {
+      $("overview-status-title").textContent = "Action result";
+    } else {
+      renderOverviewStatus(view, progress);
+    }
     $("progress-panel").classList.toggle("inactive",progress.inactive);
     progressBody.setAttribute("aria-disabled",String(progress.inactive));
     $("progress-caption").textContent=progress.label;
