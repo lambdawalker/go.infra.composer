@@ -134,15 +134,38 @@
     }
   });
 
+  const loading = get("teardown-loading");
+  let pendingTeardown;
+  loading.addEventListener("cancel", event => event.preventDefault());
+  function syncTeardownLoading(state) {
+    if (!pendingTeardown) return;
+    const originalMenu = state?.prompt?.kind === "actions" && state.prompt.id === pendingTeardown.id;
+    if (!state || state.run !== pendingTeardown.run || state.status !== "running" ||
+        state.prompt?.kind === "teardown" || (state.prompt?.kind === "actions" && !originalMenu)) {
+      pendingTeardown = null;
+    }
+    // Sign-in and prerequisite prompts need the keyboard before review can continue.
+    const waiting = pendingTeardown && !state.signIn && (!state.prompt || originalMenu);
+    if (waiting && !loading.open) loading.showModal();
+    if (!waiting && loading.open) loading.close();
+  }
+
   async function startTeardown() {
-    if (!atActionMenu(view) || removeAll.disabled) return;
+    if (pendingTeardown || !atActionMenu(view) || removeAll.disabled) return;
     pauseCountdown();
     showMenu(false, true);
+    const intent = {id:selectionID(view), run:view.run};
+    pendingTeardown = intent;
+    syncTeardownLoading(view);
     try {
-      const response = await post("/api/project-teardown", {id: selectionID(view)});
-      if (!response.ok && response.status !== 409) throw new Error((await response.text()).trim());
+      const response = await post("/api/project-teardown", {id:intent.id});
+      if (!response.ok) throw new Error(response.status === 409 ? "The action menu changed. Open the removal review again." : (await response.text()).trim());
       await refresh();
     } catch (err) {
+      if (pendingTeardown === intent) {
+        pendingTeardown = null;
+        if (loading.open) loading.close();
+      }
       showConnection(err.message || "Couldn’t start teardown review.");
     }
   }
@@ -199,6 +222,7 @@
 
   window.renderEnvironmentMenu = state => {
     view = state;
+    syncTeardownLoading(state);
     window.updateGlobalReport?.(state);
     menu.hidden = !state;
     const available = Boolean(selectable(state));
