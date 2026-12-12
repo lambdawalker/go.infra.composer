@@ -441,6 +441,9 @@ func (s *Session) answer(id uint64, answer reply) bool {
 	if s.vaultLocked() || prompt == nil || prompt.ID != id || s.view.Status != "running" {
 		return false
 	}
+	if prompt.Kind == "finish-deletion" && (answer.Value == nil || (*answer.Value != "keep" && *answer.Value != "remove "+prompt.Label)) {
+		return false
+	}
 	if prompt.Kind == "environment" {
 		return false
 	}

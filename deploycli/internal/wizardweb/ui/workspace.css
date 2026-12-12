@@ -789,3 +789,7 @@ body.deletion-open :is(#preview-workspace,#wizard,#action-bar){display:none!impo
 #deletion-targets article[data-status="Removing resources"] strong {color:var(--blue)}
 #deletion-targets article[data-status="Resources deleted"] strong {color:var(--mint)}
 #deletion-targets article[data-status="Stopped"] strong {color:var(--rose)}
+
+#deletion-finish {display:grid;gap:8px;padding:12px 0}
+#deletion-confirmation {display:grid;gap:6px}
+#deletion-confirm-name {min-width:0;width:100%}

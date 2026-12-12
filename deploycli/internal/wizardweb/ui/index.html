@@ -56,7 +56,17 @@
   </header>
   <main id="deletion-report" class="preview-workspace" hidden aria-label="Project deletion">
     <aside class="panel deletion-progress"><header class="panel-heading"><h2>Progress</h2><span id="deletion-percent"></span></header>
-      <div class="deletion-progress-body"><progress id="deletion-meter" aria-label="Stacks removed"></progress><div id="deletion-targets"></div></div>
+      <div class="deletion-progress-body"><progress id="deletion-meter" aria-label="Stacks removed"></progress><div id="deletion-targets"></div>
+      <div id="deletion-finish" hidden>
+        <button type="button" class="button outline" id="deletion-open-confirm" aria-expanded="false" aria-controls="deletion-confirmation">Complete deletion</button>
+        <div id="deletion-confirmation" hidden>
+          <p>Permanently remove the listed Pulumi stacks and their configuration.</p>
+          <label id="deletion-confirm-label" for="deletion-confirm-name"></label>
+          <input id="deletion-confirm-name" autocomplete="off">
+          <button type="button" id="deletion-confirm" class="button primary" disabled>Confirm complete deletion</button>
+        </div>
+        <button type="button" id="deletion-keep" class="button outline">Finish and keep stack history</button>
+      </div></div>
     </aside>
     <section class="panel deletion-console"><header class="panel-heading"><h2>Process output</h2></header>
       <pre id="deletion-output" class="console-output wrapped" tabindex="0" aria-label="Project deletion output"></pre>

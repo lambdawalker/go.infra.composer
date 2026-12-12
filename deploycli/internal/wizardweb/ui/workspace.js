@@ -575,13 +575,13 @@
     const finished = !kind && ["complete","failed","cancelled"].includes(view.status);
     $("overview-progress-content").hidden = finished;
     const target=finished ? $("overview-action-outcome") : choosingTarget?$("actions-slot"):kind==="form"?$("inputs-slot"):slot;
-    const modal=kind && !choosingTarget && (kind!=="form" || view.prompt?.modal) ? (kind==="teardown" ? "teardown" : "prompt") :
+    const modal=kind && kind!=="finish-deletion" && !choosingTarget && (kind!=="form" || view.prompt?.modal) ? (kind==="teardown" ? "teardown" : "prompt") :
       view.signIn ? "signIn" : null;
     setDialog(modal);
     if(!modal && panel.parentNode!==target) target.prepend(panel);
     // A running stage is already represented by its progress substep. Keep
     // the center panel for forms, questions, outcomes, and diagnostics.
-    panel.hidden=!kind && Boolean(view.action) && ["running","stopping"].includes(view.status);
+    panel.hidden=kind==="finish-deletion" || !kind && Boolean(view.action) && ["running","stopping"].includes(view.status);
     window.renderStandbyWorkspace?.(view);
     const nextWorkspace = view.indexSelected ? "shared-index" : view.environment ? "environment:" + view.environment : null;
     const switchedWorkspace = canSwitchWorkspace && workspaceKey !== null && nextWorkspace !== null && workspaceKey !== nextWorkspace;

@@ -207,7 +207,29 @@
     document.body.classList.toggle("deletion-open", open);
     syncTabSelection();
   }
+  let cleanupID;
   function renderDeletion(report) {
+    const prompt = view?.prompt;
+    const cleanup = get("deletion-finish");
+    cleanup.hidden = prompt?.kind !== "finish-deletion";
+    if (!cleanup.hidden && cleanupID !== prompt.id) {
+      cleanupID = prompt.id;
+      const review = get("deletion-confirmation"), open = get("deletion-open-confirm");
+      review.hidden = true;
+      open.setAttribute("aria-expanded","false");
+      open.onclick = () => {
+        review.hidden = !review.hidden;
+        open.setAttribute("aria-expanded",String(!review.hidden));
+        if (!review.hidden) get("deletion-confirm-name").focus();
+      };
+      const field = get("deletion-confirm-name"), confirm = get("deletion-confirm");
+      field.value = "";
+      confirm.disabled = true;
+      get("deletion-confirm-label").textContent = "Type " + prompt.label + " to confirm.";
+      field.oninput = () => {confirm.disabled = field.value !== prompt.label;};
+      confirm.onclick = () => answer(prompt, "remove " + field.value);
+      get("deletion-keep").onclick = () => answer(prompt, "keep");
+    }
     if (!report) {
       deletionTab.remove();
       deletionKey = "";
@@ -227,7 +249,7 @@
     const key = JSON.stringify([report.id,report.targets,report.error]);
     if (deletionKey !== key) {
       deletionKey = key;
-      const removed = report.targets.filter(target => target.status === "Resources deleted").length;
+      const removed = report.targets.filter(target => ["Resources deleted","Removing stack","Stack removed"].includes(target.status)).length;
       get("deletion-meter").max = report.targets.length;
       get("deletion-meter").value = removed;
       get("deletion-percent").textContent = Math.round(100 * removed / report.targets.length) + "%";
