@@ -116,27 +116,35 @@
   }
   function visible() {return rows.filter(row => !scope.value || scope.value === row.Deployment);}
   function render() {
-    content.replaceChildren(element("h2","Needs attention"));
-    content.firstElementChild.prepend(icon("notifications_none"));
     const list = visible(), issues = list.filter(row => row.Attention);
+    const attention = element("aside","");
+    attention.className = "report-attention";
+    attention.setAttribute("aria-label","Needs attention");
+    const stacks = element("section","");
+    stacks.className = "report-stacks";
+    content.replaceChildren(attention, stacks);
+    const heading = element("h2","Needs attention");
+    heading.prepend(icon("notifications_none"));
+    heading.append(element("small",issues.length + (issues.length === 1 ? " issue" : " issues")));
+    attention.append(heading);
     if (!issues.length) {
       const empty = element("p","No recorded issues.");
       empty.className = "report-clear";
       empty.prepend(icon("check_circle"));
-      content.append(empty);
+      attention.append(empty);
     }
     for (const r of issues) {
       const b = element("button",r.Deployment + " / " + r.Name + " — " + r.Health + " · " + r.Publication);
       b.className = "report-issue";
       b.onclick = () => {selected = key(r); render(); content.querySelector(".report-selected")?.scrollIntoView({block:"nearest"});};
-      content.append(b);
+      attention.append(b);
     }
     const stacksTitle = element("h2","All stacks");
     stacksTitle.className = "stacks-title";
     stacksTitle.prepend(icon("layers"));
     stacksTitle.append(element("small",list.length + (list.length === 1 ? " stack" : " stacks")));
-    content.append(stacksTitle);
-    if (!list.length) content.append(element("p","No registered stacks in this scope."));
+    stacks.append(stacksTitle);
+    if (!list.length) stacks.append(element("p","No registered stacks in this scope."));
     const groups = new Map();
     for (const r of list) {
       const title = r.Repository + " / " + r.Deployment;
@@ -155,7 +163,7 @@
       const groupLabel = element("summary","");
       groupLabel.append(icon("expand_more"),icon("folder_open"),heading);
       section.append(groupLabel);
-      content.append(section);
+      stacks.append(section);
       for (const r of groups.get(title)) {
         const card = element("article","");
         card.className = "stack-card";
@@ -274,7 +282,7 @@
     for (const b of copy.querySelectorAll("button")) b.replaceWith(document.createTextNode(b.textContent === "Open stack" ? "" : b.textContent));
     const doc = document.implementation.createHTMLDocument("Global report");
     doc.body.append(element("h1","Global report"),element("p",(scope.value || "All registered deployments") + " · " + new Date().toLocaleString()),copy);
-    const style = element("style","body{font:16px system-ui;margin:2rem}.stack-card{border:1px solid #aaa;border-radius:6px;padding:1rem;margin:.7rem 0;break-inside:avoid}.stack-summary{display:grid;grid-template-columns:repeat(4,1fr);gap:1rem;overflow-wrap:anywhere}.stack-summary small{display:block;color:#555}.stack-identity,.stack-history,.stacks-title{display:flex;align-items:center;gap:1rem;flex-wrap:wrap}.stack-identity h4{margin:0}.stack-history{margin-top:1rem}.stacks-title small{margin-left:auto;font-size:.8rem}@media(max-width:700px){.stack-summary{grid-template-columns:1fr 1fr}}");
+    const style = element("style","body{font:16px system-ui;margin:2rem}#global-content{display:grid;grid-template-columns:minmax(12rem,1fr) minmax(0,3fr);gap:1rem}.report-attention,.report-stacks{min-width:0}.report-attention h2 small{margin-left:1em;font-size:.7em}@media(max-width:850px){#global-content{grid-template-columns:1fr}}.stack-card{border:1px solid #aaa;border-radius:6px;padding:1rem;margin:.7rem 0;break-inside:avoid}.stack-summary{display:grid;grid-template-columns:repeat(4,1fr);gap:1rem;overflow-wrap:anywhere}.stack-summary small{display:block;color:#555}.stack-identity,.stack-history,.stacks-title{display:flex;align-items:center;gap:1rem;flex-wrap:wrap}.stack-identity h4{margin:0}.stack-history{margin-top:1rem}.stacks-title small{margin-left:auto;font-size:.8rem}@media(max-width:700px){.stack-summary{grid-template-columns:1fr 1fr}}");
     doc.head.append(style);
     const url = URL.createObjectURL(new Blob(["<!doctype html>",doc.documentElement.outerHTML],{type:"text/html"}));
     const a = element("a",""); a.href=url; a.download="global-report.html"; a.click();
