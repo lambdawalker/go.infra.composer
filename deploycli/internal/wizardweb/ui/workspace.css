@@ -588,11 +588,8 @@ body.global-report-open :is(#preview-workspace,#wizard,#action-bar){display:none
 #global-report .report-toolbar :is(select,button){width:auto;margin:0;padding:6px 11px;min-height:32px;border:1px solid var(--line);border-radius:5px;background:var(--elevated);color:var(--text);font:inherit}
 #global-report .report-toolbar select{max-width:min(48vw,32rem)}
 #global-report .report-toolbar button:hover{border-color:var(--muted)}
-#global-refresh::before{content:"↻";margin-right:7px}
-#global-download::before{content:"↓";margin-right:7px}
 .report-details button{color:var(--blue);border:0;background:transparent}
 #global-report .report-clear,#global-report .report-issue{border:1px solid var(--line);border-radius:6px;padding:11px 15px;background:var(--surface);margin:0 0 6px}
-.report-clear::before{content:"✓";color:var(--mint);margin-right:9px}
 .report-issue::before{content:"⚠";color:var(--amber);margin-right:9px}
 #global-report .report-group{background:var(--surface);border-radius:7px}
 #global-report .report-group table{min-width:650px}
@@ -601,9 +598,6 @@ body.global-report-open :is(#preview-workspace,#wizard,#action-bar){display:none
 .report-selected{background:var(--selected);outline:1px solid var(--focus);outline-offset:-1px}
 .report-stamp,.report-status.unknown{color:var(--muted)}
 .report-status{display:inline-flex;align-items:center;gap:7px}
-.report-status.good::before,.report-status.warning::before{display:inline-grid;place-items:center;width:15px;height:15px;font:700 11px/1 system-ui}
-.report-status.good::before{content:"✓";border-radius:50%;color:var(--surface);background:var(--mint)}
-.report-status.warning::before{content:"!";border-radius:3px;color:var(--surface);background:var(--amber)}
 #global-report .report-details{background:var(--editor)}
 .report-details p{margin:4px 0}
 .report-details button{padding:5px 12px 2px 0;font:inherit}
@@ -629,14 +623,12 @@ body.global-report-open :is(#preview-workspace,#wizard,#action-bar){display:none
 .report-titlebar,.stacks-title,.stack-identity,.stack-history {display:flex;align-items:center;flex-wrap:wrap;gap:12px}
 #global-report .report-titlebar h1 {margin:0 auto 0 0;font-size:15px}
 .report-filter {margin:0;padding:8px 16px;background:var(--report-bg)}
-#global-time:not(:empty)::before {content:"◷";margin-right:8px}
 #global-content {padding:4px 16px 20px;margin-top:8px;border:1px solid var(--report-edge);border-radius:7px}
 #global-report h2 {margin:20px 0 14px}
 #global-report .report-clear {padding:9px 14px;background:color-mix(in srgb,#159065 15%,var(--report-bg));border-color:color-mix(in srgb,#159065 48%,var(--report-bg));border-radius:5px}
 #global-report .stacks-title {justify-content:space-between;margin-top:18px}
 .stacks-title small {font-size:12px;font-weight:400}
 #global-report .stack-cards h3 {font:600 13px/1.5 ui-monospace,monospace;padding:4px 0 8px;border-bottom:1px solid var(--report-edge)}
-.stack-cards h3::before {content:"▤";margin-right:10px;color:var(--report-link)}
 #global-report .stack-card {margin:12px 0 0 12px;padding:16px 16px 12px;background:var(--report-card);border-color:var(--report-edge);border-radius:6px}
 .stack-identity h4 {margin:0;font-size:17px}
 .stack-identity code {padding:3px 8px;background:var(--report-inset);border:1px solid var(--report-edge);border-radius:5px;font-size:12px;overflow-wrap:anywhere}
@@ -647,10 +639,8 @@ body.global-report-open :is(#preview-workspace,#wizard,#action-bar){display:none
 .stack-summary .report-status,.stack-history .report-status {padding:3px 10px;border:1px solid var(--report-edge);border-radius:4px;background:var(--report-inset)}
 #global-report .report-status.good {color:light-dark(#0d6547,#8cd191);border-color:light-dark(#a4dac7,#35543a);background:light-dark(#e2f5ec,#1e2e22)}
 #global-report .report-status.warning {color:light-dark(#805511,#ffd070);border-color:light-dark(#dfc594,#68491e);background:light-dark(#fff1cf,#382b14)}
-.report-status.unknown::before {content:"";width:11px;height:11px;border-radius:50%;border:1px solid currentColor}
 .stack-summary a,.stack-summary small:not(:first-child) {margin-top:7px}
 .stack-summary a,.stack-report-link,#global-report .report-details button {color:var(--report-link)}
-.stack-summary a::after {content:" ↗"}
 .stack-summary time,.stack-history time,.stack-summary > div:last-child span {font:12px/1.5 ui-monospace,monospace}
 .stack-history {justify-content:space-between;padding:12px 16px;margin-bottom:16px;border:1px solid var(--report-edge);border-radius:6px;background:var(--report-inset)}
 .stack-history small {font-size:12px}
@@ -658,10 +648,18 @@ body.global-report-open :is(#preview-workspace,#wizard,#action-bar){display:none
 @media(max-width:800px){.stack-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.stack-summary>div:first-child{grid-column:auto}.stack-identity small:first-of-type{margin-left:0}.stack-identity code{max-width:100%}}
 
 .report-titlebar {padding:8px 16px}
-.report-titlebar h1::before {content:"☁";color:var(--report-link);margin-right:8px}
 #global-report .report-toolbar #global-download {background:#2558bf;color:white;border-color:#2558bf}
 #global-report h2 {font-size:14px}
 .stack-identity {padding-bottom:9px;border-bottom:1px solid var(--report-edge)}
-.stack-identity h4::before {content:"⬡";color:var(--green);margin-right:8px}
 .stack-cards > summary {cursor:pointer;background:var(--report-card);border:1px solid var(--report-edge);border-radius:4px;padding:4px 10px}
 #global-report .stack-cards summary h3 {display:inline;margin:0;padding:0;border:0;background:transparent}
+
+.report-icon {display:inline-block;vertical-align:-3px;margin-inline-end:6px;flex:none}
+.stack-identity h4 .report-icon,.report-clear .report-icon {color:var(--mint)}
+.stack-summary a .report-icon {margin:0 0 0 4px}
+.stacks-title small {margin-inline-start:auto}
+#global-report .stacks-title {justify-content:flex-start;gap:0}
+.stack-cards > summary {list-style:none}
+.stack-cards > summary::-webkit-details-marker {display:none}
+.stack-cards:not([open]) > summary > svg:first-child {transform:rotate(-90deg)}
+.report-filter > .report-icon {margin-inline-end:-6px}
