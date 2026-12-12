@@ -21,6 +21,7 @@ function workspace() {
     children = [];
     attributes = new Map();
     dataset = {};
+    classList = {add() {}, toggle() {}};
 
     append(...children) {
       for (const child of children) {
@@ -104,7 +105,10 @@ function workspace() {
     artifactHierarchy: () => new Map(),
     defaultTopologyHost: () => null
   };
-  vm.runInNewContext(script, {window, document}, {filename: "workspace.js"});
+  for (const phase of ["settings","connect","prepare","preview","apply"]) {
+    const row = new Element(); row.dataset.phase = phase; row.textContent = phase; get("phases").append(row);
+  }
+  vm.runInNewContext(script, {window, document, actionProgress: require("../ui/action-progress.js")}, {filename: "workspace.js"});
 
   return {
     update(...parts) {
