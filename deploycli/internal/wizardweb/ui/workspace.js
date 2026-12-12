@@ -449,6 +449,7 @@
     $("artifact-total").textContent=String(i.artifacts?.length || 0);
     $("change-total").textContent=view.reviewed ? String(view.total || 0) : "—";
     $("unknown-total").textContent=String((i.artifacts || []).filter(a=>a.presence==="unknown").length);
+    $("plan-state").classList.toggle("teardown-status", i.source === "teardown");
     $("plan-state").textContent=i.source==="teardown" ? "Resources removed" : view.reviewed ? "Plan ready" : view.action === "report-index" && view.status === "complete" ? "Report generated" : ["report", "report-index"].includes(view.action) ? "Artifact report" : ["preview","deploy","preview-index","deploy-index"].includes(view.action) ? "Preparing plan" : (i.artifacts?.length ? "Recorded state" : "Awaiting inventory");
     $("changes").dataset.state = view.reviewed ? "ready" : "pending";
     $("preview-summary").hidden = false;
@@ -534,6 +535,8 @@
     s.onpointerup=()=>{drag=null;};s.onkeydown=e=>{if(["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"].includes(e.key)){e.preventDefault();const horizontal=s.dataset.side==="left"||s.dataset.side==="right",sign=["ArrowRight","ArrowDown"].includes(e.key)?1:-1;const base=horizontal?{clientX:0,clientY:0}:{clientX:0,clientY:0};drag={s,x:0,y:0};s.onpointermove({...base,clientX:horizontal?sign*16:0,clientY:horizontal?0:sign*16});drag=null;}};
   }
   function renderOverviewStatus(view, progress) {
+    const resultLabel = $("overview-status-result");
+    resultLabel.classList.toggle("teardown-status", false);
     const check = view.readiness;
     $("readiness-check").hidden = !check;
     if (check) {
@@ -566,11 +569,15 @@
         .sort((a,b) => Date.parse(b.finishedAt) - Date.parse(a.finishedAt))[0];
       if (view.indexSelected && view.sharedIndex?.status === "removed" && (!latest || latest.operation !== "destroy") && view.inventory?.source === "teardown") {
         $("overview-status-title").textContent = "Shared index status";
-        $("overview-status-result").textContent = "Resources removed by teardown";
+        resultLabel.classList.toggle("teardown-status", true);
+        resultLabel.textContent = "Resources removed by teardown";
         $("overview-status-detail").textContent = "Recorded in shared index settings";
         return;
       }
-      if (latest?.operation === "destroy") $("overview-status-title").textContent = "Latest teardown";
+      if (latest?.operation === "destroy") {
+        $("overview-status-title").textContent = "Latest teardown";
+        resultLabel.classList.toggle("teardown-status", latest.outcome === "succeeded");
+      }
       result = latest ? latest.outcome[0].toUpperCase() + latest.outcome.slice(1) : "No deployment recorded";
       detail = latest ? (latest.operation === "destroy" && latest.applyStatus === "succeeded" ? "Resources removed · " : "") + new Date(latest.finishedAt).toLocaleString() : "";
     }

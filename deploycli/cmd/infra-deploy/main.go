@@ -1088,7 +1088,7 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 	ui.detail("Stack", cli.spec.stackName(projectName, *env))
 
 	if !*ci && batch == nil {
-		yes, err := ui.choose("Proceed with this AWS account? [Y/n]", "Use this AWS account", true, defaultCountdownSeconds, "Account "+*account, "Region "+*region, "Stack "+cli.spec.stackName(projectName, *env))
+		yes, err := ui.choose("Proceed with this AWS account? [Y/n]", "Use this AWS account", true, 5, "Account "+*account, "Region "+*region, "Stack "+cli.spec.stackName(projectName, *env))
 		if err != nil {
 			return err
 		}
