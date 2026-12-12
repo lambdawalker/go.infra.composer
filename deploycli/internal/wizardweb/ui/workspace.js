@@ -537,8 +537,9 @@
     const check = view.readiness;
     $("readiness-check").hidden = !check;
     if (check) {
-      $("overview-status-title").textContent = "Verifying environment readiness";
-      $("overview-status-result").textContent = "Stack applied · Waiting for HTTP " + check.expected;
+      const indexCheck = view.indexSelected;
+      $("overview-status-title").textContent = indexCheck ? "Verifying shared index" : "Verifying environment readiness";
+      $("overview-status-result").textContent = indexCheck ? "Waiting for a valid environment directory" : "Stack applied · Waiting for HTTP " + check.expected;
       $("overview-status-detail").textContent = "Attempt " + check.attempt;
       $("readiness-method").textContent = check.method;
       $("readiness-url").href = check.url;

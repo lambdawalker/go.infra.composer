@@ -133,23 +133,39 @@ func describeTransportFailure(err error) *indexProbeError {
 }
 
 func awaitIndex(ctx context.Context, endpoint string) error {
-	wizard(ctx).note("Waiting up to 2 minutes for the shared index endpoint to become ready.")
+	if wizard(ctx).browser == nil {
+		wizard(ctx).note("Waiting up to 2 minutes for the shared index endpoint to become ready.")
+	}
 	return waitForIndex(ctx, endpoint, 2*time.Minute, 5*time.Second, probeIndex)
 }
 
-func waitForIndex(ctx context.Context, endpoint string, timeout, interval time.Duration, probe func(context.Context, string) error) error {
+func waitForIndex(ctx context.Context, endpoint string, timeout, interval time.Duration, probe func(context.Context, string) error) (result error) {
 	parent := ctx
-	ctx, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
-	deadline, _ := ctx.Deadline()
+	update := func(int, string) {}
+	if session := wizard(ctx).browser; session != nil {
+		var finish func() error
+		ctx, update, finish = session.BeginReadiness(ctx, endpoint, http.MethodGet, http.StatusOK)
+		defer func() {
+			if err := finish(); err != nil {
+				result = err
+			}
+		}()
+	} else {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, timeout)
+		defer cancel()
+	}
+	deadline, bounded := ctx.Deadline()
 	var last error
-	for {
-		if ctx.Err() != nil || !time.Now().Before(deadline) {
+	observation := ""
+	for attempt := 1; ; attempt++ {
+		if ctx.Err() != nil || (bounded && !time.Now().Before(deadline)) {
 			break
 		}
+		update(attempt, observation)
 		err := probe(ctx, endpoint)
 		// Preserve the last useful failure when an in-flight attempt exhausts the budget.
-		if ctx.Err() != nil || !time.Now().Before(deadline) {
+		if ctx.Err() != nil || (bounded && !time.Now().Before(deadline)) {
 			break
 		}
 		if err == nil {
@@ -160,6 +176,8 @@ func waitForIndex(ctx context.Context, endpoint string, timeout, interval time.D
 			return err
 		}
 		last = err
+		observation = failure.detail
+		update(attempt, observation)
 		wizard(ctx).note(failure.Error() + "; retrying shortly.")
 		timer := time.NewTimer(interval)
 		select {
