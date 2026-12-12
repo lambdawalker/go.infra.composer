@@ -176,7 +176,7 @@
       <div class="right" id="right"><section class="panel details" id="details" aria-label="Selected artifact details"><div class="detail-head"><h2>Artifact details</h2><button class="panel-toggle" id="toggle-details" type="button" aria-label="Collapse artifact details" aria-expanded="true">−</button></div><div id="detail-content" class="detail-content"></div></section><div class="h-divider" role="separator" tabindex="0" aria-label="Resize artifact details and list" aria-orientation="horizontal" data-side="right-height"></div><section class="panel inventory"><div class="inventory-header"><div class="panel-heading"><h2>Artifacts</h2><span class="count" id="count"></span></div><div class="tools"><input id="search" type="search" placeholder="Search artifacts" aria-label="Search artifacts"><select id="filter" aria-label="Filter artifacts"><option value="all">All artifacts</option><option value="changed">Changes only</option><option value="unchanged">Unchanged</option><option value="unknown">Presence unchecked</option></select></div><div id="owner-filters" class="owner-filters" role="group" aria-label="Filter artifacts and proposed changes by owner" hidden></div></div><div class="list" id="list" aria-label="Artifact hierarchy"></div><div class="inventory-note">Hierarchy reflects Pulumi relationships. Expand a branch to inspect its children.</div></section></div>
       <nav class="tool-stripe right-stripe" aria-label="Artifact tools"><div class="stripe-zone"><button class="stripe-button active" id="stripe-details" type="button" aria-label="Collapse artifact details" aria-expanded="true" title="Artifact details"><svg class="icon"><use href="#ws-shield"></use></svg></button></div></nav>
     </div>
-    <dialog id="workspace-dialog" aria-labelledby="panel-title"><div id="dialog-content"></div><div id="dialog-footer"><div id="dialog-countdown"></div><div id="dialog-actions"></div></div></dialog>
+    <dialog id="workspace-dialog" aria-labelledby="panel-title"><p class="dialog-target">Target · <strong id="dialog-target"></strong></p><div id="dialog-content"></div><div id="dialog-footer"><div id="dialog-countdown"></div><div id="dialog-actions"></div></div></dialog>
     <dialog id="environment-dialog" aria-labelledby="environment-dialog-title">
       <form id="environment-dialog-form">
         <div class="panel-heading"><h2 id="environment-dialog-title"></h2></div>
@@ -254,10 +254,17 @@
     </div>
   </footer>
   <div class="preview-workspace dialog-theme">
+    <dialog id="manual-confirm" aria-labelledby="manual-confirm-title">
+      <form method="dialog">
+        <div class="panel-heading"><h2 id="manual-confirm-title"></h2></div>
+        <div class="environment-dialog-body"><p>Target · <strong id="manual-confirm-target"></strong></p><p id="manual-confirm-detail"></p></div>
+        <div class="environment-dialog-actions"><button class="button outline" value="cancel" autofocus>Cancel</button><button class="button primary" value="confirm">Confirm</button></div>
+      </form>
+    </dialog>
     <dialog id="teardown-loading" aria-labelledby="teardown-loading-title" aria-describedby="teardown-loading-detail">
       <div class="panel-heading"><h2 id="teardown-loading-title">Preparing removal review…</h2></div>
       <div class="environment-dialog-body">
-        <p id="teardown-loading-detail">Checking the environment stacks and shared index. You’ll review the targets before removal.</p>
+        <p id="teardown-loading-detail">Checking <strong>all environment stacks and the shared index</strong>. You’ll review the targets before removal.</p>
         <progress aria-label="Preparing removal review"></progress>
       </div>
     </dialog>

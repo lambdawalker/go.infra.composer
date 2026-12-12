@@ -410,14 +410,14 @@ body:has(.preview-workspace:not([hidden])) .action-bar-inner { min-height:41px; 
 }
 .environment-tab:disabled { cursor:default; }
 .environment-tab:disabled:not([aria-current]) { opacity:.55; }
-.preview-workspace :is(#environment-dialog,#teardown-loading) {
+.preview-workspace :is(#environment-dialog,#teardown-loading,#manual-confirm) {
   width:min(460px,calc(100vw - 32px)); max-height:calc(100dvh - 48px); overflow:auto;
   padding:0; border:1px solid var(--line); border-radius:8px;
   background:var(--surface); color:var(--text); box-shadow:0 20px 65px #0009;
 }
-#environment-dialog::backdrop { background:#0b0e17ad; }
-.preview-workspace #environment-dialog form { display:block; max-width:none; margin:0; }
-.preview-workspace :is(#environment-dialog,#teardown-loading) .panel-heading { padding:9px 16px; }
+:is(#environment-dialog,#manual-confirm)::backdrop { background:#0b0e17ad; }
+.preview-workspace :is(#environment-dialog,#manual-confirm) form { display:block; max-width:none; margin:0; }
+.preview-workspace :is(#environment-dialog,#teardown-loading,#manual-confirm) .panel-heading { padding:9px 16px; }
 .environment-dialog-body { padding:14px 16px; font-size:12px; }
 .environment-dialog-body label { display:block; }
 .environment-dialog-body input[type="text"] {
@@ -796,3 +796,8 @@ body.deletion-open :is(#preview-workspace,#wizard,#action-bar){display:none!impo
 #deletion-finish {display:grid;gap:8px;padding:12px 0}
 #deletion-confirmation {display:grid;gap:6px}
 #deletion-confirm-name {min-width:0;width:100%}
+
+.action-environment {display:block;font-size:.9em;color:var(--muted)}
+.dialog-target {margin:12px 20px 0;font-size:12px;color:var(--muted)}
+.dialog-target strong {color:var(--text)}
+#environment-dialog input[name="environment"] {font-weight:700}

@@ -75,7 +75,7 @@
           input.value = environment.name;
           input.required = true;
           input.checked = environment.name === initial;
-          row.append(input, node("span", environment.name));
+          row.append(input, node("strong", environment.name));
           if (environment.status === "draft") row.append(node("small", "Draft"));
           list.append(row);
         }

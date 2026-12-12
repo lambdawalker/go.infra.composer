@@ -169,7 +169,11 @@ func confirm(ctx context.Context, destructive bool, target ...string) error {
 	if destructive {
 		label = "Apply changes that delete or replace resources? [y/N]"
 	}
-	yes, err := wizard(ctx).choose(label, "Apply saved plan", !destructive, 0, target...)
+	countdown := defaultCountdownSeconds
+	if destructive {
+		countdown = 0
+	}
+	yes, err := wizard(ctx).choose(label, "Apply saved plan", !destructive, countdown, target...)
 	if err != nil {
 		return err
 	}
@@ -1088,7 +1092,11 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 	ui.detail("Stack", cli.spec.stackName(projectName, *env))
 
 	if !*ci && batch == nil {
-		yes, err := ui.choose("Proceed with this AWS account? [Y/n]", "Use this AWS account", true, 5, "Account "+*account, "Region "+*region, "Stack "+cli.spec.stackName(projectName, *env))
+		countdown := defaultCountdownSeconds
+		if *action == "destroy" || *action == "github-teardown" {
+			countdown = 0
+		}
+		yes, err := ui.choose("Proceed with this AWS account? [Y/n]", "Use this AWS account", true, countdown, "Account "+*account, "Region "+*region, "Stack "+cli.spec.stackName(projectName, *env))
 		if err != nil {
 			return err
 		}
