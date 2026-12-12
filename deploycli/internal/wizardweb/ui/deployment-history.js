@@ -90,6 +90,25 @@
         "Select an environment to view deployment history.", "muted"));
       return;
     }
+    const prune = button("Clear older history", "outline");
+    const keyRecord = records.find(record => record.pruneKey);
+    prune.disabled = !keyRecord;
+    const status = node("p");
+    status.setAttribute("role", "status");
+    prune.onclick = async () => {
+      const stack = view.inventory?.stack || (view.indexSelected ? "Shared index" : environment);
+      if (!window.confirm("Delete older deployment and teardown reports for " + stack + "? Only the latest result and its report will be kept.")) return;
+      prune.disabled = true;
+      try {
+        const response = await post("/api/deployment-history/prune", {key:keyRecord.pruneKey});
+        if (!response.ok) throw new Error((await response.text()).trim());
+        await refresh();
+      } catch (error) {
+        status.textContent = error.message || "Could not clear older history.";
+        prune.disabled = false;
+      }
+    };
+    history.append(prune, status);
     const list = node("div", "", "deployment-history-list");
     list.append(...records.map(historyItem));
     history.append(list);

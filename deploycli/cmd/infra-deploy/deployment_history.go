@@ -59,6 +59,9 @@ func readDeploymentHistory(local string, scope reporting.Scope, includeLastApply
 	if err != nil {
 		return nil
 	}
+	var ids []string
+	var newest string
+	var finished time.Time
 	var teardowns []wizardweb.DeploymentHistoryRecord
 	var inconclusive, success, failure, lastApply, cancelled *wizardweb.DeploymentHistoryRecord
 	for _, entry := range slices.Backward(entries) {
@@ -77,6 +80,12 @@ func readDeploymentHistory(local string, scope reporting.Scope, includeLastApply
 		if err := json.Unmarshal(data, &report); err != nil || report.SchemaVersion != reporting.SchemaVersion ||
 			report.Scope != scope || report.Metadata.FinishedAt.IsZero() {
 			continue
+		}
+		if !includeLastApply && (report.Metadata.Operation == "deploy" || report.Metadata.Operation == "destroy") {
+			ids = append(ids, id)
+			if report.Metadata.FinishedAt.After(finished) {
+				newest, finished = id, report.Metadata.FinishedAt
+			}
 		}
 		if report.Metadata.Operation == "destroy" && !includeLastApply {
 			teardowns = append(teardowns, historyRecord(environment, id, report))
@@ -131,7 +140,49 @@ func readDeploymentHistory(local string, scope reporting.Scope, includeLastApply
 			history = append(history, *record)
 		}
 	}
-	return append(history, teardowns...)
+	history = append(history, teardowns...)
+	if len(ids) > 1 && len(history) > 0 {
+		// Bind the confirmation to the exact set presented, including older reports
+		// omitted from the per-outcome summary. Later reports cannot be removed.
+		key := filepath.Base(reporting.CachePath("", scope)) + "-" + newest
+		history[0].PruneKey = key
+		history[0].Prune = func() ([]wizardweb.DeploymentHistoryRecord, error) {
+			base, err := os.OpenRoot(filepath.Join(local, "reports", scope.Environment))
+			if err != nil {
+				return nil, err
+			}
+			defer base.Close()
+			kept, err := readHistoryFile(base, filepath.Join(newest, "artifacts.json"), maxHistoryReport)
+			if err != nil {
+				return nil, err
+			}
+			var retained reporting.Report
+			if json.Unmarshal(kept, &retained) != nil || retained.Scope != scope || !retained.Metadata.FinishedAt.Equal(finished) {
+				return nil, errors.New("latest history report changed")
+			}
+			for _, id := range ids {
+				if id == newest {
+					continue
+				}
+				data, err := readHistoryFile(base, filepath.Join(id, "artifacts.json"), maxHistoryReport)
+				if errors.Is(err, os.ErrNotExist) {
+					continue
+				}
+				if err != nil {
+					return deploymentHistory(local, scope), err
+				}
+				var r reporting.Report
+				if json.Unmarshal(data, &r) != nil || r.Scope != scope || r.Metadata.FinishedAt.IsZero() || (r.Metadata.Operation != "deploy" && r.Metadata.Operation != "destroy") {
+					continue
+				}
+				if err := base.RemoveAll(id); err != nil {
+					return deploymentHistory(local, scope), err
+				}
+			}
+			return deploymentHistory(local, scope), nil
+		}
+	}
+	return history
 }
 
 func readHistoryFile(root *os.Root, name string, limit int64) ([]byte, error) {

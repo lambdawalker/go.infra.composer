@@ -218,6 +218,8 @@ func (s *Session) handler(host, key string) http.Handler {
 			s.globalReport(w, r)
 		case (r.Method == http.MethodGet || r.Method == http.MethodPost) && r.URL.Path == "/api/topology-preferences":
 			s.topologyPreferences(w, r)
+		case r.Method == http.MethodPost && r.URL.Path == "/api/deployment-history/prune":
+			s.pruneHistory(w, r)
 		case r.Method == http.MethodPost && r.URL.Path == "/api/deployment-history/recheck":
 			s.recheckHistory(w, r)
 		case r.Method == http.MethodGet && r.URL.Path == "/api/deployment-history/report":
