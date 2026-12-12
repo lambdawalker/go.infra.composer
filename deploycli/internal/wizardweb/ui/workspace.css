@@ -672,6 +672,7 @@ body.global-report-open :is(#preview-workspace,#wizard,#action-bar){display:none
 .stack-summary {grid-template-columns:1.05fr 1.42fr .7fr 1fr;padding:16px 0;gap:18px}
 .stack-summary small:first-child {margin:0 0 9px;color:var(--text)}
 .stack-summary .report-status,.stack-history .report-status {padding:3px 10px;border:1px solid var(--report-edge);border-radius:4px;background:var(--report-inset)}
+#global-report .report-status.removed {color:light-dark(#62458a,#d0b4ee);border-color:light-dark(#cebbdf,#584369);background:light-dark(#f2ebf8,#312738)}
 #global-report .report-status.good {color:light-dark(#0d6547,#8cd191);border-color:light-dark(#a4dac7,#35543a);background:light-dark(#e2f5ec,#1e2e22)}
 #global-report .report-status.warning {color:light-dark(#805511,#ffd070);border-color:light-dark(#dfc594,#68491e);background:light-dark(#fff1cf,#382b14)}
 .stack-summary a,.stack-summary small:not(:first-child) {margin-top:7px}
