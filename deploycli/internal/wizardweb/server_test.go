@@ -635,3 +635,24 @@ func TestStopReadinessOnlyCancelsCurrentCheck(t *testing.T) {
 		t.Fatal("incorrect stop scope")
 	}
 }
+
+func TestDeletionConsoleBelongsToTheConfirmedRun(t *testing.T) {
+	s := newSession("wizard", func() {})
+	s.Note("before confirmation")
+	r := DeletionReport{ID: 1}
+	s.SetDeletionReport(r)
+	s.ProcessLine("removing resource")
+	s.SetDeletionReport(r)
+	s.Note("resource removed")
+	r.Finished = true
+	s.SetDeletionReport(r)
+	s.Note("another action")
+	got := s.snapshot().Deletion.Output
+	if len(got) != 2 || got[0] != "removing resource" || got[1] != "resource removed" {
+		t.Fatal(got)
+	}
+	s.SetDeletionReport(DeletionReport{ID: 2})
+	if len(s.snapshot().Deletion.Output) != 0 {
+		t.Fatal("previous output leaked into next teardown")
+	}
+}

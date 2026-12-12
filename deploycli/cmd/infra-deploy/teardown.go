@@ -325,14 +325,17 @@ func (cli deployCLI) destroyAll(ctx context.Context, project, indexBackend, vaul
 		}
 	}
 	defer func() {
-		if result != nil && ui.browser != nil {
+		if ui.browser == nil {
+			return
+		}
+		report.Finished = true
+		if result != nil {
 			report.Error = result.Error()
 			if report.Targets[current].Status != "Resources deleted" {
-				update("Stopped")
-			} else {
-				ui.browser.SetDeletionReport(report)
+				report.Targets[current].Status = "Stopped"
 			}
 		}
+		ui.browser.SetDeletionReport(report)
 	}()
 	update("Removing resources")
 	for _, environment := range environments {

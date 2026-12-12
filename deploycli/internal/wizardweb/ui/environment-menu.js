@@ -211,16 +211,29 @@
     if (!report) {
       deletionTab.remove();
       deletionKey = "";
+      get("deletion-output").textContent = "";
       get("deletion-targets").replaceChildren();
       showDeletion(false);
       return;
     }
     if (tabs.lastElementChild !== deletionTab) tabs.append(deletionTab);
-    const key = JSON.stringify(report);
+    const output = get("deletion-output");
+    const log = [...(report.output || []), ...(report.error ? [report.error] : [])].join("\n");
+    if (output.textContent !== log) {
+      const follow = deletionID !== report.id || output.scrollHeight - output.clientHeight - output.scrollTop <= 8;
+      output.textContent = log;
+      if (follow) output.scrollTop = output.scrollHeight;
+    }
+    const key = JSON.stringify([report.id,report.targets,report.error]);
     if (deletionKey !== key) {
       deletionKey = key;
+      const removed = report.targets.filter(target => target.status === "Resources deleted").length;
+      get("deletion-meter").max = report.targets.length;
+      get("deletion-meter").value = removed;
+      get("deletion-percent").textContent = Math.round(100 * removed / report.targets.length) + "%";
       const cards = report.targets.map(target => {
         const card = node("article");
+        card.dataset.status = target.status;
         card.append(node("strong", target.stack), node("span", " · " + target.status));
         if (target.status === "Resources deleted") {
           card.append(node("p", "The resources in this stack have been deleted. Pulumi still retains its history and configuration."),
