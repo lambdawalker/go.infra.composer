@@ -11,6 +11,7 @@ import (
 )
 
 type DeploymentHistoryEntry struct {
+	PruneKey           string    `json:"pruneKey,omitempty"`
 	ReadinessVerified  bool      `json:"readinessVerified,omitempty"`
 	PublicationSkipped bool      `json:"publicationSkipped,omitempty"`
 	Operation          string    `json:"operation,omitempty"`
@@ -28,6 +29,7 @@ type DeploymentHistoryEntry struct {
 }
 
 type DeploymentHistoryRecord struct {
+	Prune func() ([]DeploymentHistoryRecord, error) `json:"-"`
 	DeploymentHistoryEntry
 	Recheck func(context.Context, map[string]string) ([]DeploymentHistoryRecord, error) `json:"-"`
 	Report  reporting.Report                                                            `json:"-"`
@@ -136,4 +138,34 @@ func (s *Session) recheckHistory(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *Session) pruneHistory(w http.ResponseWriter, r *http.Request) {
+	var request struct {
+		Key string `json:"key"`
+	}
+	if !decodeReply(w, r, &request) {
+		http.Error(w, "Invalid request", 400)
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.vaultLocked() && !s.recheckingHistory {
+		for _, record := range s.history {
+			if record.Prune != nil && record.PruneKey == request.Key {
+				records, err := record.Prune()
+				if records != nil {
+					s.setDeploymentHistory(records)
+					s.view.Revision++
+				}
+				if err != nil {
+					http.Error(w, "Could not remove all older reports. Refresh history and retry.", 500)
+					return
+				}
+				w.WriteHeader(204)
+				return
+			}
+		}
+	}
+	http.Error(w, "History changed or verification is in progress. Try again.", 409)
 }

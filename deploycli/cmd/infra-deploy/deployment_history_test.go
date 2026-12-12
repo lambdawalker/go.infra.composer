@@ -45,11 +45,11 @@ func TestDeploymentHistorySelectsOutcomesInExactScope(t *testing.T) {
 	wantSuccess := addReport(1, scope, "incomplete", "deploy", "")
 	addReport(2, scope, "failed", "deploy", "failed")
 	wantFailure := addReport(3, scope, "failed", "deploy", "succeeded")
-	addReport(4, scope, "succeeded", "preview", "")
+	preview := addReport(4, scope, "succeeded", "preview", "")
 	addReport(5, scope, "cancelled", "deploy", "not-started")
 	otherScope := scope
 	otherScope.Backend = "s3://other/scope"
-	addReport(6, otherScope, "succeeded", "deploy", "")
+	otherBackend := addReport(6, otherScope, "succeeded", "deploy", "")
 	otherScope = scope
 	otherScope.Environment = "qa"
 	addReport(7, otherScope, "succeeded", "deploy", "")
@@ -66,6 +66,19 @@ func TestDeploymentHistorySelectsOutcomesInExactScope(t *testing.T) {
 			t.Errorf("incorrect history summary: %+v", record.DeploymentHistoryEntry)
 		}
 	}
+	remaining, err := got[0].Prune()
+	if err != nil || len(remaining) != 1 || remaining[0].ID != newerTeardown || remaining[0].Prune != nil {
+		t.Fatalf("after prune: %v, %v", remaining, err)
+	}
+	for _, id := range []string{preview, otherBackend, newerTeardown} {
+		if _, err := os.Stat(filepath.Join(local, "reports", "dev", id, "artifacts.html")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(local, "reports", "dev", wantSuccess)); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("older deploy remained: %v", err)
+	}
+
 }
 
 func TestHistoryRecordsPreparationFailureWithoutCloudEvidence(t *testing.T) {
