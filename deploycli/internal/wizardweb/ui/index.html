@@ -54,9 +54,13 @@
       </label>
     </div>
   </header>
-  <main id="deletion-report" hidden aria-labelledby="deletion-title">
-    <h1 id="deletion-title">Project deletion</h1>
-    <div id="deletion-targets"></div>
+  <main id="deletion-report" class="preview-workspace" hidden aria-label="Project deletion">
+    <aside class="panel deletion-progress"><header class="panel-heading"><h2>Progress</h2><span id="deletion-percent"></span></header>
+      <div class="deletion-progress-body"><progress id="deletion-meter" aria-label="Stacks removed"></progress><div id="deletion-targets"></div></div>
+    </aside>
+    <section class="panel deletion-console"><header class="panel-heading"><h2>Process output</h2></header>
+      <pre id="deletion-output" class="console-output wrapped" tabindex="0" aria-label="Project deletion output"></pre>
+    </section>
   </main>
   <main id="global-report" class="preview-workspace" hidden>
     <header class="report-banner">

@@ -119,14 +119,19 @@ type DeletionTarget struct {
 }
 
 type DeletionReport struct {
-	ID      uint64           `json:"id"`
-	Targets []DeletionTarget `json:"targets"`
-	Error   string           `json:"error,omitempty"`
+	Output   []string         `json:"output,omitempty"`
+	Finished bool             `json:"finished,omitempty"`
+	ID       uint64           `json:"id"`
+	Targets  []DeletionTarget `json:"targets"`
+	Error    string           `json:"error,omitempty"`
 }
 
 func (s *Session) SetDeletionReport(report DeletionReport) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if old := s.view.Deletion; old != nil && old.ID == report.ID {
+		report.Output = old.Output
+	}
 	report.Targets = slices.Clone(report.Targets)
 	report.Error = s.redact(report.Error)
 	s.view.Deletion = &report
@@ -605,6 +610,12 @@ func (s *Session) appendActivity(text string) {
 		s.view.Activity = slices.Delete(s.view.Activity, 0, 1)
 	}
 	s.view.Activity = append(s.view.Activity, text)
+	if d := s.view.Deletion; d != nil && !d.Finished {
+		if len(d.Output) >= 1000 {
+			d.Output = slices.Delete(d.Output, 0, 1)
+		}
+		d.Output = append(d.Output, text)
+	}
 	s.view.Revision++
 }
 
@@ -779,6 +790,11 @@ func (s *Session) snapshot() view {
 		return view{Revision: s.view.Revision, Locked: true}
 	}
 	v := s.view
+	if v.Deletion != nil {
+		d := *v.Deletion
+		d.Output = slices.Clone(d.Output)
+		v.Deletion = &d
+	}
 	v.CanCheckDrift = s.canCheckDrift()
 	v.Activity = slices.Clone(v.Activity)
 	v.Visited = slices.Clone(v.Visited)
