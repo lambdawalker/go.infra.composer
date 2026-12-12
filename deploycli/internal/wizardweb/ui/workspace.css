@@ -614,7 +614,7 @@ body.global-report-open :is(#preview-workspace,#wizard,#action-bar){display:none
 @media(max-width:800px){.stack-summary{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 16px}.stack-summary > div:first-child{grid-column:1/-1}}
 
 .stack-report-link,.stack-summary a{display:block;text-align:left;font:inherit;font-size:12px;color:var(--blue)}
-.stack-report-link{border:0;background:transparent;padding:3px 0}
+.stack-report-link{display:flex;align-items:center;flex-wrap:wrap;gap:4px;border:0;background:transparent;padding:3px 0}
 
 /* Global report canvas, using workspace tokens when the light theme is active. */
 #global-report {--report-bg:light-dark(#f6f8fa,#1e1f22);--report-header:light-dark(#fff,#2b2d30);--report-card:light-dark(#fff,#25262a);--report-edge:light-dark(#cfd6dc,#393b40);--report-inset:light-dark(#f1f4f6,#1b1c1f);--report-link:light-dark(#14628c,#6b9bfa)}
@@ -663,3 +663,5 @@ body.global-report-open :is(#preview-workspace,#wizard,#action-bar){display:none
 .stack-cards > summary::-webkit-details-marker {display:none}
 .stack-cards:not([open]) > summary > svg:first-child {transform:rotate(-90deg)}
 .report-filter > .report-icon {margin-inline-end:-6px}
+
+.stack-history .report-status .report-icon {margin-inline-end:0}
