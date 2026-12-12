@@ -196,10 +196,52 @@
     }
   }
 
+  const deletionPanel = get("deletion-report");
+  const deletionTab = node("button", "Project deletion");
+  deletionTab.className = "environment-tab";
+  deletionTab.type = "button";
+  deletionTab.setAttribute("aria-controls", "deletion-report");
+  let deletionID, deletionKey;
+  function showDeletion(open) {
+    deletionPanel.hidden = !open;
+    document.body.classList.toggle("deletion-open", open);
+    syncTabSelection();
+  }
+  function renderDeletion(report) {
+    if (!report) {
+      deletionTab.remove();
+      deletionKey = "";
+      get("deletion-targets").replaceChildren();
+      showDeletion(false);
+      return;
+    }
+    if (tabs.lastElementChild !== deletionTab) tabs.append(deletionTab);
+    const key = JSON.stringify(report);
+    if (deletionKey !== key) {
+      deletionKey = key;
+      const cards = report.targets.map(target => {
+        const card = node("article");
+        card.append(node("strong", target.stack), node("span", " · " + target.status));
+        if (target.status === "Resources deleted") {
+          card.append(node("p", "The resources in this stack have been deleted. Pulumi still retains its history and configuration."),
+            node("span", "To remove the stack completely, run "), node("code", "pulumi stack rm " + target.stack));
+        }
+        return card;
+      });
+      if (report.error) cards.push(node("p", report.error));
+      get("deletion-targets").replaceChildren(...cards);
+    }
+    if (deletionID !== report.id) {
+      deletionID = report.id;
+      window.closeGlobalReport?.();
+      showDeletion(true);
+      deletionTab.focus();
+    }
+  }
   function syncTabSelection() {
     const reportOpen = !get("global-report").hidden;
     for (const tab of tabs.children) {
-      const active = reportOpen ? tab.id === "global-tab" : tab.dataset.target === "current";
+      const active = reportOpen ? tab.id === "global-tab" : !deletionPanel.hidden ? tab === deletionTab : tab.dataset.target === "current";
       if (active) tab.setAttribute("aria-current", "true");
       else tab.removeAttribute("aria-current");
     }
@@ -207,6 +249,12 @@
   tabs.addEventListener("report-visibility", syncTabSelection);
   tabs.addEventListener("click", async event => {
     const tab = event.target.closest(".environment-tab");
+    if (tab === deletionTab) {
+      window.closeGlobalReport?.();
+      showDeletion(true);
+      return;
+    }
+    if (tab) showDeletion(false);
     if (tab?.id === "global-tab") return;
     if (tab) window.closeGlobalReport?.();
     if (!tab || !selectable(view) || (tab.dataset.index === "true" ? view.indexSelected : (!view.indexSelected && tab.textContent === view.environment))) return;
@@ -232,6 +280,7 @@
     removeAll.disabled = !atActionMenu(state);
     removeAll.title = removeAll.disabled ? "Return to Actions to review project teardown" : "";
     renderTabs(state, available);
+    renderDeletion(state?.deletion);
     if (toggle.disabled) {
       showMenu(false);
       if (dialog.open) dialog.close();

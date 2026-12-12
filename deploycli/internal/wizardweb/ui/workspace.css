@@ -740,3 +740,7 @@ body.global-report-open :is(#preview-workspace,#wizard,#action-bar){display:none
 #teardown-loading h2 {margin:0;font-size:16px}
 #teardown-loading p {margin:10px 0 16px;color:var(--hint)}
 #teardown-loading progress {display:block;width:100%;height:6px;accent-color:var(--accent)}
+
+body.deletion-open :is(#preview-workspace,#wizard,#action-bar){display:none!important}
+#deletion-report{padding:1rem 1.5rem;overflow:auto}
+#deletion-report article{padding:.75rem 0;border-bottom:1px solid var(--line)}

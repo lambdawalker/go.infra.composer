@@ -113,7 +113,28 @@ type Substep struct {
 	Status string `json:"status"`
 }
 
+type DeletionTarget struct {
+	Stack  string `json:"stack"`
+	Status string `json:"status"`
+}
+
+type DeletionReport struct {
+	ID      uint64           `json:"id"`
+	Targets []DeletionTarget `json:"targets"`
+	Error   string           `json:"error,omitempty"`
+}
+
+func (s *Session) SetDeletionReport(report DeletionReport) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	report.Targets = slices.Clone(report.Targets)
+	report.Error = s.redact(report.Error)
+	s.view.Deletion = &report
+	s.view.Revision++
+}
+
 type view struct {
+	Deletion            *DeletionReport          `json:"deletion,omitempty"`
 	IndexSelected       bool                     `json:"indexSelected"`
 	SharedIndex         *SharedIndex             `json:"sharedIndex,omitempty"`
 	CanCheckDrift       bool                     `json:"canCheckDrift,omitempty"`
@@ -764,7 +785,7 @@ func (s *Session) returnToActions(revision uint64) bool {
 func (s *Session) resetForActions() {
 	s.history = nil
 	s.view = view{
-		Run: s.view.Run + 1, Revision: s.view.Revision + 1, Title: s.view.Title,
+		Deletion: s.view.Deletion, Run: s.view.Run + 1, Revision: s.view.Revision + 1, Title: s.view.Title,
 		Phase: "settings", PhaseTitle: "Getting ready", Status: "running",
 		SettingsFields: s.view.SettingsFields, ActionOptions: s.view.ActionOptions, ActionDefault: s.view.ActionDefault,
 		Folders:     s.view.Folders,
