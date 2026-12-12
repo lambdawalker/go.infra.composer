@@ -567,6 +567,9 @@
     workspaceKey = nextWorkspace;
     canSwitchWorkspace = choosingTarget || ["complete", "failed", "cancelled"].includes(view.status);
     if (switchedWorkspace) {
+      if (window.matchMedia?.("(prefers-reduced-motion: no-preference)")?.matches) {
+        workspace.querySelector(".main")?.animate?.([{opacity:.65},{opacity:1}], {duration:140,easing:"ease-out"});
+      }
       const selectedTab = selectedTabs.get(workspaceKey);
       if (selectedTab) activate(selectedTab);
       switchedRun = view.run;
