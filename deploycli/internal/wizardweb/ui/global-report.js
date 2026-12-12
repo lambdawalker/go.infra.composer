@@ -215,7 +215,7 @@
         region.prepend(icon("public"));
         const artifacts = element("small","Recorded artifacts · ");
         artifacts.prepend(icon("inventory_2"));
-        artifacts.append(element("strong",r.ArtifactCount ?? "Unrecorded"));
+        artifacts.append(element("strong",r.ArtifactCount ?? (r.Apply === "Resources removed by teardown" ? "Managed resources removed" : "Unrecorded")));
         identity.append(region,artifacts);
         identity.firstElementChild.prepend(icon("deployed_code"));
         card.append(identity,summary);
@@ -228,8 +228,8 @@
           const outcome = element("span",attempt.outcome);
           outcome.className = "report-status " + (attempt.outcome === "succeeded" ? "good" : "warning");
           outcome.prepend(icon(attempt.outcome === "succeeded" ? "check_circle" : "schedule"));
-          report.append("Last attempt · ",element("time",new Date(attempt.finishedAt).toLocaleString()), " · ",outcome);
-          if (attempt.applyStatus) report.append(" · Apply " + attempt.applyStatus);
+          report.append(attempt.operation === "destroy" ? "Last teardown · " : "Last deployment · ",element("time",new Date(attempt.finishedAt).toLocaleString()), " · ",outcome);
+          if (attempt.applyStatus && attempt.operation !== "destroy") report.append(" · Apply " + attempt.applyStatus);
           if (r.AttemptPublication) report.append(" · " + r.AttemptPublication);
           report.className = "stack-report-link";
           report.title = "Download the saved deployment report";
@@ -256,7 +256,7 @@
           field.append(element("small",label));
           const status = element("span", value);
           const expected = r.Probe?.match(/expected HTTP (\d+)/)?.[1];
-          const healthy = /^(Applied$|Directory valid$|ready$|Published ·|\d+ environments?$)/.test(value) ||
+          const healthy = ["Resources removed by teardown","Absent after teardown","Removed from discovery","Directory removed"].includes(value) || /^(Applied$|Directory valid$|ready$|Published ·|\d+ environments?$)/.test(value) ||
             (expected && value === "HTTP " + expected);
           const unknown = ["Unchecked","Unrecorded","checking"].includes(value);
           status.className = "report-status " + (healthy ? "good" : unknown ? "unknown" : "warning");

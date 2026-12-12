@@ -39,7 +39,7 @@ func addRecordedStatus(row *wizardweb.StackStatus, dir, private string, scope re
 				}
 			}
 		}
-		if e.ApplyStatus == "succeeded" && (row.Changes == nil || e.FinishedAt.After(row.Changes.FinishedAt)) {
+		if e.Operation != "destroy" && e.ApplyStatus == "succeeded" && (row.Changes == nil || e.FinishedAt.After(row.Changes.FinishedAt)) {
 			row.Changes = &e
 		}
 	}
@@ -54,6 +54,29 @@ func addRecordedStatus(row *wizardweb.StackStatus, dir, private string, scope re
 	}
 	count := len(report.Artifacts)
 	row.ArtifactCount = &count
+}
+
+// A completed destroy is evidence about managed resources even when post-destroy
+// inventory collection was incomplete. A newer apply receipt supersedes it.
+func showRemoved(row *wizardweb.StackStatus, applied time.Time, indexRemoved bool) bool {
+	attempt := row.Attempt
+	removed := attempt != nil && attempt.Operation == "destroy" && attempt.ApplyStatus == "succeeded" && !applied.After(attempt.FinishedAt)
+	if !removed && !indexRemoved {
+		return false
+	}
+	row.Apply = "Resources removed by teardown"
+	row.Health = "Absent after teardown"
+	row.Publication = "Removed from discovery"
+	if row.Name == "Shared index" {
+		row.Publication = "Directory removed"
+	}
+	row.Attention = attempt != nil && attempt.Outcome == "failed"
+	row.EndpointURL, row.Probe, row.EndpointChecked, row.DiscoveryChecked, row.Checked = "", "", "", "", ""
+	row.ArtifactCount = nil
+	if removed {
+		row.Checked = attempt.FinishedAt.Format(time.RFC3339)
+	}
+	return true
 }
 
 func (cli deployCLI) globalReport(ctx context.Context, root, project, live string) ([]wizardweb.StackStatus, error) {
@@ -79,7 +102,7 @@ func (cli deployCLI) globalReport(ctx context.Context, root, project, live strin
 		if live != "" && live != d.Name {
 			continue
 		}
-		row := wizardweb.StackStatus{Repository: d.Repository, Deployment: d.Name, Current: d.Name == current, Apply: "Unrecorded", Health: "Unchecked", Publication: "Unchecked"}
+		row := wizardweb.StackStatus{Repository: d.Repository, Deployment: d.Name, Current: d.Name == current, Apply: "No apply receipt", Health: "Unchecked", Publication: "Unchecked"}
 		dir := filepath.Join(base, d.Name)
 		var idx sharedIndexRecord
 		published := map[string]int64{}
@@ -96,34 +119,36 @@ func (cli deployCLI) globalReport(ctx context.Context, root, project, live strin
 					r.EndpointURL = idx.URL
 				}
 				addRecordedStatus(&r, filepath.Join(dir, "shared"), filepath.Join(dir, "shared"), reporting.Scope{Repository: "github.com/" + d.Repository, Project: idx.PulumiProject, Environment: "shared-index", Account: idx.Account, Region: idx.Region, Backend: idx.Backend, Stack: idx.Stack})
-				if !idx.AppliedAt.IsZero() {
-					r.Apply = "Applied"
-				}
-				if !idx.CheckedAt.IsZero() {
-					r.Health = idx.Status
-					r.Checked = idx.CheckedAt.Format(time.RFC3339)
-					r.EndpointChecked = r.Checked
-					r.Attention = r.Attention || idx.Status == "failed"
-				}
-				if live != "" && (discoveryTarget{URL: idx.URL, Region: idx.Region}).validate() == nil {
-					directory, err := reportDirectory(ctx, idx.URL)
-					r.Checked = time.Now().UTC().Format(time.RFC3339)
-					directoryAt = r.Checked
-					r.EndpointChecked = r.Checked
-					r.DiscoveryChecked = r.Checked
-					if err != nil {
-						r.Health = "Unable to verify directory"
-						r.Attention = true
-					} else {
-						checked = true
-						r.Health = "Directory valid"
-						r.Attention = r.Attempt != nil && r.Attempt.Outcome == "failed"
-						r.Publication = fmt.Sprintf("%d environments", len(directory.Environments))
-						if len(directory.Environments) == 1 {
-							r.Publication = "1 environment"
-						}
-						for _, env := range directory.Environments {
-							published[env.ID] = env.Revision
+				if !showRemoved(&r, idx.AppliedAt, idx.Status == "removed") {
+					if !idx.AppliedAt.IsZero() {
+						r.Apply = "Applied"
+					}
+					if !idx.CheckedAt.IsZero() {
+						r.Health = idx.Status
+						r.Checked = idx.CheckedAt.Format(time.RFC3339)
+						r.EndpointChecked = r.Checked
+						r.Attention = r.Attention || idx.Status == "failed"
+					}
+					if live != "" && (discoveryTarget{URL: idx.URL, Region: idx.Region}).validate() == nil {
+						directory, err := reportDirectory(ctx, idx.URL)
+						r.Checked = time.Now().UTC().Format(time.RFC3339)
+						directoryAt = r.Checked
+						r.EndpointChecked = r.Checked
+						r.DiscoveryChecked = r.Checked
+						if err != nil {
+							r.Health = "Unable to verify directory"
+							r.Attention = true
+						} else {
+							checked = true
+							r.Health = "Directory valid"
+							r.Attention = r.Attempt != nil && r.Attempt.Outcome == "failed"
+							r.Publication = fmt.Sprintf("%d environments", len(directory.Environments))
+							if len(directory.Environments) == 1 {
+								r.Publication = "1 environment"
+							}
+							for _, env := range directory.Environments {
+								published[env.ID] = env.Revision
+							}
 						}
 					}
 				}
@@ -152,12 +177,19 @@ func (cli deployCLI) globalReport(ctx context.Context, root, project, live strin
 					addRecordedStatus(&r, dir, private, reporting.Scope{Repository: "github.com/" + d.Repository, Project: d.PulumiProject, Environment: r.Name, Account: target.Account, Region: target.Region, Backend: target.Backend, Stack: r.Stack})
 				}
 			}
+			if showRemoved(&r, receipt.AppliedAt, false) {
+				rows = append(rows, r)
+				continue
+			}
 			var publication struct {
 				Revision int64
 				At       time.Time
 			}
 			if readDeploymentJSON(filepath.Join(private, "published-revision.json"), &publication) == nil && publication.Revision > 0 {
 				r.Publication = fmt.Sprintf("Published · revision %d", publication.Revision)
+				if r.Apply != "Applied" {
+					r.Publication = fmt.Sprintf("Last recorded publication · revision %d", publication.Revision)
+				}
 				r.DiscoveryChecked = publication.At.UTC().Format(time.RFC3339)
 			}
 			if directoryAt != "" && !checked {

@@ -87,7 +87,7 @@ func readDeploymentHistory(local string, scope reporting.Scope, includeLastApply
 				newest, finished = id, report.Metadata.FinishedAt
 			}
 		}
-		if report.Metadata.Operation == "destroy" && !includeLastApply {
+		if report.Metadata.Operation == "destroy" && (!includeLastApply || len(teardowns) == 0) {
 			teardowns = append(teardowns, historyRecord(environment, id, report))
 		}
 		if report.Metadata.Operation != "deploy" {
@@ -130,7 +130,7 @@ func readDeploymentHistory(local string, scope reporting.Scope, includeLastApply
 				failure = &record
 			}
 		}
-		if success != nil && failure != nil && includeLastApply && lastApply != nil {
+		if success != nil && failure != nil && includeLastApply && lastApply != nil && len(teardowns) > 0 {
 			break
 		}
 	}

@@ -449,7 +449,7 @@
     $("artifact-total").textContent=String(i.artifacts?.length || 0);
     $("change-total").textContent=view.reviewed ? String(view.total || 0) : "—";
     $("unknown-total").textContent=String((i.artifacts || []).filter(a=>a.presence==="unknown").length);
-    $("plan-state").textContent=view.reviewed ? "Plan ready" : view.action === "report-index" && view.status === "complete" ? "Report generated" : ["report", "report-index"].includes(view.action) ? "Artifact report" : ["preview","deploy","preview-index","deploy-index"].includes(view.action) ? "Preparing plan" : (i.artifacts?.length ? "Recorded state" : "Awaiting inventory");
+    $("plan-state").textContent=i.source==="teardown" ? "Resources removed" : view.reviewed ? "Plan ready" : view.action === "report-index" && view.status === "complete" ? "Report generated" : ["report", "report-index"].includes(view.action) ? "Artifact report" : ["preview","deploy","preview-index","deploy-index"].includes(view.action) ? "Preparing plan" : (i.artifacts?.length ? "Recorded state" : "Awaiting inventory");
     $("changes").dataset.state = view.reviewed ? "ready" : "pending";
     $("preview-summary").hidden = false;
     $("proposed-changes").hidden = !["preview", "deploy", "report", "preview-index", "deploy-index"].includes(view.action);
@@ -459,6 +459,7 @@
     renderDrift(view);
     window.renderDeploymentHistory?.(view);
     $("inventory-source").textContent = ({
+      teardown:"Teardown removed the stack-managed resources. Any remaining artifacts are retained deployment infrastructure.",
       drift:"Presence reflects the latest read-only drift check. Unverified items remain unchecked.",
       repository:"Project manifest loaded. Choose a target to inspect its deployment.",
       "selected-target":"Target selected. Connect to check its recorded artifacts.",
@@ -560,10 +561,17 @@
       result = (action?.label || view.action) + (view.status === "stopping" ? " · Stopping" : " · In progress");
       detail = [view.phaseTitle || progress.label, progress.percent + "%"].join(" · ");
     } else {
-      const latest = (view.deploymentHistory || []).filter(record => !record.operation || record.operation === "deploy")
+      const latest = (view.deploymentHistory || []).filter(record => !record.operation || ["deploy","destroy"].includes(record.operation))
         .sort((a,b) => Date.parse(b.finishedAt) - Date.parse(a.finishedAt))[0];
+      if (view.indexSelected && view.sharedIndex?.status === "removed" && (!latest || latest.operation !== "destroy") && view.inventory?.source === "teardown") {
+        $("overview-status-title").textContent = "Shared index status";
+        $("overview-status-result").textContent = "Resources removed by teardown";
+        $("overview-status-detail").textContent = "Recorded in shared index settings";
+        return;
+      }
+      if (latest?.operation === "destroy") $("overview-status-title").textContent = "Latest teardown";
       result = latest ? latest.outcome[0].toUpperCase() + latest.outcome.slice(1) : "No deployment recorded";
-      detail = latest ? new Date(latest.finishedAt).toLocaleString() : "";
+      detail = latest ? (latest.operation === "destroy" && latest.applyStatus === "succeeded" ? "Resources removed · " : "") + new Date(latest.finishedAt).toLocaleString() : "";
     }
     $("overview-status-result").textContent = result;
     $("overview-status-detail").textContent = detail;
