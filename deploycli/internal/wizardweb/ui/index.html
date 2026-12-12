@@ -57,7 +57,11 @@
       <div class="report-titlebar"><h1>Global report</h1><div class="report-toolbar"><button id="global-refresh">Refresh status</button><button id="global-download">Download HTML</button></div></div>
       <div class="report-toolbar report-filter"><label>Scope <select id="global-scope"></select></label><span id="global-time" role="status"></span></div>
     </header>
-    <section id="global-content"></section>
+    <section id="global-content">
+      <aside id="report-attention" class="report-attention" aria-label="Needs attention"></aside>
+      <div id="report-divider" role="separator" tabindex="0" aria-label="Resize Needs attention" aria-controls="report-attention" aria-orientation="vertical" aria-valuemin="20" aria-valuemax="50" aria-valuenow="25"></div>
+      <section id="report-stacks" class="report-stacks"></section>
+    </section>
   </main>
   <main class="shell" id="vault-lock" hidden>
     <section class="panel lock-panel" aria-labelledby="vault-lock-title">

@@ -2,6 +2,30 @@
 (() => {
   const get = id => document.getElementById(id);
   const panel = get("global-report"), scope = get("global-scope"), content = get("global-content");
+  const attention = get("report-attention"), stacks = get("report-stacks"), divider = get("report-divider");
+  let widthPercent = 25, drag = null;
+  function resizeAttention(percent) {
+    widthPercent = Math.max(20, Math.min(50, percent));
+    content.style.setProperty("--attention-width", widthPercent + "%");
+    divider.setAttribute("aria-valuenow", String(Math.round(widthPercent)));
+  }
+  divider.onpointerdown = event => {
+    if (event.button !== 0 || drag) return;
+    divider.setPointerCapture(event.pointerId);
+    drag = {id:event.pointerId, x:event.clientX, percent:widthPercent};
+  };
+  divider.onpointermove = event => {
+    if (drag?.id === event.pointerId) {
+      resizeAttention(drag.percent + 100 * (event.clientX - drag.x) / content.clientWidth);
+    }
+  };
+  divider.onlostpointercapture = () => { drag = null; };
+  divider.onkeydown = event => {
+    const values = {ArrowLeft:widthPercent-1, ArrowRight:widthPercent+1, Home:20, End:50};
+    if (!Object.hasOwn(values,event.key)) return;
+    event.preventDefault();
+    resizeAttention(values[event.key]);
+  };
   let rows = [], selected = "", state, generation = 0;
   let refreshTimer = null, loading = false;
   function element(tag, text) {
@@ -62,7 +86,7 @@
       refreshTimer = null;
       generation++;
       loading = false;
-      close(); rows = []; content.replaceChildren(); scope.replaceChildren();
+      close(); rows = []; attention.replaceChildren(); stacks.replaceChildren(); scope.replaceChildren();
     } else if (refreshTimer === null) {
       refreshTimer = setInterval(() => load(true), 60_000);
       load(true);
@@ -117,12 +141,8 @@
   function visible() {return rows.filter(row => !scope.value || scope.value === row.Deployment);}
   function render() {
     const list = visible(), issues = list.filter(row => row.Attention);
-    const attention = element("aside","");
-    attention.className = "report-attention";
-    attention.setAttribute("aria-label","Needs attention");
-    const stacks = element("section","");
-    stacks.className = "report-stacks";
-    content.replaceChildren(attention, stacks);
+    attention.replaceChildren();
+    stacks.replaceChildren();
     const heading = element("h2","Needs attention");
     heading.prepend(icon("notifications_none"));
     heading.append(element("small",issues.length + (issues.length === 1 ? " issue" : " issues")));
@@ -278,6 +298,7 @@
   scope.onchange = render;
   get("global-download").onclick = () => {
     const copy = content.cloneNode(true);
+    copy.querySelector("#report-divider").remove();
     copy.querySelectorAll(".report-details").forEach(actions => actions.remove());
     for (const b of copy.querySelectorAll("button")) b.replaceWith(document.createTextNode(b.textContent === "Open stack" ? "" : b.textContent));
     const doc = document.implementation.createHTMLDocument("Global report");
