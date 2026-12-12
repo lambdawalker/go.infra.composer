@@ -734,3 +734,9 @@ body.global-report-open :is(#preview-workspace,#wizard,#action-bar){display:none
 
 #filter-unchecked {text-align:left;cursor:pointer}
 #filter-unchecked:hover {border-color:var(--blue)}
+
+#teardown-loading {box-sizing:border-box;width:min(400px,90vw);padding:20px;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:8px}
+#teardown-loading::backdrop {background:rgba(7,10,17,.74)}
+#teardown-loading h2 {margin:0;font-size:16px}
+#teardown-loading p {margin:10px 0 16px;color:var(--hint)}
+#teardown-loading progress {display:block;width:100%;height:6px;accent-color:var(--accent)}
