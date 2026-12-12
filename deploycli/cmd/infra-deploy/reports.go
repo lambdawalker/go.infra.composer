@@ -21,6 +21,8 @@ func (cli deployCLI) owner() string { return "github.com/" + cli.spec.Repository
 
 type reportRunner func(context.Context, string, ...string) ([]byte, error)
 type featureReport struct {
+	drift                            *reporting.Report
+	driftPath                        string
 	pendingCheck                     *historyURLCheck
 	cli                              deployCLI
 	bootstrap                        *reporting.Artifact
@@ -61,6 +63,7 @@ func (cli deployCLI) beginFeatureReport(ctx context.Context, root, dir, stack, l
 
 func (cli deployCLI) newFeatureReport(ctx context.Context, root, dir, stack, private, local string, s Settings, project, operation string) *featureReport {
 	r := cli.beginFeatureReport(ctx, root, dir, stack, local, s, operation, time.Now().UTC())
+	r.driftPath = driftCachePath(private, r.report.Scope)
 	r.cache = reporting.CachePath(filepath.Join(private, "reports"), r.report.Scope)
 	if previous, e := reporting.LoadCache(r.cache, r.report.Scope); e == nil {
 		cli.spec.restoreCachedGroups(&previous)
@@ -210,6 +213,11 @@ func (r *featureReport) publish(ctx context.Context) {
 			report.Artifacts = append(report.Artifacts, *r.bootstrap)
 		}
 	}
+	if r.drift != nil {
+		browser.InventoryWithSource(reporting.Normalize(report), "drift")
+		browser.SetDrift(*r.drift)
+		return
+	}
 	browser.Inventory(reporting.Normalize(report))
 }
 func (r *featureReport) readState(ctx context.Context) {
@@ -268,7 +276,7 @@ func (r *featureReport) readState(ctx context.Context) {
 type refreshReportRunner struct{ run reportRunner }
 
 func (r refreshReportRunner) Run(ctx context.Context, dir string, args []string, _ io.Writer) error {
-	_, e := r.run(ctx, dir, append([]string{"pulumi"}, args...)...)
+	_, e := r.run(ctx, dir, append(append([]string{"pulumi"}, args...), "--run-program=false")...)
 	return e
 }
 func (r *featureReport) finish(ctx context.Context, runErr error, refresh bool) error {
@@ -283,8 +291,26 @@ func (r *featureReport) finish(ctx context.Context, runErr error, refresh bool) 
 		r.readState(ctx)
 	}
 	if refresh {
+		started := time.Now().UTC()
+		wizard(ctx).note("Checking resource presence with a read-only Pulumi refresh")
 		as, e := cli.CollectRefresh(ctx, refreshReportRunner{r.run}, cli.RefreshOptions{Dir: r.dir, Stack: r.stack}, r.report.Artifacts)
 		r.report.Artifacts = r.cli.ownFeature(as)
+		if r.report.Metadata.Operation == "deploy" && r.applyCompleted {
+			drift := reporting.Report{Scope: r.report.Scope, Metadata: reporting.Metadata{Operation: "drift", StartedAt: started, Outcome: "succeeded"}}
+			for _, artifact := range as {
+				if !strings.HasPrefix(artifact.Key, "urn:pulumi:") || strings.Contains(artifact.Key, "#previous-physical-id:") {
+					continue
+				}
+				drift.Artifacts = append(drift.Artifacts, artifact)
+				if !artifact.Component && artifact.Observation.Status == reporting.Unknown {
+					drift.Metadata.Outcome = "incomplete"
+				}
+			}
+			if e != nil {
+				drift.Metadata.Outcome = "incomplete"
+			}
+			r.drift = &drift
+		}
 		if e != nil {
 			r.warn("native_refresh_partial")
 			r.diagnostic(ctx, "native_refresh_partial", "Refresh provider observations", e)
@@ -332,6 +358,12 @@ func (r *featureReport) finish(ctx context.Context, runErr error, refresh bool) 
 		wizard(ctx).note("Saving inventory for the topology view")
 		if e := reporting.SaveCache(r.cache, r.report); e != nil {
 			return e
+		}
+	}
+	if r.drift != nil {
+		r.drift.Metadata.FinishedAt = r.report.Metadata.FinishedAt
+		if err := reporting.SaveCache(r.driftPath, *r.drift); err != nil {
+			return err
 		}
 	}
 	wizard(ctx).heading("Feature artifact report")

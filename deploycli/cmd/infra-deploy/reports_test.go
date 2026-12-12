@@ -10,6 +10,7 @@ import (
 	"github.com/lambdawalker/go.infra.composer/reporting/pulumicli"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -215,5 +216,37 @@ func TestStateFailureInDownloadedIssueCard(t *testing.T) {
 		if strings.Contains(page.String(), secret) {
 			t.Fatal("report exposed protected data")
 		}
+	}
+}
+
+func TestDeployRefreshRestoresPresence(t *testing.T) {
+	for _, env := range []string{"dev", "shared-index"} {
+		t.Run(env, func(t *testing.T) {
+			root := t.TempDir()
+			scope := reporting.Scope{Environment: env, Stack: "test", Project: "project", Account: "123456789012", Region: "us-east-2", Repository: "fixture", Backend: "s3://state"}
+			urn := "urn:pulumi:test::project::aws:s3/bucket:Bucket::assets"
+			attempt := featureReport{cli: fixture(t, "ocr"), stack: scope.Stack, local: root, output: filepath.Join(root, "bundle"), cache: reporting.CachePath(root, scope), driftPath: driftCachePath(root, scope), applied: true, applyCompleted: true, report: reporting.Report{Scope: scope, Metadata: reporting.Metadata{Operation: "deploy", StartedAt: time.Now().UTC()}}}
+			attempt.run = func(_ context.Context, _ string, args ...string) ([]byte, error) {
+				if args[1] == "stack" {
+					return []byte(`{"deployment":{"resources":[{"urn":"` + urn + `","type":"aws:s3/bucket:Bucket","id":"assets"}]}}`), nil
+				}
+				if args[1] != "refresh" || !slices.Contains(args, "--preview-only") || !slices.Contains(args, "--run-program=false") {
+					t.Fatalf("unexpected command %v", args)
+				}
+				path := args[slices.Index(args, "--event-log")+1]
+				return nil, os.WriteFile(path, []byte(`{"resOutputsEvent":{"metadata":{"urn":"`+urn+`","op":"same","new":{"id":"assets"}}}}`), 0600)
+			}
+			if err := attempt.finish(t.Context(), nil, true); err != nil {
+				t.Fatal(err)
+			}
+			drift, err := reporting.LoadCache(attempt.driftPath, scope)
+			if err != nil {
+				t.Fatal(err)
+			}
+			restored, source := inventoryWithSavedDrift(attempt.report, "saved-report", drift)
+			if source != "drift" || len(restored.Artifacts) != 1 || restored.Artifacts[0].Observation.Status != reporting.Present {
+				t.Fatalf("restored %s: %+v", source, restored.Artifacts)
+			}
+		})
 	}
 }

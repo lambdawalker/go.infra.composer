@@ -354,7 +354,7 @@ func (cli deployCLI) configureSharedIndex(ctx context.Context, root, deployment,
 	attempt = reportCLI.newFeatureReport(ctx, root, dir, record.Stack, private, private, Settings{Environment: "shared-index", Account: record.Account, Region: record.Region, Backend: record.Backend}, deployment, operation)
 	// Finish while the stack lock, AWS profile/region and Pulumi passphrase
 	// still belong to this attempt. Earlier defers restore the caller's settings.
-	defer func() { reportErr = attempt.finish(ctx, runErr, false) }()
+	defer func() { reportErr = attempt.finish(ctx, runErr, attempt.applyCompleted) }()
 	attempt.publish(ctx)
 	if deploy || action == "register-index" {
 		if err := saveInitialPulumiConfig(dir, private, record.Stack); err != nil {

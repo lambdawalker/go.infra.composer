@@ -42,7 +42,7 @@ func (cli deployCLI) savedDrift(root, requestedProject string, scope reporting.S
 // Restore the resource evidence displayed at the end of a drift check. Keep
 // report metadata and supplemental inventory (e.g. the state bucket) intact.
 func inventoryWithSavedDrift(inventory reporting.Report, source string, drift reporting.Report) (reporting.Report, string) {
-	if drift.Scope != inventory.Scope || drift.Metadata.Operation != "drift" || drift.Metadata.FinishedAt.IsZero() || drift.Metadata.StartedAt.Before(inventory.Metadata.FinishedAt) {
+	if drift.Scope != inventory.Scope || drift.Metadata.Operation != "drift" || drift.Metadata.FinishedAt.IsZero() || (drift.Metadata.StartedAt.Before(inventory.Metadata.FinishedAt) && !drift.Metadata.FinishedAt.Equal(inventory.Metadata.FinishedAt)) {
 		return inventory, source
 	}
 	// A failure before reading current state has no new inventory to publish.
