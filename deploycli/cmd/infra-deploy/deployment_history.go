@@ -60,7 +60,7 @@ func readDeploymentHistory(local string, scope reporting.Scope, includeLastApply
 		return nil
 	}
 	var teardowns []wizardweb.DeploymentHistoryRecord
-	var success, failure, lastApply, cancelled *wizardweb.DeploymentHistoryRecord
+	var inconclusive, success, failure, lastApply, cancelled *wizardweb.DeploymentHistoryRecord
 	for _, entry := range slices.Backward(entries) {
 		id := entry.Name()
 		if !entry.IsDir() {
@@ -83,6 +83,20 @@ func readDeploymentHistory(local string, scope reporting.Scope, includeLastApply
 		}
 		if report.Metadata.Operation != "deploy" {
 			continue
+		}
+		if report.Metadata.Outcome == "failed" || report.Metadata.Outcome == "inconclusive" {
+			record := historyRecord(environment, id, report)
+			if check, ok := readHistoryCheck(environment, id, record); ok {
+				report.Metadata.Outcome = "inconclusive"
+				if inconclusive == nil {
+					record.Outcome = "inconclusive"
+					record.Report = report
+					record.Recheck = func(ctx context.Context, hints map[string]string) ([]wizardweb.DeploymentHistoryRecord, error) {
+						return reconcileDeployment(ctx, local, scope, id, check, hints)
+					}
+					inconclusive = &record
+				}
+			}
 		}
 		if includeLastApply && lastApply == nil {
 			record := historyRecord(environment, id, report)
@@ -112,7 +126,7 @@ func readDeploymentHistory(local string, scope reporting.Scope, includeLastApply
 		}
 	}
 	var history []wizardweb.DeploymentHistoryRecord
-	for _, record := range []*wizardweb.DeploymentHistoryRecord{success, failure, lastApply, cancelled} {
+	for _, record := range []*wizardweb.DeploymentHistoryRecord{success, failure, lastApply, cancelled, inconclusive} {
 		if record != nil {
 			history = append(history, *record)
 		}
@@ -137,7 +151,7 @@ func readHistoryFile(root *os.Root, name string, limit int64) ([]byte, error) {
 }
 
 func historyRecord(root *os.Root, id string, report reporting.Report) wizardweb.DeploymentHistoryRecord {
-	entry := wizardweb.DeploymentHistoryEntry{ID: id, Operation: report.Metadata.Operation, Outcome: report.Metadata.Outcome,
+	entry := wizardweb.DeploymentHistoryEntry{ReadinessVerified: len(report.IssueLogs["readiness_verified"]) > 0, PublicationSkipped: slices.Contains(report.Warnings, "discovery_publication_skipped"), ID: id, Operation: report.Metadata.Operation, Outcome: report.Metadata.Outcome,
 		FinishedAt: report.Metadata.FinishedAt, Dirty: report.Metadata.Dirty}
 	if pattern(`^(?:[a-f0-9]{40}|[a-f0-9]{64})$`, report.Metadata.Revision) {
 		entry.Revision = report.Metadata.Revision

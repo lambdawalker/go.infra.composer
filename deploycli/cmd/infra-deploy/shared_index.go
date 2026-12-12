@@ -448,7 +448,13 @@ func (cli deployCLI) configureSharedIndex(ctx context.Context, root, deployment,
 		}
 	}
 	ui.phase("apply", "Verify shared index")
-	return completeSharedIndex(ctx, dir, private, &record, awaitIndex)
+	return completeSharedIndex(ctx, dir, private, &record, func(ctx context.Context, endpoint string) error {
+		err := awaitIndex(ctx, endpoint)
+		if err != nil && attempt.applyCompleted {
+			attempt.pendingCheck = &historyURLCheck{URL: endpoint, Directory: true}
+		}
+		return err
+	})
 }
 
 func validateSharedIndexClaim(registry string, record sharedIndexRecord) error {

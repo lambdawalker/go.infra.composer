@@ -41,7 +41,7 @@
     const failed = record.outcome === "failed";
     const card = node("article", "", "deployment-history-entry");
     const teardown = record.operation === "destroy";
-    const title = teardown ? "Teardown · " + record.outcome : record.outcome === "cancelled" ? "Latest cancelled deployment" : failed ? "Latest failed attempt" : "Last successful deployment";
+    const title = record.outcome === "inconclusive" ? "Deployment inconclusive · Awaiting endpoint verification" : teardown ? "Teardown · " + record.outcome : record.outcome === "cancelled" ? "Latest cancelled deployment" : record.outcome === "incomplete" ? "Deployment incomplete" : failed ? "Latest failed attempt" : "Last successful deployment";
     card.append(node("h3", title));
     const date = node("time", new Date(record.finishedAt).toLocaleString());
     date.dateTime = record.finishedAt;
@@ -60,6 +60,8 @@
       if (record.outcome === "incomplete") status += " · Report incomplete";
       card.append(node("p", status));
     }
+    if (record.readinessVerified) card.append(node("p", "Endpoint verified after deployment."));
+    if (record.publicationSkipped) card.append(node("p", "Discovery publication was skipped."));
     const download = button("Download artifact report", "outline");
     download.setAttribute("aria-label", download.textContent + " for " + title);
     const feedback = node("p");
@@ -74,7 +76,13 @@
     const records = view.deploymentHistory || [];
     const environment = view.environment || view.inventory?.environment;
     const key = JSON.stringify([environment, records]);
+    const latest = records.reduce((last, record) => !last || record.id > last.id ? record : last, null);
+    window.recheckVisibleHistory = () => {
+      if (latest?.outcome === "inconclusive") post("/api/deployment-history/recheck", {id:latest.id})
+        .then(response => response.status === 204 && refresh()).catch(() => {});
+    };
     if (key === rendered) return;
+    window.recheckVisibleHistory();
     rendered = key;
     history.replaceChildren(node("h2", "Deployment and teardown history"));
     if (records.length === 0) {

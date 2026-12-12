@@ -2,6 +2,8 @@ package main
 
 import (
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -91,5 +93,38 @@ func TestHistoryRecordsPreparationFailureWithoutCloudEvidence(t *testing.T) {
 	data, readErr := os.ReadFile(path)
 	if readErr != nil || strings.Contains(string(data), err.Error()) {
 		t.Fatalf("preparation failure report error = %v", readErr)
+	}
+}
+
+func TestReconcileHistoricalURLTimeout(t *testing.T) {
+	status := http.StatusServiceUnavailable
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(status) }))
+	defer server.Close()
+	old := http.DefaultTransport
+	http.DefaultTransport = server.Client().Transport
+	defer func() { http.DefaultTransport = old }()
+	local := t.TempDir()
+	scope := reporting.Scope{Account: "123456789012", Region: "us-west-2", Backend: "s3://history/scope", Environment: "dev", Stack: "dev"}
+	at := time.Now().UTC()
+	id := at.Format(reportDirectoryTime)
+	dir := filepath.Join(local, "reports", "dev", id)
+	report := reporting.Report{Scope: scope, Metadata: reporting.Metadata{Operation: "deploy", Outcome: "failed", FinishedAt: at}, Warnings: []string{"discovery_publication_skipped"}, IssueLogs: map[string][]string{"deployment_failed": {"stack applied, discovery publication skipped: readiness timed out for GET " + server.URL + " (expected HTTP 200) after 40 attempts"}}}
+	if err := writeFeatureBundle(dir, report, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := atomicWrite(filepath.Join(dir, applyStatusFile), []byte("succeeded")); err != nil {
+		t.Fatal(err)
+	}
+	records := deploymentHistory(local, scope)
+	if len(records) != 1 || records[0].Outcome != "inconclusive" {
+		t.Fatal(records)
+	}
+	if _, err := records[0].Recheck(t.Context(), nil); err == nil {
+		t.Fatal("accepted unavailable endpoint")
+	}
+	status = http.StatusOK
+	records, err := records[0].Recheck(t.Context(), nil)
+	if err != nil || len(records) != 1 || records[0].Outcome != "incomplete" || !records[0].ReadinessVerified || !records[0].PublicationSkipped {
+		t.Fatal(records, err)
 	}
 }
