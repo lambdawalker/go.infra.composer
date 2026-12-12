@@ -27,7 +27,7 @@
 .preview-workspace .stripe-button.active {box-shadow:inset 2px 0 0 var(--blue)}
 .preview-workspace .stripe-button .icon {width:17px;height:17px}
 .preview-workspace .panel {min-width:0;min-height:0;overflow:hidden;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
-.preview-workspace .panel h2 {font-size:12px;font-weight:650;line-height:1.3;margin:0;letter-spacing:0}
+.preview-workspace .panel h2, #global-report .report-attention h2 {font-family:var(--font);font-size:12px;font-weight:650;line-height:1.3;margin:0;letter-spacing:0}
 .preview-workspace .panel h3 {font-size:12px;font-weight:650;margin:0 0 9px}
 .preview-workspace .muted {color:var(--muted)}
 .preview-workspace .sidebar, .preview-workspace .right {min-width:0;min-height:0;display:grid;grid-template-rows:minmax(180px,34%) 6px minmax(225px,1fr)}
@@ -652,8 +652,8 @@ body.global-report-open :is(#preview-workspace,#wizard,#action-bar){display:none
 #report-divider:is(:hover,:focus-visible,:active)::after {background:var(--blue)}
 #global-content > :is(.report-attention,.report-stacks) {min-width:0;padding:0 15px 20px;border:1px solid var(--report-edge);border-radius:7px}
 #global-content > .report-attention {background:var(--surface);border-color:var(--line);overflow:hidden}
-#global-report .report-attention h2 {background:var(--header);display:flex;align-items:center;margin:0 -15px 14px;padding:14px 15px;border-bottom:1px solid var(--line)}
-.report-attention h2 small {margin-inline-start:auto;color:var(--muted);font:400 12px/1.4 ui-monospace,monospace}
+#global-report .report-attention h2 {margin:0 -15px 14px}
+.report-attention h2 small {margin-inline-start:auto;color:var(--muted);font:400 11px/1.4 var(--font)}
 .report-attention .report-issue {overflow-wrap:anywhere}
 @media(max-width:850px) {#global-content {grid-template-columns:minmax(0,1fr);gap:10px} #report-divider {display:none}}
 #global-report h2 {margin:20px 0 14px}

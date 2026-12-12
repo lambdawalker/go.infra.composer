@@ -152,7 +152,7 @@
     attention.replaceChildren();
     stacks.replaceChildren();
     const heading = element("h2","Needs attention");
-    heading.prepend(icon("notifications_none"));
+    heading.className = "panel-heading";
     heading.append(element("small",issues.length + (issues.length === 1 ? " issue" : " issues")));
     attention.append(heading);
     if (!issues.length) {
