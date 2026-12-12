@@ -108,6 +108,7 @@ func (cli deployCLI) configureSharedIndex(ctx context.Context, root, deployment,
 	}
 
 	var attempt *featureReport
+	var reportErr error
 	defer func() {
 		if runErr != nil {
 			record.Status, record.LastError = "failed", indexFailureMessage(runErr)
@@ -120,7 +121,7 @@ func (cli deployCLI) configureSharedIndex(ctx context.Context, root, deployment,
 			cli.configureBrowserIndex(ui.browser, root, deployment, true)
 		}
 		if attempt != nil {
-			runErr = errors.Join(runErr, attempt.finish(ctx, runErr, false))
+			runErr = errors.Join(runErr, reportErr)
 			attempt.publish(ctx)
 		}
 	}()
@@ -290,6 +291,9 @@ func (cli deployCLI) configureSharedIndex(ctx context.Context, root, deployment,
 		ui.phase("prepare", "Generate shared index artifact report")
 	}
 	attempt = reportCLI.newFeatureReport(ctx, root, dir, record.Stack, private, private, Settings{Environment: "shared-index", Account: record.Account, Region: record.Region, Backend: record.Backend}, deployment, operation)
+	// Finish while the stack lock, AWS profile/region and Pulumi passphrase
+	// still belong to this attempt. Earlier defers restore the caller's settings.
+	defer func() { reportErr = attempt.finish(ctx, runErr, false) }()
 	attempt.publish(ctx)
 	if action == "destroy-index" {
 		if err := cli.requireEmptyEnvironments(ctx, root, central, deployment, passphrase); err != nil {
