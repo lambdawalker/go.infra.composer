@@ -75,6 +75,15 @@
     svg.append(path);
     return svg;
   }
+  const attentionToggle = get("attention-toggle");
+  attentionToggle.append(icon("notifications_none"));
+  attentionToggle.onclick = () => {
+    attention.hidden = !attention.hidden;
+    divider.hidden = attention.hidden;
+    attentionToggle.classList.toggle("active", !attention.hidden);
+    attentionToggle.setAttribute("aria-expanded", String(!attention.hidden));
+    content.classList.toggle("attention-collapsed", attention.hidden);
+  };
   panel.querySelector("h1").prepend(icon("cloud_done"));
   get("global-refresh").prepend(icon("refresh"));
   get("global-download").prepend(icon("download"));
@@ -306,6 +315,8 @@
   scope.onchange = render;
   get("global-download").onclick = () => {
     const copy = content.cloneNode(true);
+    copy.querySelector(".attention-stripe").remove();
+    copy.querySelector("#report-attention").hidden = false;
     copy.querySelector("#report-divider").remove();
     copy.querySelectorAll(".report-details").forEach(actions => actions.remove());
     for (const b of copy.querySelectorAll("button")) b.replaceWith(document.createTextNode(b.textContent === "Open stack" ? "" : b.textContent));
