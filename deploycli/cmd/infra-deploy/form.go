@@ -42,7 +42,7 @@ func (f *deploymentForm) collect(ctx context.Context, issues map[string]string, 
 		fields = slices.Clone(fields)
 		prompt := wizardweb.Prompt{Label: "Deployment settings", Message: issues[""], Fields: fields}
 		if countdown {
-			prompt.CountdownSeconds = 2 * defaultCountdownSeconds
+			prompt.CountdownSeconds = 20
 			countdown = false
 		}
 		for i := range fields {

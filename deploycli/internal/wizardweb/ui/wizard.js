@@ -43,7 +43,6 @@ let planRun;
 let current;
 let closed = false;
 let countdownTick;
-let pendingCountdown;
 let answeringPrompt;
 let vaultLocked = false;
 let focusBeforeLock;
@@ -193,7 +192,6 @@ get("vault-unlock-form").addEventListener("submit", async event => {
 });
 
 function resetCountdown() {
-  pendingCountdown = undefined;
   clearInterval(countdownTick);
   countdownTick = undefined;
   const submit = get("wizard-continue");
@@ -220,34 +218,33 @@ function pauseCountdown() {
 function startCountdown(prompt) {
   const submit = get("wizard-continue");
   if (!submit || !prompt.countdownSeconds) return;
-  if (document.hidden) {
-    pendingCountdown = prompt;
-    return;
-  }
-  pendingCountdown = undefined;
   const pause = get("pause-countdown");
-  let remaining = prompt.countdownSeconds;
+  const deadline = Date.now() + prompt.countdownSeconds * 1000;
   const label = prompt.kind === "confirm" ? submit.textContent + " in" :
     "Using defaults in";
-  const update = () => {
+  const update = remaining => {
     get("countdown-text").textContent = label + " " + remaining + "s";
     submit.dataset.countdown = remaining + "s";
   };
-  update();
+  update(prompt.countdownSeconds);
   get("countdown").hidden = false;
   submit.before(pause);
   countdownTick = setInterval(() => {
-    if (document.hidden || !submit.isConnected || current?.prompt?.id !== prompt.id) {
+    if (!submit.isConnected || current?.prompt?.id !== prompt.id) {
       pauseCountdown();
       return;
     }
-    remaining--;
-    if (remaining === 0) {
+    const remaining = Math.ceil((deadline - Date.now()) / 1000);
+    if (remaining <= 0) {
       resetCountdown();
-      submit.click();
+      if (prompt.kind === "confirm") {
+        answer(prompt, prompt.default);
+      } else {
+        submit.click();
+      }
       return;
     }
-    update();
+    update(remaining);
   }, 1000);
 }
 
@@ -269,11 +266,7 @@ for (const event of ["keydown", "pointerdown", "pointermove", "input", "wheel"])
   document.addEventListener(event, noteActivity, {capture: true, passive: true});
 }
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden) pauseCountdown();
-  else {
-    if (pendingCountdown && pendingCountdown.id === current?.prompt?.id) startCountdown(pendingCountdown);
-    refresh().catch(() => {});
-  }
+  if (!document.hidden) refresh().catch(() => {});
 });
 new ResizeObserver(() => {
   document.documentElement.style.setProperty("--action-bar-size", footer.offsetHeight + "px");
