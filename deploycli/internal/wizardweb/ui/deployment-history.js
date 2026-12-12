@@ -41,7 +41,7 @@
     const failed = record.outcome === "failed";
     const card = node("article", "", "deployment-history-entry");
     const teardown = record.operation === "destroy";
-    const title = teardown ? "Teardown · " + record.outcome : failed ? "Latest failed attempt" : "Last successful deployment";
+    const title = teardown ? "Teardown · " + record.outcome : record.outcome === "cancelled" ? "Latest cancelled deployment" : failed ? "Latest failed attempt" : "Last successful deployment";
     card.append(node("h3", title));
     const date = node("time", new Date(record.finishedAt).toLocaleString());
     date.dateTime = record.finishedAt;

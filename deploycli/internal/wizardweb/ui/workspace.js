@@ -485,7 +485,7 @@
   function setDeployment(which) {state.deploymentView=which;const app=which==="application";$("application-view").hidden=!app;$("deployment-details-view").hidden=app;$("deployment-title").textContent=app?"Application & features":"Deployment details";$("stripe-application").classList.toggle("active",app);$("stripe-deployment-details").classList.toggle("active",!app);$("stripe-application").setAttribute("aria-pressed",String(app));$("stripe-deployment-details").setAttribute("aria-pressed",String(!app));}
   $("stripe-application").onclick=()=>setDeployment("application");$("stripe-deployment-details").onclick=()=>setDeployment("details");
   $("search").oninput=tree;$("filter").onchange=tree;
-  const tabs=[$("overview-tab"),$("actions-tab"),$("inputs-tab"),$("topology-tab"),$("console-tab"),$("issues-tab")], tablist=workspace.querySelector(".tabs");
+  const tabs=[$("overview-tab"),$("history-tab"),$("actions-tab"),$("inputs-tab"),$("topology-tab"),$("console-tab"),$("issues-tab")], tablist=workspace.querySelector(".tabs");
   const defaultOrder = [...tablist.querySelectorAll(".tab")];
   const stackOrders = new Map();
   let orderScope;
@@ -531,6 +531,23 @@
     s.onpointermove=e=>{if(drag?.s!==s)return;const side=s.dataset.side,dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(side==="left"||side==="right"){const key=side==="left"?"--left":"--right",fallback=side==="left"?290:380,min=side==="left"?245:320,max=side==="left"?430:700;ws.style.setProperty(key,clamp((parseFloat(getComputedStyle(ws).getPropertyValue(key))||fallback)+(side==="left"?dx:-dx),min,max)+"px");}else{const pane=$(side==="sidebar-height"?"sidebar":"right"),minimum=side==="sidebar-height"?180:195;const first=parseFloat(getComputedStyle(pane).gridTemplateRows)||minimum;const next=clamp(first+dy,minimum,pane.getBoundingClientRect().height-225);pane.style.gridTemplateRows=next+"px 6px minmax(225px,1fr)";pane.dataset.openRows=pane.style.gridTemplateRows;const stripe=workspace.querySelector(side==="sidebar-height"?".left-stripe":".right-stripe");stripe.style.gridTemplateRows=pane.style.gridTemplateRows;}drag.x=e.clientX;drag.y=e.clientY;};
     s.onpointerup=()=>{drag=null;};s.onkeydown=e=>{if(["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"].includes(e.key)){e.preventDefault();const horizontal=s.dataset.side==="left"||s.dataset.side==="right",sign=["ArrowRight","ArrowDown"].includes(e.key)?1:-1;const base=horizontal?{clientX:0,clientY:0}:{clientX:0,clientY:0};drag={s,x:0,y:0};s.onpointermove({...base,clientX:horizontal?sign*16:0,clientY:horizontal?0:sign*16});drag=null;}};
   }
+  function renderOverviewStatus(view, progress) {
+    const active = !progress.inactive;
+    $("overview-status-title").textContent = active ? "Current action" : "Latest deployment";
+    let result, detail;
+    if (active) {
+      const action = view.actionOptions?.find(option => option.value === view.action);
+      result = (action?.label || view.action) + (view.status === "stopping" ? " · Stopping" : " · In progress");
+      detail = [view.phaseTitle || progress.label, progress.percent + "%"].join(" · ");
+    } else {
+      const latest = (view.deploymentHistory || []).filter(record => !record.operation || record.operation === "deploy")
+        .sort((a,b) => Date.parse(b.finishedAt) - Date.parse(a.finishedAt))[0];
+      result = latest ? latest.outcome[0].toUpperCase() + latest.outcome.slice(1) : "No deployment recorded";
+      detail = latest ? new Date(latest.finishedAt).toLocaleString() : "";
+    }
+    $("overview-status-result").textContent = result;
+    $("overview-status-detail").textContent = detail;
+  }
   window.updatePreviewWorkspace = view => {
     if(!showWorkspace(view)) {state.reportRun=null;return;}
     const kind=view.prompt?.kind;
@@ -575,6 +592,7 @@
     const latest=(view.substeps||[]).at(-1), progressKey=[view.run,view.phase,view.phaseTitle,(view.substeps||[]).length,view.status].join(":");
     let progressTarget=null;
     const progress=actionProgress(view,source.map(n=>({phase:n.dataset.phase,label:n.textContent})));
+    renderOverviewStatus(view, progress);
     $("progress-panel").classList.toggle("inactive",progress.inactive);
     progressBody.setAttribute("aria-disabled",String(progress.inactive));
     $("progress-caption").textContent=progress.label;

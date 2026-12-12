@@ -755,3 +755,6 @@ body.global-report-open :is(#preview-workspace,#wizard,#action-bar){display:none
 body.deletion-open :is(#preview-workspace,#wizard,#action-bar){display:none!important}
 #deletion-report{padding:1rem 1.5rem;overflow:auto}
 #deletion-report article{padding:.75rem 0;border-bottom:1px solid var(--line)}
+
+.preview-workspace .overview-status {margin-bottom:16px;padding:12px}
+.preview-workspace .overview-status h2 {margin:0 0 6px}
