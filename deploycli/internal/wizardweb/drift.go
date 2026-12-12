@@ -1,12 +1,21 @@
 package wizardweb
 
 import (
+	"slices"
 	"time"
 
 	"github.com/lambdawalker/go.infra.composer/reporting"
 )
 
 const DriftAction = "drift"
+const IndexDriftAction = "drift-index"
+
+func (s *Session) driftTarget() (string, string) {
+	if s.view.IndexSelected {
+		return "shared-index", IndexDriftAction
+	}
+	return s.view.Environment, DriftAction
+}
 
 type DriftArtifact struct {
 	Key  string `json:"key"`
@@ -31,7 +40,8 @@ func (s *Session) SetDrift(report reporting.Report) {
 
 func (s *Session) setDrift(report reporting.Report) {
 	s.view.Drift = nil
-	if report.Scope.Environment != s.view.Environment || report.Metadata.FinishedAt.IsZero() {
+	env, _ := s.driftTarget()
+	if report.Scope.Environment != env || report.Metadata.FinishedAt.IsZero() {
 		return
 	}
 	result := &DriftView{
@@ -59,9 +69,13 @@ func (s *Session) setDrift(report reporting.Report) {
 // canCheckDrift is used while holding the session mutex.
 func (s *Session) canCheckDrift() bool {
 	inventory, prompt := s.view.Inventory, s.view.Prompt
-	if s.vaultLocked() || s.view.Environment == "" || inventory == nil ||
-		inventory.Environment != s.view.Environment || inventory.Backend == "" ||
+	env, _ := s.driftTarget()
+	if s.vaultLocked() || env == "" || inventory == nil ||
+		inventory.Environment != env || inventory.Backend == "" ||
 		inventory.Account == "" || inventory.Region == "" || inventory.Stack == "" {
+		return false
+	}
+	if s.view.IndexSelected && !slices.ContainsFunc(s.view.ActionOptions, func(o Option) bool { return o.Value == IndexDriftAction }) {
 		return false
 	}
 	return s.home != nil || (s.view.Status == "running" && prompt != nil && prompt.Kind == "actions")
@@ -84,7 +98,7 @@ func (s *Session) requestDriftCheck(id uint64) bool {
 	if s.view.Prompt.ID != id || s.response == nil {
 		return false
 	}
-	action := DriftAction
+	_, action := s.driftTarget()
 	s.submitReply(reply{Value: &action})
 	return true
 }

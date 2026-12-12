@@ -731,3 +731,6 @@ body.global-report-open :is(#preview-workspace,#wizard,#action-bar){display:none
 #issues-panel details {flex:1;min-width:0}
 #issues-panel summary {cursor:pointer;overflow-wrap:anywhere}
 #issues-panel pre {white-space:pre-wrap;overflow-wrap:anywhere;user-select:text}
+
+#filter-unchecked {text-align:left;cursor:pointer}
+#filter-unchecked:hover {border-color:var(--blue)}

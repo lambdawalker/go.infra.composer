@@ -20,7 +20,7 @@ func (cli deployCLI) hasSharedIndex() bool {
 
 func indexAction(action string) bool {
 	switch action {
-	case "deploy-index", "register-index", "preview-index", "status-index", "report-index", "destroy-index":
+	case wizardweb.IndexDriftAction, "deploy-index", "register-index", "preview-index", "status-index", "report-index", "destroy-index":
 		return true
 	}
 	return false
@@ -43,6 +43,7 @@ func indexActions(record sharedIndexRecord) []wizardweb.Option {
 		{Value: "deploy-index", Label: label, Description: "Review and apply changes to this deployment’s shared discovery index."},
 		{Value: "register-index", Label: "Register existing shared index", Description: "Verify and save an existing index’s AWS target and state location."},
 		{Value: "preview-index", Label: "Preview index changes", Description: "Build and review the proposed index resources."},
+		{Value: wizardweb.IndexDriftAction, Label: "Check shared index drift", Description: "Verify resource presence with a read-only Pulumi refresh."},
 		{Value: "status-index", Label: "Check index status", Description: "Verify the stack, outputs, and discovery endpoint."},
 		{Value: "report-index", Label: "Generate index artifact report", Description: "Read the index resources and save its topology and artifact report."},
 		{Value: "destroy-index", Label: "Remove shared index", Description: "Remove the index after all environment stacks have been removed."},
@@ -162,13 +163,14 @@ func (cli deployCLI) indexWorkspace(root, deployment string) wizardweb.Environme
 		{ID: "index-reports", Label: "Shared index reports", Path: filepath.Join(private, "reports"), Description: "Index topology, deployment history, and artifact reports."},
 	}
 	actions := indexActions(record)
-	if record.Version == 0 || !validBackend(record.Backend) {
+	if err != nil || record.Version == 0 || !validBackend(record.Backend) {
 		actions = actions[:3]
 	}
 	if cli.spec.DeploymentDomain {
 		actions = append(actions, domainAction())
 	}
-	return wizardweb.EnvironmentTarget{Inventory: report, Source: source, Fields: fields, Actions: actions, Index: state, History: deploymentHistory(private, scope), Directories: dirs}
+	drift, _ := reporting.LoadCache(driftCachePath(private, scope), scope)
+	return wizardweb.EnvironmentTarget{Drift: drift, Inventory: report, Source: source, Fields: fields, Actions: actions, Index: state, History: deploymentHistory(private, scope), Directories: dirs}
 }
 
 func (cli deployCLI) configureBrowserIndex(session *wizardweb.Session, root, project string, force bool) {

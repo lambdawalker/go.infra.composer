@@ -151,7 +151,7 @@
     for (const change of state.plan) if (!change.node) { // Some Pulumi plan entries are not managed artifacts in the report.
       const resource = change.resource, name = resource.split("::").at(-1);
       const type = resource.split("::").at(-2)?.split("$").at(-1) || "Resource";
-      const a = resources.get(resource) || {key:resource, name, type, id:nodes.length, parent:stack?.key || "", children:[], parentNode:null, owner:inventory.repository, feature:change.feature, description:purposeFor(type), presence:"unknown", action:operation(change.operation), symbol:symbolFor(type)};
+      const a = resources.get(resource) || {key:resource, name, type, id:nodes.length, parent:stack?.key || "", children:[], parentNode:null, owner:inventory.repository, feature:change.feature, description:purposeFor(type), presence:"unknown", planOnly:true, action:operation(change.operation), symbol:symbolFor(type)};
       if (!resources.has(resource)) { nodes.push(a); resources.set(resource,a); }
       change.node = a;
     }
@@ -292,7 +292,7 @@
       title.focus();
     }
   }
-  function matches(a,q,filter) { return (!ownerFilter || ownerLabel(a) === ownerFilter) && (a.name || a.key).toLowerCase().includes(q) && (filter==="all" || filter==="changed" && a.action!=="same" && a.action!=="unknown" || filter==="unchanged" && a.action==="same" || filter==="unknown" && a.presence==="unknown"); }
+  function matches(a,q,filter) { return (!ownerFilter || ownerLabel(a) === ownerFilter) && (a.name || a.key).toLowerCase().includes(q) && (filter==="all" || filter==="changed" && a.action!=="same" && a.action!=="unknown" || filter==="unchanged" && a.action==="same" || filter==="unknown" && !a.planOnly && a.presence==="unknown"); }
   function previewDependency(artifacts) {
     const keys = new Set((Array.isArray(artifacts) ? artifacts : [artifacts]).map(a => a?.key));
     const next = new Set(state.nodes.filter(a => keys.has(a.key)));
@@ -369,12 +369,21 @@
       box.append(row);
     }
   }
+  $("filter-unchecked").onclick = () => {
+    clearDependencyPreview();
+    $("search").value = "";
+    $("filter").value = "unknown";
+    state.filterKey = null;
+    setOwnerFilter("");
+    $("filter").focus();
+    $("filter").scrollIntoView({block:"nearest"});
+  };
   $("check-drift").onclick = () => window.requestDriftCheck?.();
   function renderDrift(view) {
     const button = $("check-drift");
     button.disabled = !view.canCheckDrift;
     const drift = view.drift;
-    const running = view.action === "drift" && ["running", "stopping"].includes(view.status);
+    const running = ["drift","drift-index"].includes(view.action) && ["running", "stopping"].includes(view.status);
     const renderKey = ownerScope + state.reportRun + JSON.stringify(drift) + running;
     if (renderKey === driftRenderKey) return;
     driftRenderKey = renderKey;
@@ -450,6 +459,7 @@
     renderDrift(view);
     window.renderDeploymentHistory?.(view);
     $("inventory-source").textContent = ({
+      drift:"Presence reflects the latest read-only drift check. Unverified items remain unchecked.",
       repository:"Project manifest loaded. Choose a target to inspect its deployment.",
       "selected-target":"Target selected. Connect to check its recorded artifacts.",
       "saved-target":"Saved deployment target loaded. Connect to check its artifacts.",
