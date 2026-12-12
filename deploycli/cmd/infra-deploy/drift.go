@@ -39,6 +39,28 @@ func (cli deployCLI) savedDrift(root, requestedProject string, scope reporting.S
 	return report
 }
 
+// Restore the resource evidence displayed at the end of a drift check. Keep
+// report metadata and supplemental inventory (e.g. the state bucket) intact.
+func inventoryWithSavedDrift(inventory reporting.Report, source string, drift reporting.Report) (reporting.Report, string) {
+	if drift.Scope != inventory.Scope || drift.Metadata.Operation != "drift" || drift.Metadata.FinishedAt.IsZero() || drift.Metadata.StartedAt.Before(inventory.Metadata.FinishedAt) {
+		return inventory, source
+	}
+	// A failure before reading current state has no new inventory to publish.
+	if !slices.ContainsFunc(drift.Artifacts, func(a reporting.Artifact) bool { return a.Observation.Source == "pulumi-refresh" }) {
+		return inventory, source
+	}
+	artifacts := slices.Clone(drift.Artifacts)
+	for _, a := range inventory.Artifacts {
+		if !strings.HasPrefix(a.Key, "urn:pulumi:") || strings.Contains(a.Key, "#previous-physical-id:") {
+			a.Observation = reporting.Observation{Status: reporting.Unknown, Reason: reporting.Unchecked}
+			a.PlannedAction = ""
+			artifacts = append(artifacts, a)
+		}
+	}
+	inventory.Artifacts = artifacts
+	return inventory, "drift"
+}
+
 type driftCommands struct {
 	backend string
 	config  string
@@ -128,6 +150,9 @@ func (cli deployCLI) checkStackDrift(ctx context.Context, root, private, project
 			report.Metadata.Outcome = "incomplete"
 		}
 		report = reporting.Normalize(report)
+		if err := reporting.SaveCache(driftCachePath(private, scope), report); err != nil {
+			runErr = errors.Join(runErr, errors.New("could not save the drift check result"))
+		}
 		if ui.browser != nil {
 			if currentState {
 				inventory := report
@@ -138,9 +163,6 @@ func (cli deployCLI) checkStackDrift(ctx context.Context, root, private, project
 		} else {
 			ui.heading("Drift check")
 			ui.detail("Pulumi resources", fmt.Sprintf("%d changed, %d missing, %d unverified, %d unchanged", changed, missing, unverified, unchanged))
-		}
-		if err := reporting.SaveCache(driftCachePath(private, scope), report); err != nil {
-			runErr = errors.Join(runErr, errors.New("could not save the drift check result"))
 		}
 	}()
 	if _, _, err := checkConnection(ctx, root, target, ci, workers, true); err != nil {

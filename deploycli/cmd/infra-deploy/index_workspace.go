@@ -170,6 +170,7 @@ func (cli deployCLI) indexWorkspace(root, deployment string) wizardweb.Environme
 		actions = append(actions, domainAction())
 	}
 	drift, _ := reporting.LoadCache(driftCachePath(private, scope), scope)
+	report, source = inventoryWithSavedDrift(report, source, drift)
 	return wizardweb.EnvironmentTarget{Drift: drift, Inventory: report, Source: source, Fields: fields, Actions: actions, Index: state, History: deploymentHistory(private, scope), Directories: dirs}
 }
 
