@@ -534,20 +534,45 @@
     s.onpointermove=e=>{if(drag?.s!==s)return;const side=s.dataset.side,dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(side==="left"||side==="right"){const key=side==="left"?"--left":"--right",fallback=side==="left"?290:380,min=side==="left"?245:320,max=side==="left"?430:700;ws.style.setProperty(key,clamp((parseFloat(getComputedStyle(ws).getPropertyValue(key))||fallback)+(side==="left"?dx:-dx),min,max)+"px");}else{const pane=$(side==="sidebar-height"?"sidebar":"right"),minimum=side==="sidebar-height"?180:195;const first=parseFloat(getComputedStyle(pane).gridTemplateRows)||minimum;const next=clamp(first+dy,minimum,pane.getBoundingClientRect().height-225);pane.style.gridTemplateRows=next+"px 6px minmax(225px,1fr)";pane.dataset.openRows=pane.style.gridTemplateRows;const stripe=workspace.querySelector(side==="sidebar-height"?".left-stripe":".right-stripe");stripe.style.gridTemplateRows=pane.style.gridTemplateRows;}drag.x=e.clientX;drag.y=e.clientY;};
     s.onpointerup=()=>{drag=null;};s.onkeydown=e=>{if(["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"].includes(e.key)){e.preventDefault();const horizontal=s.dataset.side==="left"||s.dataset.side==="right",sign=["ArrowRight","ArrowDown"].includes(e.key)?1:-1;const base=horizontal?{clientX:0,clientY:0}:{clientX:0,clientY:0};drag={s,x:0,y:0};s.onpointermove({...base,clientX:horizontal?sign*16:0,clientY:horizontal?0:sign*16});drag=null;}};
   }
+  let clockStart, clockInterval;
+  function renderReadinessClock(start) {
+    const clock = $("readiness-elapsed");
+    clock.hidden = !start;
+    if (start === clockStart) return;
+    clearInterval(clockInterval);
+    clockStart = start;
+    if (!start) return;
+    const tick = () => {
+      const seconds = Math.max(0, Math.floor((Date.now() - Date.parse(start)) / 1000));
+      clock.textContent = [Math.floor(seconds / 60), seconds % 60].map(n => String(n).padStart(2, "0")).join(":");
+    };
+    tick();
+    clockInterval = setInterval(tick, 1000);
+  }
   function renderOverviewStatus(view, progress) {
     const resultLabel = $("overview-status-result");
     resultLabel.classList.toggle("teardown-status", false);
     const check = view.readiness;
     $("readiness-check").hidden = !check;
+    renderReadinessClock(check?.startedAt);
+    const active = Boolean(check) || !progress.inactive;
+    $("overview-action-icon").hidden = !active;
+    $("overview-action-meter").hidden = !active;
+    $("overview-percent").hidden = !active;
+    $("overview-action-meter").value = progress.percent;
+    $("overview-percent").textContent = progress.percent + "%";
+    resultLabel.hidden = $("overview-progress-content").hidden;
+    resultLabel.classList.toggle("operation-running", active);
     if (check) {
       const indexCheck = view.indexSelected;
-      $("overview-status-title").textContent = indexCheck ? "Verifying shared index" : "Verifying environment readiness";
-      $("overview-status-result").textContent = indexCheck ? "Waiting for a valid environment directory" : "Stack applied · Waiting for HTTP " + check.expected;
-      $("overview-status-detail").textContent = "Attempt " + check.attempt;
+      $("probe-title").textContent = indexCheck ? "Verifying shared index" : "Verifying environment readiness";
+      $("probe-expectation").textContent = indexCheck ? "Waiting for a valid environment directory" : "Stack applied · Waiting for HTTP " + check.expected;
+      $("probe-attempt").textContent = "Attempt " + check.attempt;
       $("readiness-method").textContent = check.method;
       $("readiness-url").href = check.url;
       $("readiness-url").textContent = check.url;
       $("readiness-observation").textContent = check.observation ? "Last observation · " + check.observation : "Waiting for a response…";
+      $("readiness-observation").classList.toggle("probe-warning", Boolean(check.observation));
       $("stop-readiness").onclick = async () => {
         try {
           const response = await post("/api/stop-readiness", {id:check.id});
@@ -555,15 +580,13 @@
           await refresh();
         } catch (error) { showConnection(error.message); }
       };
-      return;
     }
-    const active = !progress.inactive;
     $("overview-status-title").textContent = active ? "Current action" : "Latest deployment";
     let result, detail;
     if (active) {
       const action = view.actionOptions?.find(option => option.value === view.action);
       result = (action?.label || view.action) + (view.status === "stopping" ? " · Stopping" : " · In progress");
-      detail = [view.phaseTitle || progress.label, progress.percent + "%"].join(" · ");
+      detail = view.phaseTitle || progress.label;
     } else {
       const latest = (view.deploymentHistory || []).filter(record => !record.operation || ["deploy","destroy"].includes(record.operation))
         .sort((a,b) => Date.parse(b.finishedAt) - Date.parse(a.finishedAt))[0];
@@ -585,7 +608,7 @@
     $("overview-status-detail").textContent = detail;
   }
   window.updatePreviewWorkspace = view => {
-    if(!showWorkspace(view)) {state.reportRun=null;return;}
+    if(!showWorkspace(view)) {renderReadinessClock(undefined);state.reportRun=null;return;}
     const kind=view.prompt?.kind;
     const choosingTarget=kind==="actions" || kind==="environment";
     const finished = !kind && ["complete","failed","cancelled"].includes(view.status);

@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/lambdawalker/go.infra.composer/deploycli/internal/indexreport"
 	"github.com/lambdawalker/go.infra.composer/reporting"
@@ -139,19 +140,20 @@ func (s *Session) SetDeletionReport(report DeletionReport) {
 }
 
 type Readiness struct {
-	ID          uint64 `json:"id"`
-	URL         string `json:"url"`
-	Method      string `json:"method"`
-	Expected    int    `json:"expected"`
-	Attempt     int    `json:"attempt"`
-	Observation string `json:"observation"`
+	StartedAt   time.Time `json:"startedAt"`
+	ID          uint64    `json:"id"`
+	URL         string    `json:"url"`
+	Method      string    `json:"method"`
+	Expected    int       `json:"expected"`
+	Attempt     int       `json:"attempt"`
+	Observation string    `json:"observation"`
 }
 
 func (s *Session) BeginReadiness(parent context.Context, address, method string, expected int) (context.Context, func(int, string), func() error) {
 	ctx, cancel := context.WithCancelCause(parent)
 	s.mu.Lock()
 	s.view.Revision++
-	state := Readiness{ID: s.view.Revision, URL: address, Method: method, Expected: expected}
+	state := Readiness{StartedAt: time.Now().UTC(), ID: s.view.Revision, URL: address, Method: method, Expected: expected}
 	s.view.Readiness = &state
 	s.stopReadinessCheck = cancel
 	s.mu.Unlock()
