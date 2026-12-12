@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"crypto/tls"
+	"crypto/x509"
 	"encoding/json"
 	"errors"
 	"io"
@@ -80,7 +81,10 @@ func TestIndexProbeTransportDiagnostics(t *testing.T) {
 	}{
 		{"DNS", "DNS hostname not found", &net.DNSError{Err: "private transport error", IsNotFound: true}, true},
 		{"DNS timeout", "DNS lookup timed out", &net.DNSError{Err: "private transport error", IsTimeout: true}, true},
-		{"TLS", "TLS certificate", &tls.CertificateVerificationError{Err: errors.New("private transport error")}, false},
+		{"TLS", "TLS certificate", &tls.CertificateVerificationError{Err: errors.New("private transport error")}, true},
+		{"hostname mismatch", "does not cover", &tls.CertificateVerificationError{Err: x509.HostnameError{Certificate: &x509.Certificate{}, Host: "private"}}, true},
+		{"untrusted issuer", "issuer is untrusted", &tls.CertificateVerificationError{Err: x509.UnknownAuthorityError{Cert: &x509.Certificate{}}}, true},
+		{"expired", "validity period", &tls.CertificateVerificationError{Err: x509.CertificateInvalidError{Cert: &x509.Certificate{}, Reason: x509.Expired}}, true},
 		{"timeout", "request timed out", context.DeadlineExceeded, true},
 		{"connection", "connection failed", errors.New("private transport error"), true},
 		{"body timeout", "request timed out", context.DeadlineExceeded, true},
