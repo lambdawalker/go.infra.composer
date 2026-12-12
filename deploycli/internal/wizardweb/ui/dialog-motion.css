@@ -1,0 +1,12 @@
+@media (prefers-reduced-motion: no-preference) {
+  dialog, dialog::backdrop {
+    opacity: 0;
+    transition: opacity 140ms ease-out, display 140ms allow-discrete, overlay 140ms allow-discrete;
+  }
+  dialog[open], dialog[open]::backdrop { opacity: 1; }
+  dialog:not([open]), dialog:not([open])::backdrop { pointer-events: none; }
+
+  @starting-style {
+    dialog[open], dialog[open]::backdrop { opacity: 0; }
+  }
+}
