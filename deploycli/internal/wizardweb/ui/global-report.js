@@ -226,7 +226,7 @@
           const attempt = r.Attempt;
           const report = element("button","");
           const outcome = element("span",attempt.outcome);
-          outcome.className = "report-status " + (attempt.outcome === "succeeded" ? "good" : "warning");
+          outcome.className = "report-status " + (attempt.outcome !== "succeeded" ? "warning" : attempt.operation === "destroy" ? "removed" : "good");
           outcome.prepend(icon(attempt.outcome === "succeeded" ? "check_circle" : "schedule"));
           report.append(attempt.operation === "destroy" ? "Last teardown · " : "Last deployment · ",element("time",new Date(attempt.finishedAt).toLocaleString()), " · ",outcome);
           if (attempt.applyStatus && attempt.operation !== "destroy") report.append(" · Apply " + attempt.applyStatus);
@@ -256,11 +256,12 @@
           field.append(element("small",label));
           const status = element("span", value);
           const expected = r.Probe?.match(/expected HTTP (\d+)/)?.[1];
-          const healthy = ["Resources removed by teardown","Absent after teardown","Removed from discovery","Directory removed"].includes(value) || /^(Applied$|Directory valid$|ready$|Published ·|\d+ environments?$)/.test(value) ||
+          const removed = ["Resources removed by teardown","Absent after teardown","Removed from discovery","Directory removed"].includes(value);
+          const healthy = /^(Applied$|Directory valid$|ready$|Published ·|\d+ environments?$)/.test(value) ||
             (expected && value === "HTTP " + expected);
           const unknown = ["Unchecked","Unrecorded","checking"].includes(value);
-          status.className = "report-status " + (healthy ? "good" : unknown ? "unknown" : "warning");
-          status.prepend(icon(healthy ? "check_circle" : unknown ? "radio_button_unchecked" : "notifications_none"));
+          status.className = "report-status " + (removed ? "removed" : healthy ? "good" : unknown ? "unknown" : "warning");
+          status.prepend(icon(removed || healthy ? "check_circle" : unknown ? "radio_button_unchecked" : "notifications_none"));
           field.append(status);
           const observed = label === "Endpoint" ? r.EndpointChecked : label === "Discovery" ? r.DiscoveryChecked : "";
           if (observed) field.append(element("small",new Date(observed).toLocaleString()));
