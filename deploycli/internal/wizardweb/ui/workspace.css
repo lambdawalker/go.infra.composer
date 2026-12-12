@@ -723,8 +723,11 @@ body.global-report-open :is(#preview-workspace,#wizard,#action-bar){display:none
 #action-progress::-moz-progress-bar {background:var(--blue)}
 .preview-workspace .progress.inactive #progress-body,.preview-workspace .progress.inactive h2 {opacity:.55;filter:grayscale(1)}
 
-#issues-panel header {display:flex;align-items:center;gap:10px}
-#issues-panel .issue-card {display:flex;align-items:flex-start;gap:12px;margin:8px 0;padding:12px;border:1px solid var(--line);border-radius:6px}
+.preview-workspace #issues-panel {padding:17px clamp(12px,2vw,20px) 22px}
+#issues-panel header {display:flex;align-items:center;flex-wrap:wrap;gap:8px 10px;margin-bottom:12px}
+#issues-panel header h2 {margin:0}
+#stack-issues {display:grid;gap:8px}
+#issues-panel .issue-card {display:flex;align-items:flex-start;gap:12px;min-width:0;padding:12px;border:1px solid var(--line);border-radius:6px}
 #issues-panel details {flex:1;min-width:0}
 #issues-panel summary {cursor:pointer;overflow-wrap:anywhere}
 #issues-panel pre {white-space:pre-wrap;overflow-wrap:anywhere;user-select:text}
