@@ -1186,7 +1186,7 @@ function render(view) {
     const selected = index === active;
     const visited = (view.visited || []).includes(step.dataset.phase);
     step.hidden = !visited && (
-      (step.dataset.phase === "preview" && view.action && !["deploy", "preview", "drift", "deploy-index", "preview-index"].includes(view.action)) ||
+      (step.dataset.phase === "preview" && view.action && !["deploy", "preview", "drift", "drift-index", "deploy-index", "preview-index"].includes(view.action)) ||
       (step.dataset.phase === "apply" && view.action && !["deploy","deploy-index","destroy-index"].includes(view.action))
     );
     step.classList.toggle("active", selected && view.status !== "complete");

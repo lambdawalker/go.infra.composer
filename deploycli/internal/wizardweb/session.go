@@ -338,8 +338,8 @@ func (s *Session) ask(ctx context.Context, prompt Prompt) (reply, error) {
 	}
 	if prompt.Kind == "actions" && s.pendingDriftRun == s.view.Run {
 		s.pendingDriftRun = 0
+		_, action := s.driftTarget()
 		s.mu.Unlock()
-		action := DriftAction
 		return reply{Value: &action}, nil
 	}
 	s.view.Revision++

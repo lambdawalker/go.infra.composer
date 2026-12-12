@@ -181,7 +181,7 @@ func (w interaction) selectAction(options []wizardweb.Option) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		if value == wizardweb.ProjectTeardownAction || value == wizardweb.DriftAction {
+		if value == wizardweb.ProjectTeardownAction || value == wizardweb.DriftAction || value == wizardweb.IndexDriftAction {
 			w.browser.Action(value)
 			return value, nil
 		}

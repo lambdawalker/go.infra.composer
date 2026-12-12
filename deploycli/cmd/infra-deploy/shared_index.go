@@ -86,6 +86,36 @@ func (cli deployCLI) configureSharedIndex(ctx context.Context, root, deployment,
 		return err
 	}
 	record, err := cli.savedSharedIndex(central, deployment)
+	if action == wizardweb.IndexDriftAction {
+		if err != nil {
+			return fmt.Errorf("read saved shared index: %w", err)
+		}
+		vaultPath := filepath.Join(private, "vault.bin")
+		if _, err := os.Stat(vaultPath); err != nil {
+			return fmt.Errorf("read existing index vault: %w", err)
+		}
+		pass, err := vault(ctx, vaultPath, passphrase)
+		if err != nil {
+			return err
+		}
+		restore, err := setRunEnv("PULUMI_CONFIG_PASSPHRASE", pass)
+		if err != nil {
+			return err
+		}
+		defer restore()
+		var credentials providerCredentials
+		if cli.spec.DeploymentDomain {
+			credentials, err = readDeploymentCredentials(central, private, passphrase)
+		} else {
+			credentials, err = readCredentials(filepath.Join(private, "credentials.bin"), passphrase)
+		}
+		if err != nil {
+			return err
+		}
+		ctx = context.WithValue(ctx, credentialsKey{}, mergeCredentials(credentialsFrom(ctx), credentials))
+		target := Settings{Environment: "shared-index", Profile: record.Profile, Account: record.Account, Region: record.Region, Backend: record.Backend}
+		return cli.indexReportCLI().checkStackDrift(ctx, root, private, deployment, target, record.Stack, true, false, 2)
+	}
 	recordOwned := err == nil
 	previousStatus := record.Status
 	record.LastAttemptAt = time.Now().UTC()

@@ -13,7 +13,7 @@ function actionProgress(view, phases) {
   }
   const env = "setup deploy preview status report destroy github-setup github-teardown";
   const index = "deploy-index preview-index register-index status-index report-index destroy-index";
-  const cloud = env + " " + index + " drift destroy-all";
+  const cloud = env + " " + index + " drift drift-index destroy-all";
   add("settings", "Configure deployment");
   add("settings", "Configure the deployment domain", "configure-domain");
   add("settings", "Review deployment settings", env, true);
@@ -30,10 +30,10 @@ function actionProgress(view, phases) {
   add("prepare", "Generate environment artifact report", "report");
   add("prepare", "Build shared index artifacts", "preview-index deploy-index");
   add("prepare", "Build deployment artifacts", "setup build preview deploy");
-  add("prepare", "Read current Pulumi state", "drift");
+  add("prepare", "Read current Pulumi state", "drift drift-index");
   add("prepare", "Generate shared index artifact report", "report-index");
   add("preview", "Preview changes with Pulumi", "deploy preview");
-  add("preview", "Check for drift", "drift");
+  add("preview", "Check for drift", "drift drift-index");
   add("preview", "Preview shared index", "deploy-index preview-index");
   add("apply", "Apply the saved plan", "deploy");
   add("apply", "Verify environment readiness", "deploy", true);
