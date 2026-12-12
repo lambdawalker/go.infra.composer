@@ -132,8 +132,10 @@ func (cli deployCLI) publishSavedInventory(session *wizardweb.Session, root, pro
 		return
 	}
 	report, source := cli.savedInventory(root, project, env)
+	drift := cli.savedDrift(root, project, report.Scope)
+	report, source = inventoryWithSavedDrift(report, source, drift)
 	session.InventoryWithSource(report, source)
-	session.SetDrift(cli.savedDrift(root, project, report.Scope))
+	session.SetDrift(drift)
 	session.SetDeploymentHistory(deploymentHistory(cli.browserDataPath(root, project), report.Scope))
 	session.SetSettingsFields(cli.startupSettingsFields(root, project, env, report, source))
 	session.SetDeploymentDirectories(cli.browserDeploymentDirectories(root, project, env))

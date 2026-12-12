@@ -123,6 +123,8 @@ func (cli deployCLI) resolveBrowserEnvironment(root, project, mode, name string)
 func (cli deployCLI) browserEnvironmentTarget(root, project, name string) wizardweb.EnvironmentTarget {
 	report, source := cli.savedInventory(root, project, name)
 	report.Scope.Environment = name
+	drift := cli.savedDrift(root, project, report.Scope)
+	report, source = inventoryWithSavedDrift(report, source, drift)
 	actions := cli.wizardActionOptions()
 	var index *wizardweb.SharedIndex
 	if cli.hasSharedIndex() {
@@ -138,7 +140,7 @@ func (cli deployCLI) browserEnvironmentTarget(root, project, name string) wizard
 	return wizardweb.EnvironmentTarget{
 		Actions: actions, Index: index,
 		Inventory: report, Source: source,
-		Drift:       cli.savedDrift(root, project, report.Scope),
+		Drift:       drift,
 		Fields:      cli.startupSettingsFields(root, project, name, report, source),
 		History:     deploymentHistory(cli.browserDataPath(root, project), report.Scope),
 		Directories: cli.browserDeploymentDirectories(root, project, name),
