@@ -80,12 +80,13 @@ type Metadata struct {
 	FinishedAt time.Time `json:"finishedAt"`
 }
 type Report struct {
-	SchemaVersion int        `json:"schemaVersion"`
-	Scope         Scope      `json:"scope"`
-	Metadata      Metadata   `json:"metadata"`
-	CacheLoaded   bool       `json:"cacheLoaded"`
-	Warnings      []string   `json:"warnings,omitempty"`
-	Artifacts     []Artifact `json:"artifacts"`
+	IssueLogs     map[string][]string `json:"issueLogs,omitempty"`
+	SchemaVersion int                 `json:"schemaVersion"`
+	Scope         Scope               `json:"scope"`
+	Metadata      Metadata            `json:"metadata"`
+	CacheLoaded   bool                `json:"cacheLoaded"`
+	Warnings      []string            `json:"warnings,omitempty"`
+	Artifacts     []Artifact          `json:"artifacts"`
 }
 
 // Normalize copies and deterministically sorts inventory, preserving evidence timestamps.

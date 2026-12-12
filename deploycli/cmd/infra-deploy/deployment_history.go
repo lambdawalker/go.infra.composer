@@ -203,5 +203,6 @@ func (cli deployCLI) saveEarlyDeploymentFailure(ctx context.Context, root, dir, 
 	attempt.report.Metadata.Outcome = "failed"
 	attempt.report.Metadata.FinishedAt = time.Now().UTC()
 	attempt.warn("deployment_preparation_failed")
+	attempt.diagnostic(ctx, "deployment_preparation_failed", "Prepare deployment", runErr)
 	return attempt.saveBundle(ctx)
 }

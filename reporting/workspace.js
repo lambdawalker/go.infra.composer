@@ -48,7 +48,7 @@
       button.setAttribute("aria-pressed", String(active));
       $(button.dataset.view + "-panel").hidden = !active;
     }
-    $("inspector").hidden = !selected || view === "summary";
+    $("inspector").hidden = !selected || view === "summary" || view === "issues";
     if (returningToTree && selected) {
       const card = cards.get(selected);
       if (card.hidden) $("reset").click();
@@ -78,6 +78,20 @@
     }
     topology.activate();
   }
+  for (const button of document.querySelectorAll(".copy-issue")) button.onclick = async () => {
+    const card = button.closest(".issue-card");
+    const text = card.querySelector("summary").textContent + "\n" + card.querySelector("pre").textContent;
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      const field = document.createElement("textarea");
+      field.value = text; document.body.append(field); field.select();
+      const copied = document.execCommand("copy");
+      field.remove(); button.focus();
+      if (!copied) { card.querySelector("details").open = true; button.textContent = "Select log to copy"; return; }
+    }
+    button.textContent = "Copied";
+  };
   for (const button of $("views").children) button.onclick = () => openView(button.dataset.view);
   for (const button of document.querySelectorAll(".metric")) button.onclick = () => {
     $("reset").click();

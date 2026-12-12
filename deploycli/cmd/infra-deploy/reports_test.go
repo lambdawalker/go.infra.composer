@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/lambdawalker/go.infra.composer/deploycli/internal/wizardweb"
 	"github.com/lambdawalker/go.infra.composer/reporting"
 	"github.com/lambdawalker/go.infra.composer/reporting/pulumicli"
 	"os"
@@ -189,6 +190,30 @@ func TestSharedIndexReportKeepsPlannedPermissionsAfterPartialApply(t *testing.T)
 		if a.Type == permissionType && a.Name != "listPermission" &&
 			(a.Observation.Status != reporting.Unknown || a.ProviderID != "" || a.PlannedAction != "create") {
 			t.Errorf("planned permission treated as deployed: %+v", a)
+		}
+	}
+}
+
+func TestStateFailureInDownloadedIssueCard(t *testing.T) {
+	session := new(wizardweb.Session)
+	session.Protect("example-sensitive-value")
+	ctx := context.WithValue(t.Context(), wizardKey{}, session)
+	r := featureReport{stack: "shared-fox", run: func(context.Context, string, ...string) ([]byte, error) {
+		return []byte("raw-state-output"), errors.New("state backend unavailable\nrequest example-sensitive-value")
+	}}
+	r.readState(ctx)
+	var page bytes.Buffer
+	if err := reporting.WriteHTML(&page, r.report); err != nil {
+		t.Fatal(err)
+	}
+	for _, text := range []string{"Pulumi could not read the stack state", "pulumi stack export --stack shared-fox", "state backend unavailable", "[redacted]"} {
+		if !strings.Contains(page.String(), text) {
+			t.Fatalf("issue card missing %q", text)
+		}
+	}
+	for _, secret := range []string{"example-sensitive-value", "raw-state-output"} {
+		if strings.Contains(page.String(), secret) {
+			t.Fatal("report exposed protected data")
 		}
 	}
 }
