@@ -52,11 +52,13 @@ func TestDeploymentHistorySelectsOutcomesInExactScope(t *testing.T) {
 	otherScope.Environment = "qa"
 	addReport(7, otherScope, "succeeded", "deploy", "")
 
+	olderTeardown := addReport(8, scope, "failed", "destroy", "")
+	newerTeardown := addReport(9, scope, "succeeded", "destroy", "")
 	got := deploymentHistory(local, scope)
-	if len(got) != 2 || got[0].ID != wantSuccess || got[1].ID != wantFailure {
+	if len(got) != 4 || got[2].ID != newerTeardown || got[3].ID != olderTeardown || got[0].ID != wantSuccess || got[1].ID != wantFailure {
 		t.Fatalf("wrong reports selected: %+v", got)
 	}
-	for _, record := range got {
+	for _, record := range got[:2] {
 		if record.ApplyStatus != "succeeded" || record.Revision != commit ||
 			record.Updated != 1 || record.Replaced != 1 || record.Other != 0 {
 			t.Errorf("incorrect history summary: %+v", record.DeploymentHistoryEntry)

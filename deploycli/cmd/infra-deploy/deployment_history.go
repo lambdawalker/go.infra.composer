@@ -59,6 +59,7 @@ func readDeploymentHistory(local string, scope reporting.Scope, includeLastApply
 	if err != nil {
 		return nil
 	}
+	var teardowns []wizardweb.DeploymentHistoryRecord
 	var success, failure, lastApply, cancelled *wizardweb.DeploymentHistoryRecord
 	for _, entry := range slices.Backward(entries) {
 		id := entry.Name()
@@ -74,7 +75,13 @@ func readDeploymentHistory(local string, scope reporting.Scope, includeLastApply
 		}
 		var report reporting.Report
 		if err := json.Unmarshal(data, &report); err != nil || report.SchemaVersion != reporting.SchemaVersion ||
-			report.Scope != scope || report.Metadata.Operation != "deploy" || report.Metadata.FinishedAt.IsZero() {
+			report.Scope != scope || report.Metadata.FinishedAt.IsZero() {
+			continue
+		}
+		if report.Metadata.Operation == "destroy" && !includeLastApply {
+			teardowns = append(teardowns, historyRecord(environment, id, report))
+		}
+		if report.Metadata.Operation != "deploy" {
 			continue
 		}
 		if includeLastApply && lastApply == nil {
@@ -100,7 +107,7 @@ func readDeploymentHistory(local string, scope reporting.Scope, includeLastApply
 				failure = &record
 			}
 		}
-		if success != nil && failure != nil && (!includeLastApply || lastApply != nil) {
+		if success != nil && failure != nil && includeLastApply && lastApply != nil {
 			break
 		}
 	}
@@ -110,7 +117,7 @@ func readDeploymentHistory(local string, scope reporting.Scope, includeLastApply
 			history = append(history, *record)
 		}
 	}
-	return history
+	return append(history, teardowns...)
 }
 
 func readHistoryFile(root *os.Root, name string, limit int64) ([]byte, error) {
@@ -130,7 +137,7 @@ func readHistoryFile(root *os.Root, name string, limit int64) ([]byte, error) {
 }
 
 func historyRecord(root *os.Root, id string, report reporting.Report) wizardweb.DeploymentHistoryRecord {
-	entry := wizardweb.DeploymentHistoryEntry{ID: id, Outcome: report.Metadata.Outcome,
+	entry := wizardweb.DeploymentHistoryEntry{ID: id, Operation: report.Metadata.Operation, Outcome: report.Metadata.Outcome,
 		FinishedAt: report.Metadata.FinishedAt, Dirty: report.Metadata.Dirty}
 	if pattern(`^(?:[a-f0-9]{40}|[a-f0-9]{64})$`, report.Metadata.Revision) {
 		entry.Revision = report.Metadata.Revision

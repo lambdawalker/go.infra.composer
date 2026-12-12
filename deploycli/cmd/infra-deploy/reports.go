@@ -233,6 +233,10 @@ func (r *featureReport) readState(ctx context.Context) {
 		return
 	}
 	wizard(ctx).detail("Resources read from stack state", fmt.Sprint(len(as)))
+	if r.report.Metadata.Operation == "destroy" {
+		r.report.Artifacts = r.cli.ownFeature(as)
+		return
+	}
 	previous := r.report
 	r.report.Artifacts = r.cli.ownFeature(as)
 	// Retain planned actions and old identities only as unknown on replacements/removal.

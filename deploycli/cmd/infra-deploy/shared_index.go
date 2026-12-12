@@ -320,11 +320,6 @@ func (cli deployCLI) configureSharedIndex(ctx context.Context, root, deployment,
 	if action == "report-index" {
 		ui.phase("prepare", "Generate shared index artifact report")
 	}
-	attempt = reportCLI.newFeatureReport(ctx, root, dir, record.Stack, private, private, Settings{Environment: "shared-index", Account: record.Account, Region: record.Region, Backend: record.Backend}, deployment, operation)
-	// Finish while the stack lock, AWS profile/region and Pulumi passphrase
-	// still belong to this attempt. Earlier defers restore the caller's settings.
-	defer func() { reportErr = attempt.finish(ctx, runErr, false) }()
-	attempt.publish(ctx)
 	if action == "destroy-index" {
 		if err := cli.requireEmptyEnvironments(ctx, root, central, deployment, passphrase); err != nil {
 			return err
@@ -349,13 +344,18 @@ func (cli deployCLI) configureSharedIndex(ctx context.Context, root, deployment,
 		}
 		ui.phase("apply", "Remove shared index")
 		attempt.applied = true
-		if err := plan.destroy(record.Stack, run); err != nil {
+		if err := reportCLI.destroyWithReport(ctx, root, dir, record.Stack, private, private, Settings{Environment: "shared-index", Account: record.Account, Region: record.Region, Backend: record.Backend}, plan, run); err != nil {
 			return err
 		}
 		record.URL, record.ExecutionARN, record.AppliedAt = "", "", time.Time{}
 		record.Status = "removed"
 		return saveDeploymentJSON(path, record)
 	}
+	attempt = reportCLI.newFeatureReport(ctx, root, dir, record.Stack, private, private, Settings{Environment: "shared-index", Account: record.Account, Region: record.Region, Backend: record.Backend}, deployment, operation)
+	// Finish while the stack lock, AWS profile/region and Pulumi passphrase
+	// still belong to this attempt. Earlier defers restore the caller's settings.
+	defer func() { reportErr = attempt.finish(ctx, runErr, false) }()
+	attempt.publish(ctx)
 	if deploy || action == "register-index" {
 		if err := saveInitialPulumiConfig(dir, private, record.Stack); err != nil {
 			return err
