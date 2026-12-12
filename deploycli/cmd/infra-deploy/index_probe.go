@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"crypto/tls"
+	"crypto/x509"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -113,7 +114,18 @@ func describeTransportFailure(err error) *indexProbeError {
 			failure.detail = "DNS lookup timed out; check the local resolver and connectivity"
 		}
 	case errors.As(err, &certificate):
-		failure.detail, failure.retryable = "TLS certificate verification failed; check the certificate, hostname, and local trust store", false
+		failure.detail = "TLS certificate verification failed; check the custom domain certificate and local trust store"
+		var hostname x509.HostnameError
+		var authority x509.UnknownAuthorityError
+		var invalid x509.CertificateInvalidError
+		switch {
+		case errors.As(certificate.Err, &hostname):
+			failure.detail = "TLS certificate does not cover the endpoint hostname; check DNS and the API Gateway custom domain certificate"
+		case errors.As(certificate.Err, &authority):
+			failure.detail = "TLS certificate issuer is untrusted; check the served certificate chain and local trust store"
+		case errors.As(certificate.Err, &invalid) && invalid.Reason == x509.Expired:
+			failure.detail = "TLS certificate is outside its validity period; check the certificate dates and system clock"
+		}
 	case errors.As(err, &timeout) && timeout.Timeout():
 		failure.detail = "request timed out; check connectivity and API Gateway/Lambda readiness"
 	}
