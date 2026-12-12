@@ -96,3 +96,47 @@ func TestCentralConfigPassedBeforeLiteralPulumiValues(t *testing.T) {
 		t.Fatalf("pulumi args = %v, want %v", got, want)
 	}
 }
+
+func TestResolveSavedIdentityOnStartup(t *testing.T) {
+	home, checkout := t.TempDir(), t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	cli := fixture(t, "email")
+	cli.spec.DeploymentRegistry = true
+	cli.spec.DiscoveryStack = &discoveryStackSpec{PulumiProject: "email-discovery"}
+	const name = "test-fox"
+	_, _, central, err := cli.deploymentPaths(t.Context(), checkout, name, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Dir(central)
+	want := cli.spec.deploymentRecord(name)
+	saved := want
+	saved.Repository = "https://github.com/" + saved.Repository + ".git"
+	saved.IndexProject = ""
+	path := deploymentRecordPath(dir, name)
+	if err := saveDeploymentJSON(path, saved); err != nil {
+		t.Fatal(err)
+	}
+	if got := cli.spec.registeredProject(checkout, dir, ""); got != "" {
+		t.Fatal("accepted an unverified index")
+	}
+	writeSavedInventoryFixture(t, filepath.Join(central, "shared", "index.json"), sharedIndexRecord{Version: 1, Deployment: name, PulumiProject: want.IndexProject})
+	if got := cli.spec.registeredProject(checkout, dir, ""); got != name {
+		t.Fatal("bound deployment missing at startup")
+	}
+	choices, err := cli.spec.deploymentChoices(dir)
+	if err != nil || len(choices) != 1 {
+		t.Fatalf("choices: %v %v", choices, err)
+	}
+	if _, _, _, err := cli.deploymentPaths(t.Context(), checkout, "", false); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := readDeploymentRecord(path); err != nil || got != want {
+		t.Fatalf("record: %+v %v", got, err)
+	}
+	saved.IndexProject = "foreign-index"
+	if err := saved.mismatch(dir, want); err == nil || !strings.Contains(err.Error(), "foreign-index") {
+		t.Fatal(err)
+	}
+}

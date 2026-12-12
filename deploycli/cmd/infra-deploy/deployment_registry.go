@@ -34,6 +34,34 @@ func (m manifest) deploymentRecord(name string) deploymentRecord {
 	return r
 }
 
+// Compare the repository identity independently of its clone URL spelling.
+func registryRepository(s string) string {
+	s = strings.ToLower(strings.TrimSpace(s))
+	for _, prefix := range []string{"https://github.com/", "git@github.com:", "github.com/"} {
+		if strings.HasPrefix(s, prefix) {
+			s = strings.TrimPrefix(s, prefix)
+			break
+		}
+	}
+	return strings.TrimSuffix(strings.TrimSuffix(s, "/"), ".git")
+}
+
+func (r deploymentRecord) mismatch(dir string, want deploymentRecord) error {
+	if r.Name != want.Name || registryRepository(r.Repository) != registryRepository(want.Repository) || r.PulumiProject != want.PulumiProject {
+		return fmt.Errorf("saved deployment %q uses repository %q and Pulumi project %q; this checkout expects %q and %q", r.Name, r.Repository, r.PulumiProject, want.Repository, want.PulumiProject)
+	}
+	if r.IndexProject != want.IndexProject {
+		// An older record can omit the index project. Confirm ownership using
+		// the separately persisted index before accepting that record.
+		var idx sharedIndexRecord
+		if r.IndexProject == "" && want.IndexProject != "" && readDeploymentJSON(filepath.Join(dir, r.Name, "shared", "index.json"), &idx) == nil && idx.Version == 1 && idx.Deployment == r.Name && idx.PulumiProject == want.IndexProject {
+			return nil
+		}
+		return fmt.Errorf("deployment %q has saved index project %q; this checkout expects %q", r.Name, r.IndexProject, want.IndexProject)
+	}
+	return nil
+}
+
 func readDeploymentRecord(path string) (deploymentRecord, error) {
 	var r deploymentRecord
 	err := readDeploymentJSON(path, &r)
@@ -103,7 +131,7 @@ func (m manifest) deploymentChoices(composerDir string) ([]deploymentRecord, err
 		if entry.Name() != record.Name+".json" {
 			return nil, errors.New("deployment registry filename does not match its record")
 		}
-		if record == m.deploymentRecord(record.Name) {
+		if record.mismatch(composerDir, m.deploymentRecord(record.Name)) == nil {
 			choices = append(choices, record)
 		}
 	}
@@ -195,6 +223,35 @@ func (cli deployCLI) chooseDeployment(ctx context.Context, composerDir string) (
 	return name, true, err
 }
 
+func (cli deployCLI) resolveCheckoutBinding(ctx context.Context, dir, linked string) (string, error) {
+	saved, err := readDeploymentRecord(deploymentRecordPath(dir, linked))
+	if err != nil {
+		return linked, nil
+	} // deploymentPaths handles missing and unreadable records under the registry lock.
+	mismatch := saved.mismatch(dir, cli.spec.deploymentRecord(linked))
+	if mismatch == nil {
+		return linked, nil
+	}
+	prompt := wizardweb.Prompt{
+		Label: "Resolve checkout deployment", Message: mismatch.Error(),
+		Fields: []wizardweb.Field{{
+			Name: "resolution", Label: "Checkout binding", Kind: "select", Value: "keep",
+			Options: []wizardweb.Option{
+				{Value: "keep", Label: "Keep the current binding and stop"},
+				{Value: "choose", Label: "Choose a compatible deployment or create one"},
+			},
+		}},
+	}
+	values, _, err := wizard(ctx).browser.AskForm(ctx, prompt)
+	if err != nil {
+		return "", err
+	}
+	if values["resolution"] != "choose" {
+		return "", errQuit
+	}
+	return "", nil
+}
+
 func (cli deployCLI) deploymentPaths(ctx context.Context, root, requested string, ci bool) (string, string, string, error) {
 	failure := func(err error) (string, string, string, error) { return "", "", "", err }
 	home, err := os.UserHomeDir()
@@ -211,6 +268,12 @@ func (cli deployCLI) deploymentPaths(ctx context.Context, root, requested string
 		}
 		if name == "" {
 			name = linked
+			if !ci && wizard(ctx).browser != nil {
+				name, err = cli.resolveCheckoutBinding(ctx, composerDir, linked)
+				if err != nil {
+					return failure(err)
+				}
+			}
 		}
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return failure(err)
@@ -246,8 +309,13 @@ func (cli deployCLI) deploymentPaths(ctx context.Context, root, requested string
 		if create {
 			return failure(errors.New("deployment name already exists; select it explicitly or choose a different name"))
 		}
+		if err := existing.mismatch(composerDir, want); err != nil {
+			return failure(err)
+		}
 		if existing != want {
-			return failure(errors.New("deployment belongs to a different repository or Pulumi project"))
+			if err := saveDeploymentJSON(deploymentRecordPath(composerDir, name), want); err != nil {
+				return failure(err)
+			}
 		}
 	case errors.Is(err, os.ErrNotExist):
 		if linked == name {
@@ -294,7 +362,7 @@ func (m manifest) registeredProject(root, composerDir, requested string) string 
 	if !validDeploymentName(name) {
 		return ""
 	}
-	if got, err := readDeploymentRecord(deploymentRecordPath(composerDir, name)); err == nil && got == m.deploymentRecord(name) {
+	if got, err := readDeploymentRecord(deploymentRecordPath(composerDir, name)); err == nil && got.mismatch(composerDir, m.deploymentRecord(name)) == nil {
 		return name
 	}
 	return ""
