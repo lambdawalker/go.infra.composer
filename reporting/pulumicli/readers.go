@@ -238,13 +238,16 @@ type metadata struct {
 	Diffs        []string                `json:"diffs"`
 	DetailedDiff map[string]propertyDiff `json:"detailedDiff"`
 }
+type resourceEvent struct {
+	Metadata metadata `json:"metadata"`
+}
+
 type event struct {
 	Pre *struct {
 		Metadata metadata `json:"metadata"`
 	} `json:"resourcePreEvent"`
-	Outputs *struct {
-		Metadata metadata `json:"metadata"`
-	} `json:"resourceOutputsEvent"`
+	Outputs       *resourceEvent `json:"resOutputsEvent"`
+	LegacyOutputs *resourceEvent `json:"resourceOutputsEvent"`
 }
 
 func events(rd io.Reader, visit func(event)) error {
@@ -257,6 +260,9 @@ func events(rd io.Reader, visit func(event)) error {
 		var e event
 		if json.Unmarshal(s.Bytes(), &e) != nil {
 			return ErrInvalidInput
+		}
+		if e.Outputs == nil {
+			e.Outputs = e.LegacyOutputs
 		}
 		visit(e)
 	}

@@ -80,7 +80,7 @@ func TestStateAllowlistAndParentInference(t *testing.T) {
 func TestRefreshRequiresExactCompletedIdentity(t *testing.T) {
 	at := time.Now()
 	as := []r.Artifact{{Key: "parent", ProviderID: "p"}, {Key: "child", ProviderID: "c"}, {Key: "replacement", ProviderID: "new"}, {Key: "gone", ProviderID: "g"}}
-	events := `{"resourceOutputsEvent":{"metadata":{"urn":"parent","op":"same","old":{"id":"p"},"new":{"id":"p"}}}}
+	events := `{"resOutputsEvent":{"metadata":{"urn":"parent","op":"same","old":{"id":"p"},"new":{"id":"p"}}}}
 {"resourceOutputsEvent":{"metadata":{"urn":"replacement","op":"same","old":{"id":"old"},"new":{"id":"old"}}}}
 {"resourceOutputsEvent":{"metadata":{"urn":"gone","op":"delete","old":{"id":"g"}}}}
 {"diagnosticEvent":{"message":"secret-marker"}}
