@@ -41,6 +41,19 @@ func (s *Session) sanitizeDiagnostic(text string) string {
 	return strings.TrimSpace(strings.Join(lines, "\n"))
 }
 
+// ReportDiagnostic applies the same credential filtering as the process panel.
+func (s *Session) ReportDiagnostic(text string) string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.sanitizeDiagnostic(text)
+}
+
+func (s *Session) RecentCommandFailures() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return strings.Join(s.commandFailures, "\n\n")
+}
+
 func (s *Session) CommandFailure(label string, err error, stdout, stderr string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

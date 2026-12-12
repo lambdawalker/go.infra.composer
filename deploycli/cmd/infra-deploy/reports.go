@@ -11,6 +11,7 @@ import (
 	"io"
 	"net/url"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
@@ -34,6 +35,16 @@ func (cli deployCLI) beginFeatureReport(ctx context.Context, root, dir, stack, l
 	r := &featureReport{cli: cli, dir: dir, stack: stack, local: local, run: func(ctx context.Context, dir string, args ...string) ([]byte, error) {
 		c := toolCommand(ctx, args...)
 		c.Dir = dir
+		if len(args) >= 3 && args[0] == "pulumi" && args[1] == "stack" && args[2] == "export" {
+			var stderr bytes.Buffer
+			c.Stderr = &stderr
+			data, err := c.Output()
+			var exit *exec.ExitError
+			if errors.As(err, &exit) {
+				exit.Stderr = stderr.Bytes()
+			}
+			return data, err
+		}
 		return c.Output()
 	}}
 	r.report = reporting.Report{Scope: reporting.Scope{Repository: cli.owner(), Environment: s.Environment, Account: s.Account, Region: s.Region, Project: cli.spec.PulumiProject, Backend: s.Backend, Stack: stack}, Metadata: reporting.Metadata{Operation: operation, Outcome: "in_progress", StartedAt: startedAt}}
@@ -115,7 +126,31 @@ func (cli deployCLI) stateBucketDescription() string {
 }
 func (r *featureReport) warn(code string) { r.report.Warnings = append(r.report.Warnings, code) }
 
-func (r *featureReport) readPreview(plan []byte) {
+func (r *featureReport) diagnostic(ctx context.Context, code, operation string, err error) {
+	log := time.Now().UTC().Format(time.RFC3339) + " · " + operation
+	var exit *exec.ExitError
+	if errors.As(err, &exit) {
+		log += fmt.Sprintf("\nExit code: %d", exit.ExitCode())
+	}
+	if browser := wizard(ctx).browser; browser != nil {
+		message := err.Error()
+		if exit != nil && len(exit.Stderr) > 0 {
+			message += "\n" + string(exit.Stderr)
+		}
+		log += "\n" + browser.ReportDiagnostic(message)
+		if strings.HasPrefix(code, "deployment_") {
+			if failures := browser.RecentCommandFailures(); failures != "" {
+				log += "\n" + failures
+			}
+		}
+	}
+	if r.report.IssueLogs == nil {
+		r.report.IssueLogs = make(map[string][]string)
+	}
+	r.report.IssueLogs[code] = append(r.report.IssueLogs[code], log)
+}
+
+func (r *featureReport) readPreview(ctx context.Context, plan []byte) {
 	if r.previewLog != "" {
 		if f, err := os.Open(r.previewLog); err == nil {
 			artifacts, err := cli.ApplyPreview(r.report.Artifacts, f)
@@ -123,9 +158,11 @@ func (r *featureReport) readPreview(plan []byte) {
 			r.report.Artifacts = r.cli.ownFeature(artifacts)
 			if err != nil {
 				r.warn("preview_events_invalid")
+				r.diagnostic(ctx, "preview_events_invalid", "Parse Pulumi preview events", err)
 			}
 		} else {
 			r.warn("preview_events_unavailable")
+			r.diagnostic(ctx, "preview_events_unavailable", "Open Pulumi preview event log", err)
 		}
 	}
 	if len(plan) != 0 {
@@ -133,6 +170,7 @@ func (r *featureReport) readPreview(plan []byte) {
 			r.report.Artifacts = r.cli.ownFeature(artifacts)
 		} else {
 			r.warn("preview_plan_invalid")
+			r.diagnostic(ctx, "preview_plan_invalid", "Read saved preview plan dependencies", err)
 		}
 	}
 }
@@ -141,7 +179,7 @@ func (r *featureReport) readPreview(plan []byte) {
 // An interrupted apply can leave planned resources without a state row.
 func (r *featureReport) preview(ctx context.Context, plan []byte) error {
 	eventLog := r.previewLog
-	r.readPreview(plan)
+	r.readPreview(ctx, plan)
 	r.previewLog = ""
 	if eventLog != "" {
 		defer os.Remove(eventLog)
@@ -178,6 +216,7 @@ func (r *featureReport) readState(ctx context.Context) {
 	b, e := r.run(ctx, r.dir, "pulumi", "stack", "export", "--stack", r.stack)
 	if e != nil {
 		r.warn("state_read_failed")
+		r.diagnostic(ctx, "state_read_failed", "pulumi stack export --stack "+r.stack, e)
 		for i := range r.report.Artifacts {
 			r.report.Artifacts[i].Observation = reporting.Observation{Status: reporting.Unknown, Reason: reporting.CheckFailed, Source: "pulumi-state", ObservedAt: time.Now().UTC()}
 		}
@@ -187,6 +226,7 @@ func (r *featureReport) readState(ctx context.Context) {
 	clear(b)
 	if e != nil {
 		r.warn("state_invalid")
+		r.diagnostic(ctx, "state_invalid", "Parse exported Pulumi state", e)
 		for i := range r.report.Artifacts {
 			r.report.Artifacts[i].Observation = reporting.Observation{Status: reporting.Unknown, Reason: reporting.CheckFailed, Source: "pulumi-state", ObservedAt: time.Now().UTC()}
 		}
@@ -228,7 +268,7 @@ func (r refreshReportRunner) Run(ctx context.Context, dir string, args []string,
 }
 func (r *featureReport) finish(ctx context.Context, runErr error, refresh bool) error {
 	if r.previewLog != "" {
-		r.readPreview(nil)
+		r.readPreview(ctx, nil)
 		os.Remove(r.previewLog)
 		r.previewLog = ""
 	}
@@ -240,6 +280,7 @@ func (r *featureReport) finish(ctx context.Context, runErr error, refresh bool) 
 		r.report.Artifacts = r.cli.ownFeature(as)
 		if e != nil {
 			r.warn("native_refresh_partial")
+			r.diagnostic(ctx, "native_refresh_partial", "Refresh provider observations", e)
 		}
 	}
 	if r.bootstrap != nil {
@@ -259,6 +300,9 @@ func (r *featureReport) finish(ctx context.Context, runErr error, refresh bool) 
 		r.report.Metadata.Outcome = "failed"
 	} else if len(r.report.Warnings) > 0 {
 		r.report.Metadata.Outcome = "incomplete"
+	}
+	if runErr != nil {
+		r.diagnostic(ctx, "deployment_"+r.report.Metadata.Outcome, "Deployment "+r.report.Metadata.Operation, runErr)
 	}
 	r.report = reporting.Normalize(r.report)
 	wizard(ctx).note("Writing HTML, JSON and Markdown artifact reports")
