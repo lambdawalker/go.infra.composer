@@ -109,6 +109,29 @@
     if(!show){clearDependencyPreview();topology.deactivate();}
     return show;
   }
+  bindIssueCopy($("issues-panel"));
+  let issueSnapshot;
+  function renderIssues(inventory) {
+    const cards = inventory?.issues || [];
+    const key = JSON.stringify([inventory?.stack, cards]);
+    if (key === issueSnapshot) return;
+    issueSnapshot = key;
+    $("issue-copy-status").textContent = "";
+    $("issues-tab").textContent = "Issues (" + cards.length + ")";
+    $("copy-all-issues").disabled = !cards.length;
+    const list = $("stack-issues");
+    list.replaceChildren();
+    if (!cards.length) list.append(el("p", "No issues recorded for this stack."));
+    for (const {Title, Log} of cards) {
+      const card = el("article","","issue-card"), details = el("details");
+      details.append(el("summary",Title), el("pre",Log));
+      const copy = el("button","Copy","copy-issue");
+      copy.type = "button";
+      copy.setAttribute("aria-label","Copy issue: " + Title);
+      card.append(details,copy);
+      list.append(card);
+    }
+  }
   function buildInventory(view) {
     const inventory = view.inventory || {artifacts:[]};
     const scope = [inventory.repository, inventory.project, inventory.environment, inventory.account, inventory.region, inventory.backend, inventory.stack].join("\0");
@@ -452,7 +475,7 @@
   function setDeployment(which) {state.deploymentView=which;const app=which==="application";$("application-view").hidden=!app;$("deployment-details-view").hidden=app;$("deployment-title").textContent=app?"Application & features":"Deployment details";$("stripe-application").classList.toggle("active",app);$("stripe-deployment-details").classList.toggle("active",!app);$("stripe-application").setAttribute("aria-pressed",String(app));$("stripe-deployment-details").setAttribute("aria-pressed",String(!app));}
   $("stripe-application").onclick=()=>setDeployment("application");$("stripe-deployment-details").onclick=()=>setDeployment("details");
   $("search").oninput=tree;$("filter").onchange=tree;
-  const tabs=[$("overview-tab"),$("actions-tab"),$("inputs-tab"),$("topology-tab"),$("console-tab")], tablist=workspace.querySelector(".tabs");
+  const tabs=[$("overview-tab"),$("actions-tab"),$("inputs-tab"),$("topology-tab"),$("console-tab"),$("issues-tab")], tablist=workspace.querySelector(".tabs");
   const defaultOrder = [...tablist.querySelectorAll(".tab")];
   const stackOrders = new Map();
   let orderScope;
@@ -537,6 +560,7 @@
     const key=JSON.stringify(workspaceKey)+":"+view.run+":"+JSON.stringify(view.inventory)+":"+JSON.stringify(view.changes)+":"+JSON.stringify(view.changeCountsByOwner);
     if(key!==state.reportRun) {state.reportRun=key;buildInventory(view);renderOwnerFilters();details();tree();changes();}
     context(view);
+    renderIssues(view.inventory);
     const source=[...$("phases").children], progressBody=$("progress-body"), previousScroll=progressBody.scrollTop;
     const latest=(view.substeps||[]).at(-1), progressKey=[view.run,view.phase,view.phaseTitle,(view.substeps||[]).length,view.status].join(":");
     let progressTarget=null;

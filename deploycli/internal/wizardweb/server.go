@@ -187,7 +187,7 @@ func (s *Session) handler(host, key string) http.Handler {
 				catalogFiles.ServeHTTP(w, r)
 				return
 			}
-			if name == "topology.js" || name == "topology.css" || name == "theme.css" || name == "vendor/topology-three.js" {
+			if name == "issue-copy.js" || name == "topology.js" || name == "topology.css" || name == "theme.css" || name == "vendor/topology-three.js" {
 				shared.ServeHTTP(w, r)
 				return
 			}

@@ -78,20 +78,7 @@
     }
     topology.activate();
   }
-  for (const button of document.querySelectorAll(".copy-issue")) button.onclick = async () => {
-    const card = button.closest(".issue-card");
-    const text = card.querySelector("summary").textContent + "\n" + card.querySelector("pre").textContent;
-    try {
-      await navigator.clipboard.writeText(text);
-    } catch {
-      const field = document.createElement("textarea");
-      field.value = text; document.body.append(field); field.select();
-      const copied = document.execCommand("copy");
-      field.remove(); button.focus();
-      if (!copied) { card.querySelector("details").open = true; button.textContent = "Select log to copy"; return; }
-    }
-    button.textContent = "Copied";
-  };
+  bindIssueCopy($("issues-panel"));
   for (const button of $("views").children) button.onclick = () => openView(button.dataset.view);
   for (const button of document.querySelectorAll(".metric")) button.onclick = () => {
     $("reset").click();

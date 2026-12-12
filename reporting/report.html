@@ -28,7 +28,7 @@
 {{range .Warnings}}<p class="warning">Warning: {{.}}</p>{{end}}
 </section>
 {{if .Nodes}}{{template "topology.html" .}}{{end}}
-<section id="issues-panel"><h1>Deployment issues</h1>
+<section id="issues-panel"><h1>Deployment issues</h1><button type="button" class="copy-all-issues" {{if not .IssueCards}}disabled{{end}}>Copy all</button><span class="copy-status" role="status"></span>
 {{range .IssueCards}}<article class="issue-card"><details><summary>{{.Title}}</summary><pre>{{.Log}}</pre></details><button type="button" class="copy-issue" aria-label="Copy issue: {{.Title}}">Copy</button></article>
 {{else}}<p>No issues recorded for this attempt.</p>{{end}}</section>
 <section id="inventory-panel"><header class="toolbar"><h2>Artifacts</h2><label for="sort">Sort by</label><select id="sort"><option value="priority">Importance</option><option value="owner">Owner</option><option value="type">Type</option><option value="name">Name</option><option value="status">Status</option><option value="feature">Feature</option></select><button id="direction" type="button" aria-label="Reverse sort direction" aria-pressed="false">Ascending ↑</button><button id="expand" type="button">Expand all</button><button id="collapse" type="button">Collapse all</button></header>

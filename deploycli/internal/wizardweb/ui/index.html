@@ -19,6 +19,7 @@
   <script src="/deployment-history.js" defer></script>
   <script src="/global-report.js" defer></script>
   <script src="/action-progress.js" defer></script>
+  <script src="/issue-copy.js" defer></script>
   <script src="/workspace.js" defer></script>
 </head>
 <body>
@@ -101,7 +102,7 @@
       </aside>
       <div class="divider" role="separator" tabindex="0" aria-label="Resize context panel" aria-orientation="vertical" data-side="left"></div>
       <div class="panel main">
-        <div class="tabs" role="tablist" aria-label="Deployment panels"><button class="tab" id="actions-tab" type="button" role="tab" aria-controls="actions-panel" aria-selected="false" tabindex="-1">Actions</button><button class="tab" id="inputs-tab" type="button" role="tab" aria-controls="inputs-panel" aria-selected="true" tabindex="0">Settings</button><button class="tab" id="overview-tab" type="button" role="tab" aria-controls="overview-panel" aria-selected="false" tabindex="-1">Overview</button><button class="tab" id="topology-tab" type="button" role="tab" aria-controls="topology-panel" aria-selected="false" tabindex="-1">Topology</button><button class="tab" id="console-tab" type="button" role="tab" aria-controls="console-panel" aria-selected="false" tabindex="-1">Process output</button></div>
+        <div class="tabs" role="tablist" aria-label="Deployment panels"><button class="tab" id="actions-tab" type="button" role="tab" aria-controls="actions-panel" aria-selected="false" tabindex="-1">Actions</button><button class="tab" id="inputs-tab" type="button" role="tab" aria-controls="inputs-panel" aria-selected="true" tabindex="0">Settings</button><button class="tab" id="overview-tab" type="button" role="tab" aria-controls="overview-panel" aria-selected="false" tabindex="-1">Overview</button><button class="tab" id="topology-tab" type="button" role="tab" aria-controls="topology-panel" aria-selected="false" tabindex="-1">Topology</button><button class="tab" id="console-tab" type="button" role="tab" aria-controls="console-panel" aria-selected="false" tabindex="-1">Process output</button><button class="tab" id="issues-tab" type="button" role="tab" aria-controls="issues-panel" aria-selected="false" tabindex="-1">Issues</button></div>
         <span class="sr-only" id="tab-reorder-help">Drag tabs to reorder. Keyboard: Alt Shift Left or Right.</span>
         <section class="tab-panel overview" id="overview-panel" role="tabpanel" aria-labelledby="overview-tab" tabindex="0" hidden>
           <div id="preview-interaction-slot"></div>
@@ -129,6 +130,10 @@
           <div id="settings-standby" aria-label="Deployment settings"></div>
         </section>
         {{template "topology.html" .}}
+        <section class="tab-panel" id="issues-panel" role="tabpanel" aria-labelledby="issues-tab" tabindex="0" hidden>
+          <header><h2>Deployment issues</h2><button type="button" class="copy-all-issues" id="copy-all-issues" disabled>Copy all</button><span class="copy-status" id="issue-copy-status" role="status"></span></header>
+          <div id="stack-issues"></div>
+        </section>
         <section class="tab-panel console-panel" id="console-panel" role="tabpanel" aria-labelledby="console-tab" tabindex="0" hidden><div class="console-intro"><div><h2>Process output</h2><p>Recent wizard activity</p></div><span class="badge same" id="console-status"></span></div><div class="console-shell"><div class="console-toolbar"><span>All stages · <span id="line-count">0</span> lines</span><button class="console-action" id="wrap-output" type="button" aria-pressed="false">Wrap lines</button></div><div class="console-output" id="console-output" role="log" aria-label="Recent process output"></div></div></section>
       </div>
       <div class="divider" role="separator" tabindex="0" aria-label="Resize artifact panel" aria-orientation="vertical" data-side="right"></div>

@@ -89,10 +89,10 @@ func artifactIcon(a Artifact) string {
 	}
 }
 
-type issueCard struct{ Title, Log string }
+type IssueCard struct{ Title, Log string }
 
-func reportIssueCards(r Report) []issueCard {
-	var cards []issueCard
+func ReportIssueCards(r Report) []IssueCard {
+	var cards []IssueCard
 	seen := map[string]bool{}
 	add := func(code string) {
 		if seen[code] {
@@ -107,7 +107,7 @@ func reportIssueCards(r Report) []issueCard {
 		if log == "" {
 			log = "No additional diagnostic output was recorded for this issue."
 		}
-		cards = append(cards, issueCard{title, code + "\nStack: " + r.Scope.Stack + "\n" + log})
+		cards = append(cards, IssueCard{title, code + "\nStack: " + r.Scope.Stack + "\n" + log})
 	}
 	for _, code := range r.Warnings {
 		add(code)
@@ -129,14 +129,14 @@ func reportIssueCards(r Report) []issueCard {
 		if a.PlannedAction != "" {
 			reason += " · " + a.PlannedAction
 		}
-		cards = append(cards, issueCard{fmt.Sprintf("%s · %s", display(a), reason), strings.Join(lines, "\n")})
+		cards = append(cards, IssueCard{fmt.Sprintf("%s · %s", display(a), reason), strings.Join(lines, "\n")})
 	}
 	return cards
 }
 
 var page = template.Must(template.Must(template.New("report.html").Funcs(template.FuncMap{
 	"style": func() template.CSS { return workspaceStyle }, "runtime": func() template.JS { return workspaceRuntime },
-	"controller": func() template.JS { return template.JS(staticText(reportTemplates, "workspace.js")) },
+	"controller": func() template.JS { return template.JS(staticText(reportui.UI, "issue-copy.js") + "\n" + staticText(reportTemplates, "workspace.js")) },
 	"duration":   duration, "fields": artifactFields, "display": display, "shortOwner": shortOwner,
 	"dependencyKeys":  func(keys []string) (string, error) { data, err := json.Marshal(keys); return string(data), err },
 	"ownerRepository": ownerRepository, "icon": artifactIcon,
@@ -170,11 +170,11 @@ func WriteHTMLWithAttachmentHints(w io.Writer, r Report, hints map[string]string
 		Nodes       []Node
 		Context     []field
 		Summary     string
-		IssueCards  []issueCard
+		IssueCards  []IssueCard
 		Issues      []Artifact
 		Features    []repositoryRow
 		Artwork     map[string]string
 		Counts      map[Status]int
 		Attachments map[string]string
-	}{r, displayHierarchy(r.Artifacts, attachments), contextFields(r)[2:], summary(r), reportIssueCards(r), issues(r), featureRows(r), artwork, counts, attachments})
+	}{r, displayHierarchy(r.Artifacts, attachments), contextFields(r)[2:], summary(r), ReportIssueCards(r), issues(r), featureRows(r), artwork, counts, attachments})
 }
