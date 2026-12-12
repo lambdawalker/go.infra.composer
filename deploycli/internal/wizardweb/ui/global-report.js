@@ -8,6 +8,42 @@
     el.textContent = text;
     return el;
   }
+  // Outlines from Google's Material Symbols Outlined. See ui/licenses/material-symbols.txt.
+  // Inline paths travel with downloaded reports and work offline.
+  const outlines = {
+    account_tree: "M600 120V240H440V640H360V520H80V840H360V720H600V840H880V520H600V640H520V320H600V440H880V120ZM160 760V600ZM680 360V200ZM680 760V600ZM680 600H800V760H680ZM680 200H800V360H680ZM160 600H280V760H160Z",
+    check_circle: "M424 296 706 578 650 634 424 408 310 522 254 466ZM480 80Q397 80 324.0 111.5Q251 143 197.0 197.0Q143 251 111.5 324.0Q80 397 80 480Q80 563 111.5 636.0Q143 709 197.0 763.0Q251 817 324.0 848.5Q397 880 480 880Q563 880 636.0 848.5Q709 817 763.0 763.0Q817 709 848.5 636.0Q880 563 880 480Q880 397 848.5 324.0Q817 251 763.0 197.0Q709 143 636.0 111.5Q563 80 480 80ZM480 160Q614 160 707.0 253.0Q800 346 800 480Q800 614 707.0 707.0Q614 800 480 800Q346 800 253.0 707.0Q160 614 160 480Q160 346 253.0 253.0Q346 160 480 160ZM480 480Q480 480 480.0 480.0Q480 480 480 480Q480 480 480.0 480.0Q480 480 480 480Q480 480 480.0 480.0Q480 480 480 480Q480 480 480.0 480.0Q480 480 480 480Z",
+    cloud_done: "M414 280 640 506 582 564 413 395 329 479 272 422ZM260 160Q169 160 104.5 223.0Q40 286 40 377Q40 455 87.0 516.0Q134 577 210 594Q235 686 310.0 743.0Q385 800 480 800Q597 800 678.5 718.5Q760 637 760 520Q829 512 874.5 460.5Q920 409 920 340Q920 265 867.5 212.5Q815 160 740 160ZM260 240H740Q782 240 811.0 269.0Q840 298 840.0 340.0Q840 382 811.0 411.0Q782 440 740 440H680V520Q680 603 621.5 661.5Q563 720 480 720Q397 720 338.5 661.5Q280 603 280 520H260Q202 520 161.0 479.0Q120 438 120 380Q120 322 161.0 281.0Q202 240 260 240ZM480 480Q480 480 480.0 480.0Q480 480 480 480Q480 480 480.0 480.0Q480 480 480 480Q480 480 480.0 480.0Q480 480 480 480Q480 480 480.0 480.0Q480 480 480 480Q480 480 480.0 480.0Q480 480 480.0 480.0Q480 480 480.0 480.0Q480 480 480 480Z",
+    deployed_code: "M440 183V457L200 596V322Q200 322 200.0 322.0Q200 322 200 322ZM520 183 760 322Q760 322 760.0 322.0Q760 322 760 322V596L520 457ZM480 526 717 663 480 800Q480 800 480.0 800.0Q480 800 480 800L243 663ZM160 252Q141 263 130.5 281.0Q120 299 120 321V639Q120 661 130.5 679.0Q141 697 160 708L440 869Q459 880 480.0 880.0Q501 880 520 869L800 708Q819 697 829.5 679.0Q840 661 840 639V321Q840 299 829.5 281.0Q819 263 800 252L520 91Q501 80 480.0 80.0Q459 80 440 91ZM480 480Q480 480 480.0 480.0Q480 480 480 480Q480 480 480.0 480.0Q480 480 480 480Q480 480 480.0 480.0Q480 480 480 480Q480 480 480.0 480.0Q480 480 480 480Q480 480 480.0 480.0Q480 480 480 480Q480 480 480.0 480.0Q480 480 480 480Z",
+    download: "M480 320 280 520 336 578 440 474V800H520V474L624 578L680 520ZM240 160Q207 160 183.5 183.5Q160 207 160 240V360H240V240Q240 240 240.0 240.0Q240 240 240 240H720Q720 240 720.0 240.0Q720 240 720 240V360H800V240Q800 207 776.5 183.5Q753 160 720 160Z",
+    expand_more: "M480 345 240 585 296 641 480 457 664 641 720 585Z",
+    folder_open: "M160 160Q127 160 103.5 183.5Q80 207 80 240V720Q80 753 103.5 776.5Q127 800 160 800H400L480 720H800Q833 720 856.5 696.5Q880 673 880 640H447L367 720H160Q160 720 160.0 720.0Q160 720 160 720V240Q160 240 160.0 240.0Q160 240 160 240L256 560H940L837 217Q829 191 807.5 175.5Q786 160 760 160ZM244 240H760L832 480H316ZM244 240 316 480 244 240ZM160 640V720Q160 720 160.0 720.0Q160 720 160 720V640Z",
+    layers: "M480 118 120 398 186 448 480 220 774 448 840 398ZM480 320 120 600 480 880 840 600ZM480 600ZM480 422 710 600 480 778 250 600Z",
+    notifications_none: "M160 200V280H240V560Q240 643 290.0 707.5Q340 772 420 792V820Q420 845 437.5 862.5Q455 880 480.0 880.0Q505 880 522.5 862.5Q540 845 540 820V792Q620 772 670.0 707.5Q720 643 720 560V280H800V200ZM480 500Q480 500 480.0 500.0Q480 500 480.0 500.0Q480 500 480.0 500.0Q480 500 480 500ZM480 80Q447 80 423.5 103.5Q400 127 400 160H560Q560 127 536.5 103.5Q513 80 480 80ZM320 280H640V560Q640 626 593.0 673.0Q546 720 480.0 720.0Q414 720 367.0 673.0Q320 626 320 560Z",
+    open_in_new: "M200 120Q167 120 143.5 143.5Q120 167 120 200V760Q120 793 143.5 816.5Q167 840 200 840H480V760H200Q200 760 200.0 760.0Q200 760 200 760V200Q200 200 200.0 200.0Q200 200 200 200H760Q760 200 760.0 200.0Q760 200 760 200V480H840V200Q840 167 816.5 143.5Q793 120 760 120ZM388 332 332 388 704 760H560V840H840V560H760V704Z",
+    radio_button_unchecked: "M480 80Q397 80 324.0 111.5Q251 143 197.0 197.0Q143 251 111.5 324.0Q80 397 80 480Q80 563 111.5 636.0Q143 709 197.0 763.0Q251 817 324.0 848.5Q397 880 480 880Q563 880 636.0 848.5Q709 817 763.0 763.0Q817 709 848.5 636.0Q880 563 880 480Q880 397 848.5 324.0Q817 251 763.0 197.0Q709 143 636.0 111.5Q563 80 480 80ZM480 160Q614 160 707.0 253.0Q800 346 800 480Q800 614 707.0 707.0Q614 800 480 800Q346 800 253.0 707.0Q160 614 160 480Q160 346 253.0 253.0Q346 160 480 160Z",
+    refresh: "M480 160Q346 160 253.0 253.0Q160 346 160.0 480.0Q160 614 253.0 707.0Q346 800 480 800Q549 800 612.0 771.5Q675 743 720 690V800H800V520H520V600H688Q656 656 600.5 688.0Q545 720 480 720Q380 720 310.0 650.0Q240 580 240 480Q240 380 310.0 310.0Q380 240 480 240Q557 240 619.0 284.0Q681 328 706 400H790Q762 294 676.0 227.0Q590 160 480 160Z",
+    schedule: "M612 292 668 348 520 496V680H440V464ZM480 80Q397 80 324.0 111.5Q251 143 197.0 197.0Q143 251 111.5 324.0Q80 397 80 480Q80 563 111.5 636.0Q143 709 197.0 763.0Q251 817 324.0 848.5Q397 880 480 880Q563 880 636.0 848.5Q709 817 763.0 763.0Q817 709 848.5 636.0Q880 563 880 480Q880 397 848.5 324.0Q817 251 763.0 197.0Q709 143 636.0 111.5Q563 80 480 80ZM480 480Q480 480 480.0 480.0Q480 480 480 480Q480 480 480.0 480.0Q480 480 480 480Q480 480 480.0 480.0Q480 480 480 480Q480 480 480.0 480.0Q480 480 480 480ZM480 160Q613 160 706.5 253.5Q800 347 800 480Q800 613 706.5 706.5Q613 800 480 800Q347 800 253.5 706.5Q160 613 160 480Q160 347 253.5 253.5Q347 160 480 160Z",
+  };
+  function icon(name) {
+    const ns = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("viewBox", "0 0 960 960");
+    svg.setAttribute("width", "16");
+    svg.setAttribute("height", "16");
+    svg.setAttribute("aria-hidden", "true");
+    svg.setAttribute("class", "report-icon");
+    const path = document.createElementNS(ns, "path");
+    path.setAttribute("d", outlines[name]);
+    path.setAttribute("transform", "translate(0 960) scale(1 -1)");
+    path.setAttribute("fill", "currentColor");
+    svg.append(path);
+    return svg;
+  }
+  panel.querySelector("h1").prepend(icon("cloud_done"));
+  get("global-refresh").prepend(icon("refresh"));
+  get("global-download").prepend(icon("download"));
+  get("global-time").before(icon("schedule"));
   const key = row => row.Deployment + "/" + row.Name;
   function close() {
     generation++;
@@ -67,10 +103,12 @@
   function visible() {return rows.filter(row => !scope.value || scope.value === row.Deployment);}
   function render() {
     content.replaceChildren(element("h2","Needs attention"));
+    content.firstElementChild.prepend(icon("notifications_none"));
     const list = visible(), issues = list.filter(row => row.Attention);
     if (!issues.length) {
       const empty = element("p","No recorded issues.");
       empty.className = "report-clear";
+      empty.prepend(icon("check_circle"));
       content.append(empty);
     }
     for (const r of issues) {
@@ -81,6 +119,7 @@
     }
     const stacksTitle = element("h2","All stacks");
     stacksTitle.className = "stacks-title";
+    stacksTitle.prepend(icon("layers"));
     stacksTitle.append(element("small",list.length + (list.length === 1 ? " stack" : " stacks")));
     content.append(stacksTitle);
     if (!list.length) content.append(element("p","No registered stacks in this scope."));
@@ -100,7 +139,7 @@
       const heading = element("h3",repo + " / " + name);
       heading.title = title;
       const groupLabel = element("summary","");
-      groupLabel.append(heading);
+      groupLabel.append(icon("expand_more"),icon("folder_open"),heading);
       section.append(groupLabel);
       content.append(section);
       for (const r of groups.get(title)) {
@@ -115,6 +154,7 @@
         identity.append(element("h4",r.Name), element("code","Pulumi stack · " + (r.Stack || "Unrecorded")));
         identity.append(element("small","AWS region · " + (r.Region || "Unrecorded")),
           element("small","Recorded artifacts · " + (r.ArtifactCount ?? "Unrecorded")));
+        identity.firstElementChild.prepend(icon("deployed_code"));
         card.append(identity,summary);
         const history = element("div","");
         history.className = "stack-history";
@@ -124,6 +164,7 @@
           const report = element("button","");
           const outcome = element("span",attempt.outcome);
           outcome.className = "report-status " + (attempt.outcome === "succeeded" ? "good" : "warning");
+          outcome.prepend(icon(attempt.outcome === "succeeded" ? "check_circle" : "schedule"));
           report.append("Last attempt · ",element("time",new Date(attempt.finishedAt).toLocaleString()), " · ",outcome);
           if (attempt.applyStatus) report.append(" · Apply " + attempt.applyStatus);
           if (r.AttemptPublication) report.append(" · " + r.AttemptPublication);
@@ -156,11 +197,13 @@
             (expected && value === "HTTP " + expected);
           const unknown = ["Unchecked","Unrecorded","checking"].includes(value);
           status.className = "report-status " + (healthy ? "good" : unknown ? "unknown" : "warning");
+          status.prepend(icon(healthy ? "check_circle" : unknown ? "radio_button_unchecked" : "notifications_none"));
           field.append(status);
           const observed = label === "Endpoint" ? r.EndpointChecked : label === "Discovery" ? r.DiscoveryChecked : "";
           if (observed) field.append(element("small",new Date(observed).toLocaleString()));
           if (label === "Endpoint" && r.EndpointURL?.startsWith("https://")) {
             const link = element("a",r.Name === "Shared index" ? "Open directory" : "Open health endpoint");
+            link.append(icon("open_in_new"));
             link.href=r.EndpointURL; link.target="_blank"; link.rel="noopener noreferrer"; field.append(link);
           }
           if (label === "Endpoint" && r.Probe) field.append(element("small",r.Probe));
@@ -194,6 +237,7 @@
             for (const [label,topology] of [["View topology",true],["Open stack",false]]) {
               const action = element("button",label);
               action.setAttribute("aria-label",label + " · " + r.Name);
+              action.prepend(icon(topology ? "account_tree" : "open_in_new"));
               action.onclick = () => navigate(topology);
               details.append(action);
             }
