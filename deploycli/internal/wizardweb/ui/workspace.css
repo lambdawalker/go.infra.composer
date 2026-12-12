@@ -758,8 +758,9 @@ body.global-report-open :is(#preview-workspace,#wizard,#action-bar){display:none
 #issues-panel summary {cursor:pointer;overflow-wrap:anywhere}
 #issues-panel pre {white-space:pre-wrap;overflow-wrap:anywhere;user-select:text}
 
-#filter-unchecked {text-align:left;cursor:pointer}
-#filter-unchecked:hover {border-color:var(--blue)}
+.preview-workspace .presence-card {display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+#filter-unchecked {flex:1 1 auto;min-width:0;text-align:left;cursor:pointer;background:transparent;color:inherit;border:0;padding:0}
+#filter-unchecked:hover span {color:var(--blue);text-decoration:underline}
 
 .preview-workspace.dialog-theme {display:contents}
 #teardown-loading::backdrop {background:rgba(7,10,17,.74)}

@@ -378,10 +378,10 @@
     $("filter").focus();
     $("filter").scrollIntoView({block:"nearest"});
   };
-  $("check-drift").onclick = () => window.requestDriftCheck?.();
+  const driftButtons = [$("check-drift"), $("overview-check-drift")];
+  for (const button of driftButtons) button.onclick = () => window.requestDriftCheck?.();
   function renderDrift(view) {
-    const button = $("check-drift");
-    button.disabled = !view.canCheckDrift;
+    for (const button of driftButtons) button.disabled = !view.canCheckDrift;
     const drift = view.drift;
     const running = ["drift","drift-index"].includes(view.action) && ["running", "stopping"].includes(view.status);
     const renderKey = ownerScope + state.reportRun + JSON.stringify(drift) + running;
