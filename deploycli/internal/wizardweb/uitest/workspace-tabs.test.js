@@ -7,7 +7,7 @@ const test = require("node:test");
 const vm = require("node:vm");
 
 const script = fs.readFileSync(path.join(__dirname, "..", "ui", "workspace.js"), "utf8");
-const panels = ["actions", "inputs", "overview", "topology", "console"];
+const panels = ["actions", "inputs", "overview", "topology", "console", "issues"];
 const shared = {indexSelected: true};
 const dev = {environment: "dev"};
 const prompt = (kind, id) => ({prompt: {kind, id}});
@@ -114,7 +114,7 @@ function workspace(saved = new Map()) {
   for (const phase of ["settings","connect","prepare","preview","apply"]) {
     const row = new Element(); row.dataset.phase = phase; row.textContent = phase; get("phases").append(row);
   }
-  vm.runInNewContext(script, {layoutPreferences: scope => ({read:async()=>saved.get(scope), save:order=>saved.set(scope,order)}), window, document, actionProgress: require("../ui/action-progress.js")}, {filename: "workspace.js"});
+  vm.runInNewContext(script, {bindIssueCopy() {}, layoutPreferences: scope => ({read:async()=>saved.get(scope), save:order=>saved.set(scope,order)}), window, document, actionProgress: require("../ui/action-progress.js")}, {filename: "workspace.js"});
 
   return {
     update(...parts) {

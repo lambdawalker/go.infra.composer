@@ -92,16 +92,17 @@ type ArtifactView struct {
 }
 
 type InventoryView struct {
-	Source      string         `json:"source,omitempty"`
-	Repository  string         `json:"repository,omitempty"`
-	Environment string         `json:"environment,omitempty"`
-	Account     string         `json:"account,omitempty"`
-	Region      string         `json:"region,omitempty"`
-	Project     string         `json:"project,omitempty"`
-	Backend     string         `json:"backend,omitempty"`
-	Stack       string         `json:"stack,omitempty"`
-	Revision    string         `json:"revision,omitempty"`
-	Artifacts   []ArtifactView `json:"artifacts"`
+	Issues      []reporting.IssueCard `json:"issues,omitempty"`
+	Source      string                `json:"source,omitempty"`
+	Repository  string                `json:"repository,omitempty"`
+	Environment string                `json:"environment,omitempty"`
+	Account     string                `json:"account,omitempty"`
+	Region      string                `json:"region,omitempty"`
+	Project     string                `json:"project,omitempty"`
+	Backend     string                `json:"backend,omitempty"`
+	Stack       string                `json:"stack,omitempty"`
+	Revision    string                `json:"revision,omitempty"`
+	Artifacts   []ArtifactView        `json:"artifacts"`
 }
 
 // Substep records a stage within a deployment phase for the progress tree.
@@ -649,7 +650,18 @@ func (s *Session) setInventory(report reporting.Report, source string) {
 			Action:       a.PlannedAction, Presence: string(a.Observation.Status),
 		})
 	}
-	s.view.Inventory = &InventoryView{
+	// Live inventory exposes observations and diagnostics, excluding provider configuration.
+	issueReport := report
+	issueReport.Artifacts = slices.Clone(report.Artifacts)
+	for i := range issueReport.Artifacts {
+		issueReport.Artifacts[i].Configuration = nil
+	}
+	cards := reporting.ReportIssueCards(issueReport)
+	for i := range cards {
+		cards[i].Title = s.redact(cards[i].Title)
+		cards[i].Log = s.redact(cards[i].Log)
+	}
+	s.view.Inventory = &InventoryView{Issues: cards,
 		Source:     source,
 		Repository: s.redact(report.Scope.Repository), Environment: report.Scope.Environment,
 		Account: report.Scope.Account, Region: report.Scope.Region,
