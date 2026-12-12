@@ -43,6 +43,7 @@ let planRun;
 let current;
 let closed = false;
 let countdownTick;
+let pendingCountdown;
 let answeringPrompt;
 let vaultLocked = false;
 let focusBeforeLock;
@@ -192,6 +193,7 @@ get("vault-unlock-form").addEventListener("submit", async event => {
 });
 
 function resetCountdown() {
+  pendingCountdown = undefined;
   clearInterval(countdownTick);
   countdownTick = undefined;
   const submit = get("wizard-continue");
@@ -217,7 +219,12 @@ function pauseCountdown() {
 
 function startCountdown(prompt) {
   const submit = get("wizard-continue");
-  if (!submit || !prompt.countdownSeconds || document.hidden) return;
+  if (!submit || !prompt.countdownSeconds) return;
+  if (document.hidden) {
+    pendingCountdown = prompt;
+    return;
+  }
+  pendingCountdown = undefined;
   const pause = get("pause-countdown");
   let remaining = prompt.countdownSeconds;
   const label = prompt.kind === "confirm" ? submit.textContent + " in" :
@@ -263,7 +270,10 @@ for (const event of ["keydown", "pointerdown", "pointermove", "input", "wheel"])
 }
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) pauseCountdown();
-  else refresh().catch(() => {});
+  else {
+    if (pendingCountdown && pendingCountdown.id === current?.prompt?.id) startCountdown(pendingCountdown);
+    refresh().catch(() => {});
+  }
 });
 new ResizeObserver(() => {
   document.documentElement.style.setProperty("--action-bar-size", footer.offsetHeight + "px");
@@ -1179,6 +1189,7 @@ function render(view) {
   stopControl.disabled = view.status === "stopping";
   const status = get("status");
   status.dataset.status = view.status;
+  status.classList.toggle("teardown-status", view.status === "complete" && ["destroy", "destroy-index"].includes(view.action));
   status.textContent = view.prompt ? "Waiting for you" : statuses[view.status];
 
   const phases = Array.from(get("phases").children);
