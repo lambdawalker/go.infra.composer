@@ -40,7 +40,9 @@
   function historyItem(record) {
     const failed = record.outcome === "failed";
     const card = node("article", "", "deployment-history-entry");
-    card.append(node("h3", failed ? "Latest failed attempt" : "Last successful deployment"));
+    const teardown = record.operation === "destroy";
+    const title = teardown ? "Teardown · " + record.outcome : failed ? "Latest failed attempt" : "Last successful deployment";
+    card.append(node("h3", title));
     const date = node("time", new Date(record.finishedAt).toLocaleString());
     date.dateTime = record.finishedAt;
     card.append(date);
@@ -52,14 +54,14 @@
       if (record.dirty) revision.append(" · Working tree had changes");
       card.append(revision);
     }
-    card.append(node("p", changesText(record)));
-    if (failed || record.outcome === "incomplete") {
+    if (!teardown) card.append(node("p", changesText(record)));
+    if (!teardown && (failed || record.outcome === "incomplete")) {
       let status = applyStatus[record.applyStatus] || "Apply status unavailable for this report.";
       if (record.outcome === "incomplete") status += " · Report incomplete";
       card.append(node("p", status));
     }
     const download = button("Download artifact report", "outline");
-    download.setAttribute("aria-label", download.textContent + " for " + (failed ? "latest failed attempt" : "last successful deployment"));
+    download.setAttribute("aria-label", download.textContent + " for " + title);
     const feedback = node("p");
     feedback.setAttribute("role", "status");
     download.onclick = () => downloadReport(record, download, feedback);
@@ -74,7 +76,7 @@
     const key = JSON.stringify([environment, records]);
     if (key === rendered) return;
     rendered = key;
-    history.replaceChildren(node("h2", "Deployment history"));
+    history.replaceChildren(node("h2", "Deployment and teardown history"));
     if (records.length === 0) {
       history.append(node("p", environment ? "No deployment reports for this environment yet." :
         "Select an environment to view deployment history.", "muted"));

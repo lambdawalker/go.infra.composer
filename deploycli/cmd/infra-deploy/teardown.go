@@ -112,6 +112,23 @@ func (plan stackTeardown) destroy(stack string, run func(...string) error) error
 	return nil
 }
 
+// destroyWithReport refreshes the inventory even when Pulumi stops partway through.
+func (cli deployCLI) destroyWithReport(ctx context.Context, root, dir, stack, private, local string, settings Settings, plan stackTeardown, run func(...string) error) error {
+	attempt := cli.newFeatureReport(ctx, root, dir, stack, private, local, settings, "", "destroy")
+	attempt.applied = true
+	err := plan.destroy(stack, run)
+	attempt.applyCompleted = err == nil
+	driftErr := os.Remove(driftCachePath(private, attempt.report.Scope))
+	if errors.Is(driftErr, os.ErrNotExist) {
+		driftErr = nil
+	}
+	reportErr := attempt.finish(ctx, err, false)
+	if browser := wizard(ctx).browser; browser != nil {
+		browser.RefreshTeardown(attempt.report, deploymentHistory(local, attempt.report.Scope))
+	}
+	return errors.Join(err, driftErr, reportErr)
+}
+
 // destroyAll works through the normal single-environment teardown path so each
 // entry is retired before its own stack is destroyed. The shared index is last.
 func (cli deployCLI) destroyAll(ctx context.Context, project, indexBackend, vaultPassphrase string, ci bool) (result error) {
@@ -350,7 +367,9 @@ func (cli deployCLI) destroyAll(ctx context.Context, project, indexBackend, vaul
 		return err
 	}
 	ui.phase("apply", "Remove shared discovery index")
-	if err := indexPlan.destroy(stack, func(args ...string) error {
+	private := filepath.Join(central, "shared")
+	indexAccess.Environment, indexAccess.Backend = "shared-index", indexBackend
+	if err := cli.indexReportCLI().destroyWithReport(indexCtx, root, indexDir, stack, private, private, indexAccess, indexPlan, func(args ...string) error {
 		return command(indexCtx, indexDir, append([]string{"pulumi"}, args...)...)
 	}); err != nil {
 		return err

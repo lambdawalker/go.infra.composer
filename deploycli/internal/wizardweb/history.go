@@ -10,6 +10,7 @@ import (
 )
 
 type DeploymentHistoryEntry struct {
+	Operation   string    `json:"operation,omitempty"`
 	ID          string    `json:"id"`
 	FinishedAt  time.Time `json:"finishedAt"`
 	Revision    string    `json:"revision,omitempty"`
@@ -26,6 +27,19 @@ type DeploymentHistoryEntry struct {
 type DeploymentHistoryRecord struct {
 	DeploymentHistoryEntry
 	Report reporting.Report `json:"-"`
+}
+
+func (s *Session) RefreshTeardown(report reporting.Report, history []DeploymentHistoryRecord) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if report.Scope.Environment != s.targetScope() {
+		return
+	}
+	s.setInventory(report, "pulumi-state")
+	s.view.Drift = nil
+	s.view.Changes, s.view.Total, s.view.Reviewed, s.view.ChangeCountsByOwner = nil, 0, false, nil
+	s.setDeploymentHistory(history)
+	s.view.Revision++
 }
 
 func (s *Session) SetDeploymentHistory(records []DeploymentHistoryRecord) {
