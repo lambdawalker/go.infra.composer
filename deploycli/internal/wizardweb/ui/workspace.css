@@ -773,3 +773,9 @@ body.deletion-open :is(#preview-workspace,#wizard,#action-bar){display:none!impo
 
 .preview-workspace .overview-status {margin-bottom:16px;padding:12px}
 .preview-workspace .overview-status h2 {margin:0 0 6px}
+
+.preview-workspace #overview-action-outcome #panel {background:transparent;border:0;box-shadow:none}
+.preview-workspace #overview-action-outcome .panel-heading {background:transparent;padding:0;min-height:0;border:0;justify-content:flex-start;flex-wrap:wrap}
+.preview-workspace #overview-action-outcome .panel-heading h2 {margin:0}
+.preview-workspace #overview-action-outcome .panel-body {padding:0}
+.preview-workspace #overview-action-outcome .panel-body:empty {display:none}
