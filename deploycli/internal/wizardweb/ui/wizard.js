@@ -971,6 +971,7 @@ function renderPrompt(view) {
     if (view.status === "stopping") content.append(node("p", "Waiting for the operation to exit and release its locks."));
     return;
   }
+  if (prompt.kind === "finish-deletion") return;
   title.textContent = prompt.label;
   if (prompt.message) content.append(node("p", prompt.message, prompt.kind === "form" ? "problem" : ""));
   if (prompt.kind === "actions") {

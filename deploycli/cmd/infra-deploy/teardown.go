@@ -331,7 +331,7 @@ func (cli deployCLI) destroyAll(ctx context.Context, project, indexBackend, vaul
 		report.Finished = true
 		if result != nil {
 			report.Error = result.Error()
-			if report.Targets[current].Status != "Resources deleted" {
+			if report.Targets[current].Status != "Resources deleted" && report.Targets[current].Status != "Stack removed" {
 				report.Targets[current].Status = "Stopped"
 			}
 		}
@@ -384,8 +384,55 @@ func (cli deployCLI) destroyAll(ctx context.Context, project, indexBackend, vaul
 		if ui.browser != nil {
 			defer cli.configureBrowserIndex(ui.browser, root, name, true)
 		}
-		return saveDeploymentJSON(filepath.Join(central, "shared", "index.json"), shared)
+		if err := saveDeploymentJSON(filepath.Join(central, "shared", "index.json"), shared); err != nil {
+			return err
+		}
 	}
+	if ui.browser == nil {
+		return nil
+	}
+	confirm, err := ui.browser.Ask(ctx, wizardweb.Prompt{Kind: "finish-deletion", Label: name})
+	if err != nil {
+		return err
+	}
+	if confirm == "keep" {
+		return nil
+	}
+	if confirm != "remove "+name {
+		return errors.New("complete deletion was not confirmed")
+	}
+	for i, target := range report.Targets {
+		current = i
+		dir, settings, records := indexDir, indexAccess, private
+		if i < len(environments) {
+			env := environments[i]
+			dir, settings, records = filepath.Join(root, cli.spec.PulumiDir), batch.targets[env], filepath.Join(central, "environments", env)
+		}
+		update("Removing stack")
+		err := func() error {
+			restore, err := connectionEnv(settings.Profile, settings.Region, false)
+			if err != nil {
+				return err
+			}
+			defer restore()
+			scoped := withPulumiTarget(ctx, settings.Backend, "")
+			ui.note("Removing retained Pulumi stack " + target.Stack)
+			if err := command(scoped, dir, "pulumi", "stack", "rm", target.Stack, "--yes", "--non-interactive"); err != nil {
+				return fmt.Errorf("remove stack %s: %w", target.Stack, err)
+			}
+			update("Stack removed")
+			for _, file := range []string{"stack.json", "Pulumi.yaml"} {
+				if err := os.Remove(filepath.Join(records, file)); err != nil && !errors.Is(err, os.ErrNotExist) {
+					return err
+				}
+			}
+			return nil
+		}()
+		if err != nil {
+			return err
+		}
+	}
+
 	return nil
 }
 
