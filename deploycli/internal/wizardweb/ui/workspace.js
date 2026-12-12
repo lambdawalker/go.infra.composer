@@ -580,26 +580,31 @@
     $("progress-caption").textContent=progress.label;
     $("progress-percent").textContent=progress.percent+"%";
     $("action-progress").value=progress.percent;
-    $("workspace-phases").replaceChildren(...progress.groups.map(({phase,label,steps:entries})=>{
-      const n=source.find(node=>node.dataset.phase===phase);
-      const li=el("li","",progress.inactive && !entries.length ? "" : n.className);
-      li.append(el("div",label,"phase-row"));
-      if(entries.length) {
-        li.classList.add("has-substeps");
-        const steps=el("ol","","substeps");
-        for(const step of entries) {
-          const item=el("li","","substep "+(step.status||"running"));
-          item.append(el("span","","substep-marker"),el("span",step.title+(step.status==="skipped" ? " · Skipped" : step.optional && step.status==="pending" ? " · If needed" : ""),"substep-title"));
-          if(step.status==="running" || step.status==="stopping")item.setAttribute("aria-current","step");
-          if(latest?.phase===phase && latest.title===step.title)progressTarget=item;
-          steps.append(item);
-        }
-        li.append(steps);
-      } else if(!progress.inactive && n.getAttribute("aria-current"))li.setAttribute("aria-current","step");
-      return li;
-    }));
-    progressBody.scrollTop=previousScroll;
-    state.progressTarget=progressTarget || progressBody.querySelector('[aria-current="step"]');
+    $("progress-panel").classList.toggle("is-working", !progress.inactive && view.status === "running");
+    const layoutKey = JSON.stringify([progress.groups, progress.inactive, source.map(n => [n.className,n.getAttribute("aria-current")]), latest?.title, latest?.phase]);
+    if (layoutKey !== state.phaseLayoutKey) {
+      state.phaseLayoutKey = layoutKey;
+      $("workspace-phases").replaceChildren(...progress.groups.map(({phase,label,steps:entries})=>{
+        const n=source.find(node=>node.dataset.phase===phase);
+        const li=el("li","",progress.inactive && !entries.length ? "" : n.className);
+        li.append(el("div",label,"phase-row"));
+        if(entries.length) {
+          li.classList.add("has-substeps");
+          const steps=el("ol","","substeps");
+          for(const step of entries) {
+            const item=el("li","","substep "+(step.status||"running"));
+            item.append(el("span","","substep-marker"),el("span",step.title+(step.status==="skipped" ? " · Skipped" : step.optional && step.status==="pending" ? " · If needed" : ""),"substep-title"));
+            if(step.status==="running" || step.status==="stopping")item.setAttribute("aria-current","step");
+            if(latest?.phase===phase && latest.title===step.title)progressTarget=item;
+            steps.append(item);
+          }
+          li.append(steps);
+        } else if(!progress.inactive && n.getAttribute("aria-current"))li.setAttribute("aria-current","step");
+        return li;
+      }));
+      progressBody.scrollTop=previousScroll;
+      state.progressTarget=progressTarget || progressBody.querySelector('[aria-current="step"]');
+    }
     if(progressKey!==state.progressKey) {
       state.progressKey=progressKey;
       const target=state.progressTarget;
