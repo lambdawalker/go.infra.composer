@@ -41,7 +41,11 @@ func (s *Session) RefreshTeardown(report reporting.Report, history []DeploymentH
 	if report.Scope.Environment != s.targetScope() {
 		return
 	}
-	s.setInventory(report, "pulumi-state")
+	source := "pulumi-state"
+	if report.Metadata.Outcome == "succeeded" || report.Metadata.Outcome == "incomplete" {
+		source = "teardown"
+	}
+	s.setInventory(report, source)
 	s.view.Drift = nil
 	s.view.Changes, s.view.Total, s.view.Reviewed, s.view.ChangeCountsByOwner = nil, 0, false, nil
 	s.setDeploymentHistory(history)

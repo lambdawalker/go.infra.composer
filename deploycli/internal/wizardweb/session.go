@@ -696,7 +696,7 @@ func (s *Session) setInventory(report reporting.Report, source string) {
 		s.setDeploymentHistory(nil)
 		s.view.Drift = nil
 	}
-	if s.view.IndexSelected {
+	if s.view.IndexSelected && source != "teardown" {
 		report = indexreport.Group(report)
 	}
 	hints := s.artifactAttachments

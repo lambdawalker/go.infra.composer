@@ -277,7 +277,9 @@ func (r *featureReport) finish(ctx context.Context, runErr error, refresh bool) 
 		os.Remove(r.previewLog)
 		r.previewLog = ""
 	}
-	if r.applied {
+	if r.report.Metadata.Operation == "destroy" && r.applyCompleted {
+		r.report.Artifacts = nil // The backend bucket is added separately below.
+	} else if r.applied {
 		r.readState(ctx)
 	}
 	if refresh {

@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/lambdawalker/go.infra.composer/deploycli/internal/wizardweb"
 	"github.com/lambdawalker/go.infra.composer/reporting"
 )
 
@@ -65,6 +66,11 @@ func TestDeploymentHistorySelectsOutcomesInExactScope(t *testing.T) {
 			record.Updated != 1 || record.Replaced != 1 || record.Other != 0 {
 			t.Errorf("incorrect history summary: %+v", record.DeploymentHistoryEntry)
 		}
+	}
+	var row wizardweb.StackStatus
+	addRecordedStatus(&row, local, local, scope)
+	if row.Attempt == nil || row.Attempt.ID != newerTeardown || row.Changes == nil || row.Changes.Operation != "deploy" || !showRemoved(&row, time.Time{}, false) || row.EndpointURL != "" || row.Health != "Absent after teardown" {
+		t.Fatalf("incorrect teardown status: %+v", row)
 	}
 	remaining, err := got[0].Prune()
 	if err != nil || len(remaining) != 1 || remaining[0].ID != newerTeardown || remaining[0].Prune != nil {

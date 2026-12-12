@@ -62,8 +62,24 @@ func (cli deployCLI) savedInventory(root, requestedProject, requestedEnv string)
 	report.Scope.Backend = settings.Backend
 	cache := reporting.CachePath(filepath.Join(private, "reports"), report.Scope)
 	previous, err := reporting.LoadCache(cache, report.Scope)
+	// Older installations may have saved the teardown bundle but retained the
+	// pre-teardown inventory cache. Prefer newer scoped operation evidence.
+	if _, receiptErr := os.Stat(filepath.Join(private, "applied.json")); os.IsNotExist(receiptErr) && previous.Metadata.Operation != "destroy" {
+		var latest reporting.Report
+		for _, r := range deploymentHistory(local, report.Scope) {
+			if r.FinishedAt.After(latest.Metadata.FinishedAt) {
+				latest = r.Report
+			}
+		}
+		if removed, ok := removedInventory(latest); ok && !removed.Metadata.FinishedAt.Before(previous.Metadata.FinishedAt) {
+			return removed, "teardown"
+		}
+	}
 	if err != nil {
 		return report, "saved-target"
+	}
+	if removed, ok := removedInventory(previous); ok {
+		return removed, "teardown"
 	}
 	cli.spec.restoreCachedGroups(&previous)
 	if len(cli.spec.ArtifactFeaturePrefixes) > 0 || len(cli.spec.LegacyComponentNames) > 0 {
@@ -77,6 +93,14 @@ func (cli deployCLI) savedInventory(root, requestedProject, requestedEnv string)
 	}
 	previous.Metadata.Revision = ""
 	return previous, "saved-report"
+}
+
+func removedInventory(report reporting.Report) (reporting.Report, bool) {
+	if report.Metadata.Operation != "destroy" || (report.Metadata.Outcome != "succeeded" && report.Metadata.Outcome != "incomplete") {
+		return report, false
+	}
+	report.Artifacts = slices.DeleteFunc(slices.Clone(report.Artifacts), func(a reporting.Artifact) bool { return !strings.HasPrefix(a.Key, "bootstrap:") })
+	return report, true
 }
 
 // Legacy reports discarded component flags and parent links. A child URN keeps

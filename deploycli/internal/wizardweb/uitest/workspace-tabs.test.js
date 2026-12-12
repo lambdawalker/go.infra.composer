@@ -225,3 +225,14 @@ test("Overview shows the finished action in its status card until returning to A
     assert.equal(ui.get("overview-progress-content").hidden, false);
   }
 });
+
+test("idle Overview follows the latest deployment or teardown by finish time", () => {
+  const ui = workspace();
+  const first = {operation:"deploy", outcome:"succeeded", finishedAt:"2026-12-12T01:00:00Z"};
+  const teardown = {...first, operation:"destroy", applyStatus:"succeeded", finishedAt:"2026-12-12T02:00:00Z"};
+  ui.update(dev, prompt("actions", 1), {deploymentHistory:[first,teardown]});
+  assert.equal(ui.get("overview-status-title").textContent, "Latest teardown");
+  assert.match(ui.get("overview-status-detail").textContent, /Resources removed/);
+  ui.update(dev, prompt("actions", 2), {deploymentHistory:[teardown,{...first,finishedAt:"2026-12-12T03:00:00Z"}]});
+  assert.equal(ui.get("overview-status-title").textContent, "Latest deployment");
+});

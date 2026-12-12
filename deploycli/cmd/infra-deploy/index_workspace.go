@@ -155,6 +155,13 @@ func (cli deployCLI) indexWorkspace(root, deployment string) wizardweb.Environme
 	source := "repository"
 	if cached, e := reporting.LoadCache(reporting.CachePath(filepath.Join(private, "reports"), scope), scope); e == nil {
 		report, source = cached, "saved"
+		if removed, ok := removedInventory(cached); ok {
+			report, source = removed, "teardown"
+		}
+	}
+	if record.Status == "removed" && source != "teardown" {
+		report.Artifacts = nil
+		source = "teardown"
 	}
 	// Apply the current catalog when opening an older inventory, without a cloud operation.
 	report.Artifacts = cli.indexReportCLI().ownFeature(report.Artifacts)
@@ -170,7 +177,11 @@ func (cli deployCLI) indexWorkspace(root, deployment string) wizardweb.Environme
 		actions = append(actions, domainAction())
 	}
 	drift, _ := reporting.LoadCache(driftCachePath(private, scope), scope)
-	report, source = inventoryWithSavedDrift(report, source, drift)
+	if source == "teardown" {
+		drift = reporting.Report{}
+	} else {
+		report, source = inventoryWithSavedDrift(report, source, drift)
+	}
 	return wizardweb.EnvironmentTarget{Drift: drift, Inventory: report, Source: source, Fields: fields, Actions: actions, Index: state, History: deploymentHistory(private, scope), Directories: dirs}
 }
 
