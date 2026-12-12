@@ -79,7 +79,10 @@
       b.onclick = () => {selected = key(r); render(); content.querySelector(".report-selected")?.scrollIntoView({block:"nearest"});};
       content.append(b);
     }
-    content.append(element("h2","All stacks"));
+    const stacksTitle = element("h2","All stacks");
+    stacksTitle.className = "stacks-title";
+    stacksTitle.append(element("small",list.length + (list.length === 1 ? " stack" : " stacks")));
+    content.append(stacksTitle);
     if (!list.length) content.append(element("p","No registered stacks in this scope."));
     const groups = new Map();
     for (const r of list) {
@@ -105,15 +108,22 @@
         const summary = element("div","");
         summary.className = "stack-summary";
         const identity = element("div","");
-        identity.append(element("h4",r.Name), element("small","Pulumi stack · " + (r.Stack || "Unrecorded")));
+        identity.className = "stack-identity";
+        identity.append(element("h4",r.Name), element("code","Pulumi stack · " + (r.Stack || "Unrecorded")));
         identity.append(element("small","AWS region · " + (r.Region || "Unrecorded")),
           element("small","Recorded artifacts · " + (r.ArtifactCount ?? "Unrecorded")));
+        card.append(identity,summary);
+        const history = element("div","");
+        history.className = "stack-history";
+        if (r.Attempt || r.Changes) card.append(history);
         if (r.Attempt) {
           const attempt = r.Attempt;
-          const detail = ["Last attempt", new Date(attempt.finishedAt).toLocaleString(), attempt.outcome];
-          if (attempt.applyStatus) detail.push("Apply " + attempt.applyStatus);
-          if (r.AttemptPublication) detail.push(r.AttemptPublication);
-          const report = element("button",detail.join(" · "));
+          const report = element("button","");
+          const outcome = element("span",attempt.outcome);
+          outcome.className = "report-status " + (attempt.outcome === "succeeded" ? "good" : "warning");
+          report.append("Last attempt · ",element("time",new Date(attempt.finishedAt).toLocaleString()), " · ",outcome);
+          if (attempt.applyStatus) report.append(" · Apply " + attempt.applyStatus);
+          if (r.AttemptPublication) report.append(" · " + r.AttemptPublication);
           report.className = "stack-report-link";
           report.title = "Download the saved deployment report";
           report.onclick = async () => {
@@ -127,15 +137,13 @@
               setTimeout(() => URL.revokeObjectURL(url),30000);
             } catch { get("global-time").textContent="Saved deployment report unavailable."; }
           };
-          identity.append(report);
+          history.append(report);
         }
         if (r.Changes) {
           const counts = [["created","created"],["updated","updated"],["replaced","replaced"],["deleted","deleted"],["other","other"]]
             .filter(([key]) => r.Changes[key] > 0).map(([key,label]) => r.Changes[key] + " " + label);
-          identity.append(element("small","Last completed apply · " + (counts.join(" · ") || "No changes recorded")));
+          history.append(element("small","Last completed apply · " + (counts.join(" · ") || "No changes recorded")));
         }
-        summary.append(identity);
-        card.append(summary);
         for (const [label,value] of [["Apply",r.Apply],["Endpoint",r.Health],["Discovery",r.Publication]]) {
           const field = element("div","");
           field.append(element("small",label));
@@ -201,7 +209,7 @@
     for (const b of copy.querySelectorAll("button")) b.replaceWith(document.createTextNode(b.textContent === "Open stack" ? "" : b.textContent));
     const doc = document.implementation.createHTMLDocument("Global report");
     doc.body.append(element("h1","Global report"),element("p",(scope.value || "All registered deployments") + " · " + new Date().toLocaleString()),copy);
-    const style = element("style","body{font:16px system-ui;margin:2rem}.stack-card{border:1px solid #aaa;border-radius:6px;padding:1rem;margin:.7rem 0;break-inside:avoid}.stack-summary{display:grid;grid-template-columns:2fr repeat(4,1fr);gap:1rem;overflow-wrap:anywhere}.stack-summary small{display:block;color:#555}.stack-summary h4{margin:0}@media(max-width:700px){.stack-summary{grid-template-columns:1fr 1fr}.stack-summary>div:first-child{grid-column:1/-1}}");
+    const style = element("style","body{font:16px system-ui;margin:2rem}.stack-card{border:1px solid #aaa;border-radius:6px;padding:1rem;margin:.7rem 0;break-inside:avoid}.stack-summary{display:grid;grid-template-columns:repeat(4,1fr);gap:1rem;overflow-wrap:anywhere}.stack-summary small{display:block;color:#555}.stack-identity,.stack-history,.stacks-title{display:flex;align-items:center;gap:1rem;flex-wrap:wrap}.stack-identity h4{margin:0}.stack-history{margin-top:1rem}.stacks-title small{margin-left:auto;font-size:.8rem}@media(max-width:700px){.stack-summary{grid-template-columns:1fr 1fr}}");
     doc.head.append(style);
     const url = URL.createObjectURL(new Blob(["<!doctype html>",doc.documentElement.outerHTML],{type:"text/html"}));
     const a = element("a",""); a.href=url; a.download="global-report.html"; a.click();
