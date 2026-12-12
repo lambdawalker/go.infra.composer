@@ -133,7 +133,56 @@ func (s *Session) SetDeletionReport(report DeletionReport) {
 	s.view.Revision++
 }
 
+type Readiness struct {
+	ID          uint64 `json:"id"`
+	URL         string `json:"url"`
+	Method      string `json:"method"`
+	Expected    int    `json:"expected"`
+	Attempt     int    `json:"attempt"`
+	Observation string `json:"observation"`
+}
+
+func (s *Session) BeginReadiness(parent context.Context, address, method string, expected int) (context.Context, func(int, string), func() error) {
+	ctx, cancel := context.WithCancelCause(parent)
+	s.mu.Lock()
+	s.view.Revision++
+	state := Readiness{ID: s.view.Revision, URL: address, Method: method, Expected: expected}
+	s.view.Readiness = &state
+	s.stopReadinessCheck = cancel
+	s.mu.Unlock()
+	update := func(attempt int, observation string) {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		next := state
+		next.Attempt, next.Observation = attempt, observation
+		s.view.Readiness = &next
+		s.view.Revision++
+	}
+	finish := func() error {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		err := context.Cause(ctx)
+		cancel(nil)
+		s.stopReadinessCheck = nil
+		s.view.Readiness = nil
+		s.view.Revision++
+		return err
+	}
+	return ctx, update, finish
+}
+
+func (s *Session) stopReadiness(id uint64) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.vaultLocked() || s.view.Readiness == nil || s.view.Readiness.ID != id {
+		return false
+	}
+	s.stopReadinessCheck(errors.New("readiness check stopped by user"))
+	return true
+}
+
 type view struct {
+	Readiness           *Readiness               `json:"readiness,omitempty"`
 	Deletion            *DeletionReport          `json:"deletion,omitempty"`
 	IndexSelected       bool                     `json:"indexSelected"`
 	SharedIndex         *SharedIndex             `json:"sharedIndex,omitempty"`
@@ -177,6 +226,7 @@ type reply struct {
 }
 
 type Session struct {
+	stopReadinessCheck       context.CancelCauseFunc
 	reportReader             ReportReader
 	standardIndexAttachments map[string]string
 	standardIndexLinks       map[string]string

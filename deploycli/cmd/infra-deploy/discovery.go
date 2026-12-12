@@ -229,14 +229,27 @@ func (c *discoveryClient) loadChangeProtocol(ctx context.Context) error {
 	return nil
 }
 
-func (s discoverySpec) ready(ctx context.Context, client *http.Client, connection discovery.Configuration) error {
+func (s discoverySpec) ready(ctx context.Context, client *http.Client, connection discovery.Configuration) (result error) {
 	parent := ctx
-	ctx, stop := context.WithTimeout(ctx, 2*time.Minute)
-	defer stop()
 	address := strings.TrimSuffix(connection.APIURL, "/") + s.ProbePath
+	update := func(int, string) {}
+	if session := wizard(ctx).browser; session != nil {
+		var finish func() error
+		ctx, update, finish = session.BeginReadiness(ctx, address, s.ProbeMethod, s.ProbeStatus)
+		defer func() {
+			if err := finish(); err != nil {
+				result = err
+			}
+		}()
+	} else {
+		var stop context.CancelFunc
+		ctx, stop = context.WithTimeout(ctx, 2*time.Minute)
+		defer stop()
+	}
 	label := fmt.Sprintf("%s %s (expected HTTP %d)", s.ProbeMethod, address, s.ProbeStatus)
-	last := "request timed out"
+	last := ""
 	for attempt := 1; ; attempt++ {
+		update(attempt, last)
 		req, err := http.NewRequestWithContext(ctx, s.ProbeMethod, address, nil)
 		if err != nil {
 			return err
@@ -252,6 +265,7 @@ func (s discoverySpec) ready(ctx context.Context, client *http.Client, connectio
 		} else if ctx.Err() == nil {
 			last = describeTransportFailure(err).detail
 		}
+		update(attempt, last)
 		wizard(ctx).note(fmt.Sprintf("Readiness %s, attempt %d: %s", label, attempt, last))
 		timer := time.NewTimer(3 * time.Second)
 		select {

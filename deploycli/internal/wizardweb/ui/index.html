@@ -113,6 +113,12 @@
             <h2 id="overview-status-title">Latest deployment</h2>
             <strong id="overview-status-result"></strong>
             <p id="overview-status-detail"></p>
+            <div id="readiness-check" hidden>
+              <p><span id="readiness-method"></span> <a id="readiness-url" target="_blank" rel="noopener noreferrer"></a></p>
+              <p id="readiness-observation"></p>
+              <button class="button outline" type="button" id="stop-readiness">Stop checking</button>
+              <p>Stopping keeps the applied stack and ends verification.</p>
+            </div>
           </article>
           <div id="preview-interaction-slot"></div>
           <div id="preview-summary">

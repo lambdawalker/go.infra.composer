@@ -621,3 +621,17 @@ func TestFormPasswordNeverAppearsInStateOrDiagnostics(t *testing.T) {
 		}
 	})
 }
+
+func TestStopReadinessOnlyCancelsCurrentCheck(t *testing.T) {
+	s := newSession("test", func() {})
+	parent := t.Context()
+	probe, update, finish := s.BeginReadiness(parent, "https://example.test/health", "GET", 200)
+	update(41, "HTTP 503")
+	check := s.snapshot().Readiness
+	if check.Attempt != 41 || check.Observation != "HTTP 503" || s.stopReadiness(check.ID+1) || !s.stopReadiness(check.ID) {
+		t.Fatal(check)
+	}
+	if probe.Err() == nil || parent.Err() != nil || finish() == nil || s.snapshot().Readiness != nil || s.stopReadiness(check.ID) {
+		t.Fatal("incorrect stop scope")
+	}
+}

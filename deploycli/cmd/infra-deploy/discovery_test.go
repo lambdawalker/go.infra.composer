@@ -1,13 +1,17 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/lambdawalker/go.infra.composer/deploycli/internal/wizardweb"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 
 	"github.com/aws/aws-sdk-go-v2/credentials"
 	"github.com/lambdawalker/go.infra.composer/discovery"
@@ -142,4 +146,23 @@ func TestDiscoveryWriteFailureDoesNotFallBack(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestInteractiveReadinessContinuesPastOriginalDeadline(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		ctx := context.WithValue(t.Context(), wizardKey{}, new(wizardweb.Session))
+		attempts := 0
+		client := &http.Client{Transport: indexRoundTrip(func(*http.Request) (*http.Response, error) {
+			attempts++
+			status := http.StatusServiceUnavailable
+			if attempts == 43 {
+				status = http.StatusOK
+			}
+			return &http.Response{StatusCode: status, Body: io.NopCloser(strings.NewReader(""))}, nil
+		})}
+		spec := discoverySpec{ProbePath: "/health", ProbeMethod: "GET", ProbeStatus: 200}
+		if err := spec.ready(ctx, client, discovery.Configuration{APIURL: "https://example.test"}); err != nil || attempts != 43 {
+			t.Fatalf("attempts=%d err=%v", attempts, err)
+		}
+	})
 }
