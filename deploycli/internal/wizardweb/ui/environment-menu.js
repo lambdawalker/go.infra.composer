@@ -213,7 +213,7 @@
     document.body.classList.toggle("deletion-open", open);
     syncTabSelection();
   }
-  let cleanupID;
+  let cleanupID, completedDeletionID;
   function renderDeletion(report) {
     const prompt = view?.prompt;
     const cleanup = get("deletion-finish");
@@ -242,6 +242,16 @@
       };
       confirm.onclick = () => answer(prompt, "remove " + field.value);
       get("deletion-keep").onclick = () => answer(prompt, "keep");
+    }
+    if (report?.finished && !report.error) {
+      if (completedDeletionID !== report.id) {
+        completedDeletionID = report.id;
+        deletionTab.remove();
+        showDeletion(false);
+        window.openGlobalReportAfterDeletion();
+        get("global-tab").focus();
+      }
+      return;
     }
     if (!report) {
       deletionTab.remove();
