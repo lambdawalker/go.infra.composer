@@ -19,6 +19,7 @@
   <script src="/deployment-history.js" defer></script>
   <script src="/global-report.js" defer></script>
   <script src="/action-progress.js" defer></script>
+  <script src="/progress-shader.js" defer></script>
   <script src="/issue-copy.js" defer></script>
   <script src="/workspace.js" defer></script>
   <link rel="stylesheet" href="/dialog-motion.css">
@@ -136,6 +137,7 @@
             <div id="overview-progress-content">
               <div class="operation-step"><span id="overview-status-detail"></span><span id="overview-percent" hidden></span></div>
               <progress id="overview-action-meter" aria-label="Current action progress" max="100" value="0" hidden></progress>
+              <canvas id="overview-action-shader" aria-hidden="true"></canvas>
               <section id="readiness-check" hidden>
                 <div class="probe-heading"><strong id="probe-title"></strong><span id="probe-expectation"></span><span id="probe-attempt"></span></div>
                 <div class="probe-endpoint"><strong id="readiness-method"></strong><a id="readiness-url" target="_blank" rel="noopener noreferrer"></a><span aria-hidden="true">↗</span></div>
