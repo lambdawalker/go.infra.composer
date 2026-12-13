@@ -38,9 +38,12 @@
       float fill = smoothstep(start, start + tile, progress);
       float wave = 0.65 + 0.35 * sin(center / size.y - time * 4.0 + seed);
       float front = exp(-abs(progress - start) / tile) * fill;
-      vec3 orange = mix(vec3(0.937, 0.435, 0.0), vec3(1.0, 0.83, 0.57), front * 0.7);
-      float alpha = mix(0.16 + seed * 0.08, wave, fill) * mix(0.35, 1.0, smoothstep(0.0, 0.10, edge));
-      gl_FragColor = vec4(orange * alpha, alpha);
+      vec3 filledColor = vec3(0.937, 0.435, 0.0);
+      vec3 remainingColor = vec3(0.32, 0.46, 0.62);
+      vec3 color = mix(remainingColor, filledColor, fill);
+      float alpha = mix(0.72, min(1.0, wave + front * 0.3), fill)
+                  * mix(0.35, 1.0, smoothstep(0.0, 0.10, edge));
+      gl_FragColor = vec4(color * alpha, alpha);
     }
   `);
   gl.linkProgram(program);
