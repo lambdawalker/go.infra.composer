@@ -51,7 +51,6 @@ let lastActivityReport = -Infinity;
 const footer = get("action-bar");
 const promptActions = get("prompt-actions");
 const stopControl = get("stop");
-get("teardown-close").addEventListener("click", () => stopControl.click());
 
 const actions = {
   setup: "Setup", build: "Build", preview: "Preview", deploy: "Deploy", status: "Status",
@@ -513,7 +512,22 @@ function renderTeardown(container, prompt) {
   field.required = true;
   field.autocomplete = "off";
   field.spellcheck = false;
-  form.append(label, field);
+  const instruction = node("div", "", "teardown-instruction");
+  const copy = button("Copy", "outline");
+  copy.setAttribute("aria-label", "Copy required confirmation name");
+  const feedback = node("span");
+  feedback.setAttribute("role", "status");
+  copy.onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(review.type);
+      feedback.textContent = "Copied";
+      field.focus();
+    } catch {
+      feedback.textContent = "Copy unavailable. Select the name to copy it manually.";
+    }
+  };
+  instruction.append(label, copy, feedback);
+  form.append(instruction, field);
   addSubmit(form, review.final);
   const submit = get("wizard-continue");
   submit.classList.add("teardown-submit");
@@ -985,7 +999,6 @@ function renderPrompt(view) {
   const content = get("interaction");
   content.replaceChildren();
   const title = get("panel-title");
-  get("teardown-close").hidden = prompt?.kind !== "teardown";
   get("wizard-panel-heading").hidden = prompt?.kind === "actions" || prompt?.kind === "environment";
   if (!prompt) {
     title.textContent = view.status === "complete" ? (actions[view.action] || "Wizard") + " complete" :

@@ -530,7 +530,7 @@ body:has(#vault-lock:not([hidden])) .theme-control select { min-height:27px; bac
 .preview-workspace #workspace-dialog .button {min-height:30px;padding:4px 10px;border-radius:5px;font-size:12px}
 .preview-workspace #workspace-dialog .button.primary {background:var(--blue);color:var(--editor)}
 .preview-workspace #workspace-dialog .button.outline {background:var(--elevated);color:var(--text);border-color:var(--line)}
-.preview-workspace #workspace-dialog[data-mode="teardown"] { width:min(540px,calc(100vw - 32px)); }
+.preview-workspace #workspace-dialog[data-mode="teardown"] { width:fit-content; min-width:min(540px,calc(100vw - 32px)); max-width:min(900px,calc(100vw - 32px)); }
 .preview-workspace #workspace-dialog[data-mode="teardown"] #panel .panel-heading {
   display:flex; min-height:50px; padding:10px 16px;
 }
@@ -538,11 +538,6 @@ body:has(#vault-lock:not([hidden])) .theme-control select { min-height:27px; bac
 .preview-workspace #workspace-dialog[data-mode="teardown"] #status,
 .preview-workspace #workspace-dialog[data-mode="teardown"] #stop,
 .preview-workspace #workspace-dialog[data-mode="teardown"] #dialog-countdown { display:none; }
-.teardown-close {
-  flex:none; width:28px; height:28px; padding:0; border:1px solid transparent; border-radius:5px;
-  background:transparent; color:var(--muted); font:22px/1 system-ui,sans-serif; cursor:pointer;
-}
-.teardown-close:hover { background:var(--elevated); color:var(--text); }
 .teardown-target { text-align:center; padding:3px 0 8px; }
 .teardown-target-icon { color:var(--muted); font-size:24px; }
 .teardown-target-name { margin:4px 0 7px; font-weight:650; font-size:17px; overflow-wrap:anywhere; }
@@ -856,10 +851,8 @@ body.deletion-open :is(#preview-workspace,#wizard,#action-bar){display:none!impo
 #vault-visibility[aria-pressed=false] .eye-slash {display:none}
 .vault-actions {display:flex;align-items:center;justify-content:space-between;gap:12px;color:var(--muted);font-size:12px}
 
-.preview-workspace #workspace-dialog[data-mode="teardown"] #wizard-panel-heading {
-  display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;
-}
-#workspace-dialog[data-mode="teardown"] #teardown-close {grid-column:2;grid-row:1}
-#workspace-dialog[data-mode="teardown"] .dialog-target {grid-column:1/-1;justify-self:start;margin:0;max-width:100%;box-sizing:border-box}
+#workspace-dialog[data-mode="teardown"] .dialog-target {max-width:100%;box-sizing:border-box}
+.teardown-instruction {display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.teardown-instruction label {min-width:0}
 .preview-workspace #workspace-dialog[data-mode="teardown"] :is(.teardown-next,.teardown-submit):enabled,
 #deletion-report #deletion-confirm:enabled {background:light-dark(#ab2d40,#a73446);border-color:light-dark(#982537,#cf586a);color:white}
