@@ -86,18 +86,19 @@
   </main>
   <main class="shell" id="vault-lock" hidden>
     <section class="panel lock-panel" aria-labelledby="vault-lock-title">
-      <div class="panel-heading">
-        <h1 id="vault-lock-title">Wizard locked</h1>
+      <div class="panel-heading" id="vault-heading">
+        <svg class="vault-icon" aria-hidden="true" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg><h1 id="vault-lock-title">Wizard locked</h1>
       </div>
       <div class="panel-body">
         <p>After 20 minutes of inactivity, enter your vault passphrase to continue.</p>
         <form id="vault-unlock-form">
           <label for="vault-unlock-input">Vault passphrase</label>
-          <input id="vault-unlock-input" type="password" autocomplete="off" maxlength="4096" required>
-          <button id="vault-unlock-button" class="button primary" type="submit">Unlock wizard</button>
+          <div class="vault-input"><input id="vault-unlock-input" type="password" autocomplete="current-password" placeholder="Enter vault passphrase" maxlength="4096" required>
+            <button id="vault-visibility" type="button" aria-label="Show passphrase" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="eye-slash" d="m3 3 18 18"/></svg></button></div>
           <p id="vault-unlock-error" class="problem" role="alert" hidden></p>
         </form>
       </div>
+      <footer class="vault-actions"><span>Local vault session</span><button id="vault-unlock-button" class="button primary" type="submit" form="vault-unlock-form">Unlock wizard</button></footer>
     </section>
   </main>
   <section id="preview-workspace" class="preview-workspace" aria-label="Deployment workspace" hidden>
@@ -180,10 +181,10 @@
       <div class="right" id="right"><section class="panel details" id="details" aria-label="Selected artifact details"><div class="detail-head"><h2>Artifact details</h2><button class="panel-toggle" id="toggle-details" type="button" aria-label="Collapse artifact details" aria-expanded="true">−</button></div><div id="detail-content" class="detail-content"></div></section><div class="h-divider" role="separator" tabindex="0" aria-label="Resize artifact details and list" aria-orientation="horizontal" data-side="right-height"></div><section class="panel inventory"><div class="inventory-header"><div class="panel-heading"><h2>Artifacts</h2><span class="count" id="count"></span></div><div class="tools"><input id="search" type="search" placeholder="Search artifacts" aria-label="Search artifacts"><select id="filter" aria-label="Filter artifacts"><option value="all">All artifacts</option><option value="changed">Changes only</option><option value="unchanged">Unchanged</option><option value="unknown">Presence unchecked</option></select></div><div id="owner-filters" class="owner-filters" role="group" aria-label="Filter artifacts and proposed changes by owner" hidden></div></div><div class="list" id="list" aria-label="Artifact hierarchy"></div><div class="inventory-note">Hierarchy reflects Pulumi relationships. Expand a branch to inspect its children.</div></section></div>
       <nav class="tool-stripe right-stripe" aria-label="Artifact tools"><div class="stripe-zone"><button class="stripe-button active" id="stripe-details" type="button" aria-label="Collapse artifact details" aria-expanded="true" title="Artifact details"><svg class="icon"><use href="#ws-shield"></use></svg></button></div></nav>
     </div>
-    <dialog id="workspace-dialog" aria-labelledby="panel-title"><p class="dialog-target">Target · <strong id="dialog-target"></strong></p><div id="dialog-content"></div><div id="dialog-footer"><div id="dialog-countdown"></div><div id="dialog-actions"></div></div></dialog>
+    <dialog id="workspace-dialog" aria-labelledby="panel-title"><p class="dialog-target" id="workspace-target">Target · <strong id="dialog-target"></strong></p><div id="dialog-content"></div><div id="dialog-footer"><div id="dialog-countdown"></div><div id="dialog-actions"></div></div></dialog>
     <dialog id="environment-dialog" aria-labelledby="environment-dialog-title">
       <form id="environment-dialog-form">
-        <div class="panel-heading"><h2 id="environment-dialog-title"></h2></div>
+        <div class="panel-heading"><h2 id="environment-dialog-title"></h2><span class="dialog-target">Target · <strong id="environment-dialog-target"></strong></span></div>
         <div class="environment-dialog-body">
           <div id="environment-dialog-fields"></div>
           <p class="problem" id="environment-dialog-error" role="alert" hidden></p>
@@ -224,7 +225,7 @@
           <p id="connection" class="connection" role="status" hidden></p>
         </section>
         <section class="panel" id="sign-in" aria-labelledby="sign-in-title" hidden>
-          <div class="section-heading">
+          <div class="section-heading" id="signin-heading">
             <h2 id="sign-in-title">Browser sign-in</h2>
             <p>Complete the provider’s sign-in to continue.</p>
           </div>
@@ -260,13 +261,13 @@
   <div class="preview-workspace dialog-theme">
     <dialog id="manual-confirm" aria-labelledby="manual-confirm-title">
       <form method="dialog">
-        <div class="panel-heading"><h2 id="manual-confirm-title"></h2></div>
-        <div class="environment-dialog-body"><p>Target · <strong id="manual-confirm-target"></strong></p><p id="manual-confirm-detail"></p></div>
+        <div class="panel-heading"><h2 id="manual-confirm-title"></h2><span class="dialog-target">Target · <strong id="manual-confirm-target"></strong></span></div>
+        <div class="environment-dialog-body"><p id="manual-confirm-detail"></p></div>
         <div class="environment-dialog-actions"><button class="button outline" value="cancel" autofocus>Cancel</button><button class="button primary" value="confirm">Confirm</button></div>
       </form>
     </dialog>
     <dialog id="teardown-loading" aria-labelledby="teardown-loading-title" aria-describedby="teardown-loading-detail">
-      <div class="panel-heading"><h2 id="teardown-loading-title">Preparing removal review…</h2></div>
+      <div class="panel-heading"><h2 id="teardown-loading-title">Preparing removal review…</h2><span class="dialog-target">Target · <strong>All environments</strong></span></div>
       <div class="environment-dialog-body">
         <p id="teardown-loading-detail">Checking <strong>all environment stacks and the shared index</strong>. You’ll review the targets before removal.</p>
         <progress aria-label="Preparing removal review"></progress>
