@@ -855,3 +855,11 @@ body.deletion-open :is(#preview-workspace,#wizard,#action-bar){display:none!impo
 #vault-visibility {position:absolute;right:4px;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:28px;height:28px;padding:0;border:0;background:transparent;color:var(--muted);cursor:pointer}
 #vault-visibility[aria-pressed=false] .eye-slash {display:none}
 .vault-actions {display:flex;align-items:center;justify-content:space-between;gap:12px;color:var(--muted);font-size:12px}
+
+.preview-workspace #workspace-dialog[data-mode="teardown"] #wizard-panel-heading {
+  display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;
+}
+#workspace-dialog[data-mode="teardown"] #teardown-close {grid-column:2;grid-row:1}
+#workspace-dialog[data-mode="teardown"] .dialog-target {grid-column:1/-1;justify-self:start;margin:0;max-width:100%;box-sizing:border-box}
+.preview-workspace #workspace-dialog[data-mode="teardown"] :is(.teardown-next,.teardown-submit):enabled,
+#deletion-report #deletion-confirm:enabled {background:light-dark(#ab2d40,#a73446);border-color:light-dark(#982537,#cf586a);color:white}

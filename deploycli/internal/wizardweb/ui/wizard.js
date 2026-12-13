@@ -474,6 +474,9 @@ function renderPassphrasePair(container, prompt) {
 
 function renderTeardown(container, prompt) {
   const review = prompt.teardown;
+  const cancel = button("Cancel", "outline");
+  cancel.addEventListener("click", () => stopControl.click());
+  promptActions.append(cancel);
   const target = node("section", "", "teardown-target");
   const icon = node("span", "◇", "teardown-target-icon");
   icon.setAttribute("aria-hidden", "true");
@@ -1269,11 +1272,11 @@ async function refresh() {
   if (!response.ok) throw new Error("The local wizard is unavailable.");
   const view = await response.json();
   if (view.revision > revision) {
-    revision = view.revision;
     showConnection("");
     if (view.locked && !get("dialog-target").textContent) get("dialog-target").textContent = deploymentTarget(view);
     renderVaultLock(Boolean(view.locked));
     if (!view.locked) render(view);
+    revision = view.revision;
   }
 }
 
@@ -1289,7 +1292,7 @@ async function poll() {
 stopControl.addEventListener("click", async () => {
   const {run, phase, status} = current;
   const close = canClose(current);
-  if (phase === "apply" && status === "running" &&
+  if (phase === "apply" && status === "running" && current.prompt?.kind !== "teardown" &&
       !(await confirmTarget(deploymentTarget(current), "Stop this operation?", "Changes already sent to the cloud may still finish."))) return;
   try {
     const response = await post("/api/stop", {run, close});

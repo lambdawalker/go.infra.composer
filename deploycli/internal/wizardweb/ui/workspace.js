@@ -102,8 +102,8 @@
   function showWorkspace(view) {
     const show = !view.closed;
     if (!show) setDialog(null);
-    if (show && !workspace.contains(panel)) slot.prepend(panel);
-    if (show && !workspace.contains(signIn)) slot.append(signIn);
+    if (show && !workspace.contains(panel) && panel.parentNode !== dialogContent) slot.prepend(panel);
+    if (show && !workspace.contains(signIn) && signIn.parentNode !== dialogContent) slot.append(signIn);
     if (!show && signIn.parentNode !== originalParent) originalParent.prepend(signIn);
     if (!show && panel.parentNode !== originalParent) originalParent.insertBefore(panel, signIn);
     wizard.hidden = show; workspace.hidden = !show;

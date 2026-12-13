@@ -233,6 +233,13 @@
       confirm.disabled = true;
       get("deletion-confirm-label").textContent = "Type " + prompt.label + " to confirm.";
       field.oninput = () => {confirm.disabled = field.value !== prompt.label;};
+      get("deletion-cancel").onclick = () => {
+        field.value = "";
+        confirm.disabled = true;
+        review.hidden = true;
+        open.setAttribute("aria-expanded", "false");
+        open.focus();
+      };
       confirm.onclick = () => answer(prompt, "remove " + field.value);
       get("deletion-keep").onclick = () => answer(prompt, "keep");
     }

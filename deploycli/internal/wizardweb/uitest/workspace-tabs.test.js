@@ -236,3 +236,14 @@ test("idle Overview follows the latest deployment or teardown by finish time", (
   ui.update(dev, prompt("actions", 2), {deploymentHistory:[teardown,{...first,finishedAt:"2026-12-12T03:00:00Z"}]});
   assert.equal(ui.get("overview-status-title").textContent, "Latest deployment");
 });
+
+test("removal review stays in the modal through repeated updates and all confirmation steps", () => {
+  const ui = workspace();
+  ui.update(dev, prompt("actions", 10));
+  ui.update(dev, {action:"destroy-all"});
+  for (const id of [11, 11, 12, 13]) {
+    ui.update(dev, {action:"destroy-all"}, prompt("teardown", id));
+    assert.equal(ui.get("workspace-dialog").open, true);
+    assert.equal(ui.get("panel").parentNode, ui.get("dialog-content"));
+  }
+});
