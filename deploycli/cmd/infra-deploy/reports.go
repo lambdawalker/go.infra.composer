@@ -137,11 +137,16 @@ func (r *featureReport) diagnostic(ctx context.Context, code, operation string, 
 		log += fmt.Sprintf("\nExit code: %d", exit.ExitCode())
 	}
 	if browser := wizard(ctx).browser; browser != nil {
-		message := err.Error()
+		message := ""
+		if err != nil {
+			message = err.Error()
+		}
 		if exit != nil && len(exit.Stderr) > 0 {
 			message += "\n" + string(exit.Stderr)
 		}
-		log += "\n" + browser.ReportDiagnostic(message)
+		if message != "" {
+			log += "\n" + browser.ReportDiagnostic(message)
+		}
 		if strings.HasPrefix(code, "deployment_") {
 			if failures := browser.RecentCommandFailures(); failures != "" {
 				log += "\n" + failures
@@ -220,22 +225,69 @@ func (r *featureReport) publish(ctx context.Context) {
 	}
 	browser.Inventory(reporting.Normalize(report))
 }
+
+// Describe the shape of a failed export without logging resource names, values or excerpts.
+func stateExportSummary(data []byte) string {
+	var header struct {
+		Version    *int `json:"version"`
+		Deployment *struct {
+			Resources []struct{} `json:"resources"`
+		} `json:"deployment"`
+	}
+	if len(bytes.TrimSpace(data)) == 0 {
+		return "Export contained no JSON."
+	}
+	err := json.Unmarshal(data, &header)
+	var syntax *json.SyntaxError
+	if errors.As(err, &syntax) {
+		prefix := data[:syntax.Offset]
+		return fmt.Sprintf("Malformed JSON at byte %d (line %d).", syntax.Offset, 1+bytes.Count(prefix, []byte{'\n'}))
+	}
+	if err != nil {
+		return "JSON has an unexpected checkpoint structure."
+	}
+	version := "unspecified"
+	if header.Version != nil {
+		version = fmt.Sprint(*header.Version)
+	}
+	shape := "deployment missing or null"
+	if header.Deployment != nil {
+		shape = "resources missing or null"
+		if header.Deployment.Resources != nil {
+			shape = fmt.Sprintf("%d resource entries", len(header.Deployment.Resources))
+		}
+	}
+	return fmt.Sprintf("Checkpoint version: %s · %s", version, shape)
+}
+
+func (r *featureReport) stateReadContext() string {
+	phase := "inventory collection"
+	if r.report.Metadata.Operation == "deploy" {
+		phase = "before apply"
+		if r.applied {
+			phase = "after apply attempt"
+		}
+	}
+	return fmt.Sprintf("Operation: %s · %s\nEnvironment: %s · Region: %s\nCommand: pulumi stack export --stack %s", r.report.Metadata.Operation, phase, r.report.Scope.Environment, r.report.Scope.Region, r.stack)
+}
+
 func (r *featureReport) readState(ctx context.Context) {
 	wizard(ctx).note("Reading Pulumi stack state for " + r.stack)
 	b, e := r.run(ctx, r.dir, "pulumi", "stack", "export", "--stack", r.stack)
 	if e != nil {
 		r.warn("state_read_failed")
-		r.diagnostic(ctx, "state_read_failed", "pulumi stack export --stack "+r.stack, e)
+		r.diagnostic(ctx, "state_read_failed", "Export command failed\n"+r.stateReadContext(), e)
 		for i := range r.report.Artifacts {
 			r.report.Artifacts[i].Observation = reporting.Observation{Status: reporting.Unknown, Reason: reporting.CheckFailed, Source: "pulumi-state", ObservedAt: time.Now().UTC()}
 		}
 		return
 	}
 	as, e := cli.ReadStateWithProject(bytes.NewReader(b), time.Now().UTC(), filepath.ToSlash(r.cli.spec.PulumiDir))
-	clear(b)
+	defer clear(b)
 	if e != nil {
 		r.warn("state_invalid")
-		r.diagnostic(ctx, "state_invalid", "Parse exported Pulumi state", e)
+		detail := fmt.Sprintf("Parse exported Pulumi state\n%s\nExport succeeded: %d bytes\n%s\nParser: %s", r.stateReadContext(), len(b), stateExportSummary(b), e)
+		r.diagnostic(ctx, "state_invalid", detail, nil)
 		for i := range r.report.Artifacts {
 			r.report.Artifacts[i].Observation = reporting.Observation{Status: reporting.Unknown, Reason: reporting.CheckFailed, Source: "pulumi-state", ObservedAt: time.Now().UTC()}
 		}

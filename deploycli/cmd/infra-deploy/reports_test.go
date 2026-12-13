@@ -250,3 +250,25 @@ func TestDeployRefreshRestoresPresence(t *testing.T) {
 		})
 	}
 }
+
+func TestInvalidStateReportIncludesContextWithoutResourceValues(t *testing.T) {
+	raw := `{"version":3,"deployment":{"resources":[{"urn":"private-resource-name","type":123,"outputs":{"secret":"private-output"}}]}}`
+	r := featureReport{cli: fixture(t, "ocr"), stack: "shared-test", applied: true, report: reporting.Report{Metadata: reporting.Metadata{Operation: "deploy"}, Scope: reporting.Scope{Environment: "shared-index", Region: "us-east-2"}}, run: func(context.Context, string, ...string) ([]byte, error) { return []byte(raw), nil }}
+	r.readState(t.Context())
+	cards := reporting.ReportIssueCards(r.report)
+	if len(cards) != 1 {
+		t.Fatal(cards)
+	}
+	log := cards[0].Log
+	for _, want := range []string{"after apply attempt", "shared-index", "pulumi stack export --stack shared-test", "Export succeeded:", "Checkpoint version: 3", "1 resource entries", "unexpected JSON type"} {
+		if !strings.Contains(log, want) {
+			t.Fatalf("missing %q in %s", want, log)
+		}
+	}
+	if strings.Contains(log, "private-") {
+		t.Fatal("raw state leaked into issue")
+	}
+	if got := stateExportSummary([]byte("{\n!}")); !strings.Contains(got, "byte 3 (line 2)") {
+		t.Fatal(got)
+	}
+}
