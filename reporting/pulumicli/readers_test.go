@@ -296,3 +296,18 @@ func TestHostnameMatchDoesNotParentCertificateUnderEndpoint(t *testing.T) {
 		}
 	}
 }
+
+func TestEmptyCheckpointAfterTeardown(t *testing.T) {
+	for _, input := range []string{`{"version":3,"deployment":{"manifest":{"version":"v3"}}}`, `{"version":3,"deployment":{"manifest":{},"resources":null}}`, `{"deployment":{"resources":[]}}`} {
+		got, err := ReadState(strings.NewReader(input), time.Time{})
+		if err != nil || len(got) != 0 {
+			t.Fatalf("empty checkpoint: %v, %v", got, err)
+		}
+	}
+	for _, input := range []string{`{}`, `{"version":3,"deployment":{}}`, `{"version":3,"deployment":{"manifest":{},"resources":"private-value"}}`} {
+		_, err := ReadState(strings.NewReader(input), time.Time{})
+		if !errors.Is(err, ErrInvalidInput) || strings.Contains(err.Error(), "private-value") {
+			t.Fatalf("expected safe parse error, got %v", err)
+		}
+	}
+}
