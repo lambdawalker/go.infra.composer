@@ -520,7 +520,7 @@ function renderTeardown(container, prompt) {
   copy.onclick = async () => {
     try {
       await navigator.clipboard.writeText(review.type);
-      feedback.textContent = "Copied";
+      feedback.textContent = "";
       field.focus();
     } catch {
       feedback.textContent = "Copy unavailable. Select the name to copy it manually.";
