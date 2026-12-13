@@ -5,6 +5,7 @@ import (
 	"bufio"
 	"encoding/json"
 	"errors"
+	"fmt"
 	r "github.com/lambdawalker/go.infra.composer/reporting"
 	"io"
 	"io/fs"
@@ -86,16 +87,25 @@ func ReadState(rd io.Reader, at time.Time) ([]r.Artifact, error) {
 // ReadStateWithProject resolves recorded call sites relative to the repository.
 func ReadStateWithProject(rd io.Reader, at time.Time, projectDir string) ([]r.Artifact, error) {
 	var root struct {
-		Deployment struct {
+		Version    int `json:"version"`
+		Deployment *struct {
+			Manifest  *struct{}  `json:"manifest"`
 			Resources []resource `json:"resources"`
 		} `json:"deployment"`
 	}
 	d := json.NewDecoder(rd)
 	if e := d.Decode(&root); e != nil {
-		return nil, ErrInvalidInput
+		var field *json.UnmarshalTypeError
+		if errors.As(e, &field) {
+			return nil, fmt.Errorf("%w: unexpected JSON type for %s at byte %d", ErrInvalidInput, field.Field, field.Offset)
+		}
+		return nil, fmt.Errorf("%w: could not decode stack export JSON", ErrInvalidInput)
 	}
-	if root.Deployment.Resources == nil {
-		return nil, ErrInvalidInput
+	if root.Deployment == nil {
+		return nil, fmt.Errorf("%w: missing deployment object", ErrInvalidInput)
+	}
+	if root.Deployment.Resources == nil && !(root.Version == 3 && root.Deployment.Manifest != nil) {
+		return nil, fmt.Errorf("%w: missing resource list outside a version 3 deployment with a manifest", ErrInvalidInput)
 	}
 	as := safeArtifacts(root.Deployment.Resources, r.Observation{Status: r.Recorded, Source: "pulumi-state", ObservedAt: at})
 	i := 0
