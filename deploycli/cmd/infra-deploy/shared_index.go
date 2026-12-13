@@ -465,6 +465,7 @@ func (cli deployCLI) configureSharedIndex(ctx context.Context, root, deployment,
 		err := awaitIndex(ctx, endpoint)
 		if err != nil && attempt.applyCompleted {
 			attempt.pendingCheck = &historyURLCheck{URL: endpoint, Directory: true}
+			return attempt.pendingCheck.unverified(err)
 		}
 		return err
 	})

@@ -1532,7 +1532,7 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 			if index != nil {
 				activeFeatureReport.warn("discovery_publication_skipped")
 			}
-			return fmt.Errorf("stack applied, readiness failed: %w", err)
+			return activeFeatureReport.pendingCheck.unverified(fmt.Errorf("stack applied, readiness failed: %w", err))
 		}
 	}
 	if index != nil {
@@ -1555,7 +1555,7 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 			activeFeatureReport.pendingCheck = &historyURLCheck{URL: observation.URL, Method: probe.ProbeMethod, Expected: probe.ProbeStatus}
 			activeFeatureReport.warn("discovery_publication_skipped")
 			activeFeatureReport.diagnostic(ctx, "discovery_publication_skipped", "discovery publication skipped", err)
-			return fmt.Errorf("stack applied, discovery publication skipped: %w", err)
+			return activeFeatureReport.pendingCheck.unverified(fmt.Errorf("stack applied, discovery publication skipped: %w", err))
 		}
 		ui.phase("apply", "Publish environment discovery")
 		ui.heading("Publish environment discovery")

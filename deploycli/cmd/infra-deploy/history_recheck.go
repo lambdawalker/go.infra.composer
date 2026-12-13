@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
 	"os"
@@ -21,6 +22,17 @@ type historyURLCheck struct {
 	URL, Method string
 	Expected    int
 	Directory   bool
+}
+
+func (c historyURLCheck) description() string {
+	if c.Directory {
+		return "Shared index · GET " + c.URL + " · expected a valid environment directory"
+	}
+	return fmt.Sprintf("Environment readiness · %s %s · expected HTTP %d", c.Method, c.URL, c.Expected)
+}
+
+func (c historyURLCheck) unverified(err error) error {
+	return &wizardweb.VerificationError{Check: c.description(), Cause: err}
 }
 
 var historicalTimeout = regexp.MustCompile(`readiness timed out for (GET|POST) (https://[^ ]+) \(expected HTTP ([0-9]{3})\) after [0-9]+ attempts`)

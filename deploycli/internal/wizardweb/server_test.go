@@ -656,3 +656,22 @@ func TestDeletionConsoleBelongsToTheConfirmedRun(t *testing.T) {
 		t.Fatal("previous output leaked into next teardown")
 	}
 }
+
+func TestAppliedDeploymentWithUnconfirmedReadiness(t *testing.T) {
+	check := &VerificationError{Check: "GET https://example.test/health · expected HTTP 200", Cause: errors.New("readiness check stopped by user")}
+	for _, tc := range []struct {
+		err    error
+		status string
+	}{
+		{errors.Join(check, nil), "complete"},
+		{errors.Join(check, errors.New("report save failed")), "failed"},
+	} {
+		session := newSession("test wizard", func() {})
+		session.Action("deploy")
+		session.finish(tc.err)
+		got := session.snapshot()
+		if got.Status != tc.status || strings.Contains(got.PendingVerification, check.Check) != (tc.status == "complete") {
+			t.Fatalf("unexpected result: %s %q", got.Status, got.PendingVerification)
+		}
+	}
+}
