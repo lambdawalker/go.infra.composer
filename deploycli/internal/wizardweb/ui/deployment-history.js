@@ -41,11 +41,12 @@
     const failed = record.outcome === "failed";
     const card = node("article", "", "deployment-history-entry");
     const teardown = record.operation === "destroy";
-    const title = record.outcome === "inconclusive" ? "Deployment inconclusive · Awaiting endpoint verification" : teardown ? "Teardown · " + record.outcome : record.outcome === "cancelled" ? "Latest cancelled deployment" : record.outcome === "incomplete" ? "Deployment incomplete" : failed ? "Latest failed attempt" : "Last successful deployment";
+    const title = record.outcome === "inconclusive" ? "Deployment complete with inconclusive checks" : teardown ? "Teardown · " + record.outcome : record.outcome === "cancelled" ? "Latest cancelled deployment" : record.outcome === "incomplete" ? "Deployment incomplete" : failed ? "Latest failed attempt" : "Last successful deployment";
     card.append(node("h3", title, teardown && record.outcome === "succeeded" ? "teardown-status" : ""));
     const date = node("time", new Date(record.finishedAt).toLocaleString());
     date.dateTime = record.finishedAt;
     card.append(date);
+    if (record.pendingVerification) card.append(node("p", record.pendingVerification));
     if (record.revision) {
       const revision = node("p", "Commit ");
       const code = node("code", record.revision.slice(0, 12));

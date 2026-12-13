@@ -1001,10 +1001,11 @@ function renderPrompt(view) {
   const title = get("panel-title");
   get("wizard-panel-heading").hidden = prompt?.kind === "actions" || prompt?.kind === "environment";
   if (!prompt) {
-    title.textContent = view.status === "complete" ? (actions[view.action] || "Wizard") + " complete" :
+    title.textContent = view.pendingVerification ? "Deployment complete with inconclusive checks" : view.status === "complete" ? (actions[view.action] || "Wizard") + " complete" :
       view.status === "failed" ? "The wizard stopped" :
       view.status === "cancelled" ? "Wizard stopped" :
       view.status === "stopping" ? "Stopping the current operation" : view.phaseTitle;
+    if (view.pendingVerification) content.append(node("p", view.pendingVerification));
     if (view.error) content.append(node("p", view.error, "problem"));
     if (completed(view.status)) {
       const back = button("Back to main page", "primary");

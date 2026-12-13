@@ -99,6 +99,7 @@ func readDeploymentHistory(local string, scope reporting.Scope, includeLastApply
 				report.Metadata.Outcome = "inconclusive"
 				if inconclusive == nil {
 					record.Outcome = "inconclusive"
+					record.PendingVerification = check.description()
 					record.Report = report
 					record.Recheck = func(ctx context.Context, hints map[string]string) ([]wizardweb.DeploymentHistoryRecord, error) {
 						return reconcileDeployment(ctx, local, scope, id, check, hints)
@@ -109,6 +110,9 @@ func readDeploymentHistory(local string, scope reporting.Scope, includeLastApply
 		}
 		if includeLastApply && lastApply == nil {
 			record := historyRecord(environment, id, report)
+			if inconclusive != nil && inconclusive.ID == id {
+				record = *inconclusive
+			}
 			if record.ApplyStatus == "succeeded" {
 				lastApply = &record
 			}

@@ -11,21 +11,22 @@ import (
 )
 
 type DeploymentHistoryEntry struct {
-	PruneKey           string    `json:"pruneKey,omitempty"`
-	ReadinessVerified  bool      `json:"readinessVerified,omitempty"`
-	PublicationSkipped bool      `json:"publicationSkipped,omitempty"`
-	Operation          string    `json:"operation,omitempty"`
-	ID                 string    `json:"id"`
-	FinishedAt         time.Time `json:"finishedAt"`
-	Revision           string    `json:"revision,omitempty"`
-	Dirty              bool      `json:"dirty,omitempty"`
-	Outcome            string    `json:"outcome"`
-	ApplyStatus        string    `json:"applyStatus,omitempty"`
-	Created            int       `json:"created"`
-	Updated            int       `json:"updated"`
-	Replaced           int       `json:"replaced"`
-	Deleted            int       `json:"deleted"`
-	Other              int       `json:"other"`
+	PendingVerification string    `json:"pendingVerification,omitempty"`
+	PruneKey            string    `json:"pruneKey,omitempty"`
+	ReadinessVerified   bool      `json:"readinessVerified,omitempty"`
+	PublicationSkipped  bool      `json:"publicationSkipped,omitempty"`
+	Operation           string    `json:"operation,omitempty"`
+	ID                  string    `json:"id"`
+	FinishedAt          time.Time `json:"finishedAt"`
+	Revision            string    `json:"revision,omitempty"`
+	Dirty               bool      `json:"dirty,omitempty"`
+	Outcome             string    `json:"outcome"`
+	ApplyStatus         string    `json:"applyStatus,omitempty"`
+	Created             int       `json:"created"`
+	Updated             int       `json:"updated"`
+	Replaced            int       `json:"replaced"`
+	Deleted             int       `json:"deleted"`
+	Other               int       `json:"other"`
 }
 
 type DeploymentHistoryRecord struct {

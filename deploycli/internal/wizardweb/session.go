@@ -188,7 +188,37 @@ func (s *Session) stopReadiness(id uint64) bool {
 	return true
 }
 
+// VerificationError identifies a post-apply check that did not establish readiness.
+type VerificationError struct {
+	Check string
+	Cause error
+}
+
+func (e *VerificationError) Error() string { return e.Cause.Error() }
+func (e *VerificationError) Unwrap() error { return e.Cause }
+
+// Report-writing and other independent errors must still fail the action.
+func pendingVerification(err error) *VerificationError {
+	switch e := err.(type) {
+	case *VerificationError:
+		return e
+	case interface{ Unwrap() []error }:
+		var check *VerificationError
+		for _, part := range e.Unwrap() {
+			check = pendingVerification(part)
+			if check == nil {
+				return nil
+			}
+		}
+		return check
+	case interface{ Unwrap() error }:
+		return pendingVerification(e.Unwrap())
+	}
+	return nil
+}
+
 type view struct {
+	PendingVerification string                   `json:"pendingVerification,omitempty"`
 	Readiness           *Readiness               `json:"readiness,omitempty"`
 	Deletion            *DeletionReport          `json:"deletion,omitempty"`
 	IndexSelected       bool                     `json:"indexSelected"`
@@ -819,8 +849,12 @@ func (s *Session) finish(err error) <-chan struct{} {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	cancelled := s.view.Status == "stopping" || errors.Is(err, context.Canceled)
+	stopping := s.view.Status == "stopping"
+	check := pendingVerification(err)
 	s.view.Status = "complete"
 	switch {
+	case !stopping && check != nil:
+		s.view.PendingVerification = s.sanitizeDiagnostic(check.Check + " · " + err.Error())
 	case cancelled:
 		s.view.Status = "cancelled"
 	case err != nil:
@@ -829,6 +863,9 @@ func (s *Session) finish(err error) <-chan struct{} {
 	}
 	if n := len(s.view.Substeps); n > 0 {
 		s.view.Substeps[n-1].Status = s.view.Status
+		if s.view.PendingVerification != "" {
+			s.view.Substeps[n-1].Status = "inconclusive"
+		}
 	}
 	if s.view.Status != "complete" {
 		s.view.Diagnostics = s.failureDiagnostics()

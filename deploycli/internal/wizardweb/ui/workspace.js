@@ -603,7 +603,8 @@
         resultLabel.classList.toggle("teardown-status", latest.outcome === "succeeded");
       }
       result = latest ? latest.outcome[0].toUpperCase() + latest.outcome.slice(1) : "No deployment recorded";
-      detail = latest ? (latest.operation === "destroy" && latest.applyStatus === "succeeded" ? "Resources removed · " : "") + new Date(latest.finishedAt).toLocaleString() : "";
+      if (latest?.outcome === "inconclusive") result = "Complete with inconclusive checks";
+      detail = latest?.pendingVerification || (latest ? (latest.operation === "destroy" && latest.applyStatus === "succeeded" ? "Resources removed · " : "") + new Date(latest.finishedAt).toLocaleString() : "");
     }
     $("overview-status-result").textContent = result;
     $("overview-status-detail").textContent = detail;
@@ -659,6 +660,8 @@
     const progress=actionProgress(view,source.map(n=>({phase:n.dataset.phase,label:n.textContent})));
     if (finished) {
       $("overview-status-title").textContent = "Action result";
+      $("overview-status-result").hidden = true;
+      $("overview-action-icon").hidden = true;
     } else {
       renderOverviewStatus(view, progress);
     }
