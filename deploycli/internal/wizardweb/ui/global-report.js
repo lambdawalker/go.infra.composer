@@ -155,6 +155,11 @@
     get("environment-tabs").dispatchEvent(new Event("report-visibility"));
     if (live || !rows.length) load(live); else render();
   }
+  window.openGlobalReportAfterDeletion = () => {
+    // An in-flight refresh may have read the registry before teardown finished.
+    loading = false;
+    open(true);
+  };
   function visible() {return rows.filter(row => !scope.value || scope.value === row.Deployment);}
   function render() {
     const list = visible(), issues = list.filter(row => row.Attention);
