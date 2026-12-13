@@ -41,8 +41,9 @@
       vec3 filledColor = vec3(0.937, 0.435, 0.0);
       vec3 remainingColor = vec3(0.0);
       vec3 color = mix(remainingColor, filledColor, fill);
-      float alpha = mix(0.10 + 0.04 * seed, min(1.0, wave + front * 0.3), fill)
-                  * mix(0.35, 1.0, smoothstep(0.0, 0.10, edge));
+      float border = 1.0 - smoothstep(0.015, 0.06, edge);
+      color = mix(color, vec3(1.0), 0.12 * border);
+      float alpha = mix(0.10 + 0.04 * seed, min(1.0, wave + front * 0.3), fill);
       gl_FragColor = vec4(color * alpha, alpha);
     }
   `);
