@@ -857,8 +857,9 @@ body.deletion-open :is(#preview-workspace,#wizard,#action-bar){display:none!impo
 .preview-workspace #workspace-dialog[data-mode="teardown"] :is(.teardown-next,.teardown-submit):enabled,
 #deletion-report #deletion-confirm:enabled {background:light-dark(#ab2d40,#a73446);border-color:light-dark(#982537,#cf586a);color:white}
 
-#overview-action-shader {display:none;width:calc(100% - 32px);height:40px;margin:0 16px 14px}
+.progress-shader {display:none;width:100%;height:40px}
+#overview-action-shader {width:calc(100% - 32px);margin:0 16px 14px}
 @media (prefers-reduced-motion: no-preference) {
-  #overview-action-meter.shader-ready:not([hidden]) {position:absolute;width:1px;height:1px;clip-path:inset(50%)}
-  #overview-action-meter.shader-ready:not([hidden]) + canvas {display:block}
+  :is(#overview-action-meter,#deletion-meter,progress).shader-ready:not([hidden]) {position:absolute;width:1px;height:1px;clip-path:inset(50%)}
+  :is(#overview-action-meter,#deletion-meter,progress).shader-ready:not([hidden]) + canvas {display:block}
 }

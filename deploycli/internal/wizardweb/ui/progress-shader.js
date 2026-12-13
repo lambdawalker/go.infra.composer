@@ -1,7 +1,6 @@
 // The native progress element owns the value and accessible label.
-(() => {
-  const meter = document.getElementById("overview-action-meter");
-  const canvas = document.getElementById("overview-action-shader");
+document.querySelectorAll("canvas.progress-shader").forEach(canvas => {
+  const meter = canvas.previousElementSibling;
   const motion = matchMedia("(prefers-reduced-motion: no-preference)");
   const gl = canvas.getContext("webgl", {alpha:true, antialias:false, depth:false});
   if (!gl) return;
@@ -36,6 +35,10 @@
       float tile = size.y / size.x;
       float start = clamp(center / size.x + (seed - 0.5) * tile * 0.5, 0.0, 1.0 - tile);
       float fill = smoothstep(start, start + tile, progress);
+      if (progress < 0.0) {
+        float band = fract(time * 0.32) * 1.5 - 0.25;
+        fill = 1.0 - smoothstep(0.07, 0.20, abs(start - band));
+      }
       float wave = 0.65 + 0.35 * sin(center / size.y - time * 4.0 + seed);
       float front = exp(-abs(progress - start) / tile) * fill;
       vec3 filledColor = vec3(0.937, 0.435, 0.0);
@@ -71,7 +74,7 @@
         gl.viewport(0, 0, width, height);
       }
       gl.uniform2f(size, width, height);
-      gl.uniform1f(progress, meter.value / meter.max);
+      gl.uniform1f(progress, meter.position);
       gl.uniform1f(time, (now / 1000) % (Math.PI * 500));
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
@@ -92,4 +95,4 @@
     cancelAnimationFrame(frame);
   });
   meter.classList.add("shader-ready");
-})();
+});

@@ -57,7 +57,7 @@
   </header>
   <main id="deletion-report" class="preview-workspace" hidden aria-label="Project deletion">
     <aside class="panel deletion-progress"><header class="panel-heading"><h2>Progress</h2><span id="deletion-percent"></span></header>
-      <div class="deletion-progress-body"><progress id="deletion-meter" aria-label="Stacks removed"></progress><div id="deletion-targets"></div>
+      <div class="deletion-progress-body"><progress id="deletion-meter" aria-label="Stacks removed"></progress><canvas class="progress-shader" aria-hidden="true"></canvas><div id="deletion-targets"></div>
       <div id="deletion-finish" hidden>
         <button type="button" class="button outline" id="deletion-open-confirm" aria-expanded="false" aria-controls="deletion-confirmation">Complete deletion</button>
         <div id="deletion-confirmation" hidden>
@@ -137,7 +137,7 @@
             <div id="overview-progress-content">
               <div class="operation-step"><span id="overview-status-detail"></span><span id="overview-percent" hidden></span></div>
               <progress id="overview-action-meter" aria-label="Current action progress" max="100" value="0" hidden></progress>
-              <canvas id="overview-action-shader" aria-hidden="true"></canvas>
+              <canvas class="progress-shader" id="overview-action-shader" aria-hidden="true"></canvas>
               <section id="readiness-check" hidden>
                 <div class="probe-heading"><strong id="probe-title"></strong><span id="probe-expectation"></span><span id="probe-attempt"></span></div>
                 <div class="probe-endpoint"><strong id="readiness-method"></strong><a id="readiness-url" target="_blank" rel="noopener noreferrer"></a><span aria-hidden="true">↗</span></div>
@@ -272,7 +272,7 @@
       <div class="panel-heading"><h2 id="teardown-loading-title">Preparing removal review…</h2><span class="dialog-target">Target · <strong>All environments</strong></span></div>
       <div class="environment-dialog-body">
         <p id="teardown-loading-detail">Checking <strong>all environment stacks and the shared index</strong>. You’ll review the targets before removal.</p>
-        <progress aria-label="Preparing removal review"></progress>
+        <progress aria-label="Preparing removal review"></progress><canvas class="progress-shader" aria-hidden="true"></canvas>
       </div>
     </dialog>
   </div>
