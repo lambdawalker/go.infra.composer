@@ -131,6 +131,14 @@ function noteActivity(event) {
   }, delay);
 }
 
+function revealVaultPassphrase(visible) {
+  get("vault-unlock-input").type = visible ? "text" : "password";
+  const control = get("vault-visibility");
+  control.setAttribute("aria-label", visible ? "Hide passphrase" : "Show passphrase");
+  control.setAttribute("aria-pressed", String(visible));
+}
+get("vault-visibility").onclick = () => revealVaultPassphrase(get("vault-unlock-input").type === "password");
+
 function renderVaultLock(locked) {
   if (vaultLocked === locked) return;
   vaultLocked = locked;
@@ -145,6 +153,7 @@ function renderVaultLock(locked) {
   wizard.hidden = locked;
   footer.hidden = locked;
   input.value = "";
+  revealVaultPassphrase(false);
   get("vault-unlock-error").hidden = true;
   if (locked) {
     resetCountdown();
@@ -170,6 +179,7 @@ get("vault-unlock-form").addEventListener("submit", async event => {
   const submit = get("vault-unlock-button");
   const error = get("vault-unlock-error");
   const passphrase = field.value;
+  revealVaultPassphrase(false);
   field.value = "";
   submit.disabled = true;
   error.hidden = true;
@@ -1261,6 +1271,7 @@ async function refresh() {
   if (view.revision > revision) {
     revision = view.revision;
     showConnection("");
+    if (view.locked && !get("dialog-target").textContent) get("dialog-target").textContent = deploymentTarget(view);
     renderVaultLock(Boolean(view.locked));
     if (!view.locked) render(view);
   }

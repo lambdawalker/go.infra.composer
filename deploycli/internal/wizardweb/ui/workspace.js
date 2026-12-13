@@ -82,7 +82,8 @@
     signInActionHome.append(signInActions);
     actionHome.append(promptActions);
     dialog.dataset.mode = mode || "";
-    if (!mode) return;
+    if (!mode) { dialog.prepend($("workspace-target")); return; }
+    $(mode === "vault" ? "vault-heading" : mode === "signIn" ? "signin-heading" : "wizard-panel-heading").append($("workspace-target"));
     dialog.setAttribute("aria-labelledby", mode === "vault" ? "vault-lock-title" : mode === "signIn" ? "sign-in-title" : "panel-title");
     if (mode === "vault") {
       dialogContent.append(lockPanel);

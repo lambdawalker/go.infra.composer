@@ -86,6 +86,12 @@
         submit.disabled = true;
       }
     }
+    const updateTarget = () => {
+      const input = fields.querySelector('input[type="text"], input:checked');
+      get("environment-dialog-target").textContent = input?.value || (mode === "new" ? "New environment" : "No selection");
+    };
+    fields.oninput = updateTarget;
+    updateTarget();
     dialog.showModal();
     (fields.querySelector("input[type=text], input:checked") || get("environment-cancel")).focus();
   }
