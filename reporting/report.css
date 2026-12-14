@@ -60,3 +60,6 @@ th,td { padding:5px; border-bottom:1px solid var(--line) }
  #views,.filters,.toolbar button,.report-header label,.topology-panel { display:none!important }
  #summary-panel[hidden],#inventory-panel[hidden] { display:block!important }
 }
+
+.issue-card {display:flex;align-items:flex-start;gap:12px;padding:12px;margin:8px 0;border:1px solid var(--line);border-radius:6px}
+.issue-card details {flex:1;min-width:0}.issue-card summary {cursor:pointer;overflow-wrap:anywhere}.issue-card pre {white-space:pre-wrap;overflow-wrap:anywhere;user-select:text}

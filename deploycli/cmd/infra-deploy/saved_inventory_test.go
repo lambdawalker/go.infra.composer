@@ -215,3 +215,36 @@ func TestRestoreLegacyComponentHierarchy(t *testing.T) {
 		t.Fatal("ambiguous parent assigned")
 	}
 }
+
+func TestStackSwitchRestoresCheckedInventory(t *testing.T) {
+	cli := fixture(t, "email")
+	root, home := t.TempDir(), t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	project := projectRecord{Version: 1, Name: "demo", Root: root}
+	central := filepath.Join(home, ".infra-composer", project.Name)
+	writeSavedInventoryFixture(t, filepath.Join(root, ".deploy", "project.json"), project)
+	writeSavedInventoryFixture(t, filepath.Join(central, "project.json"), project)
+	private := filepath.Join(central, "environments", "dev")
+	writeSavedInventoryFixture(t, filepath.Join(private, "settings.json"), Settings{Version: 1, Environment: "dev", Account: "123456789012", Region: "us-east-2", Backend: "s3://test-state/project"})
+	report, _ := cli.savedInventory(root, project.Name, "dev")
+	now := time.Now().UTC()
+	report.Metadata = reporting.Metadata{Operation: "drift", StartedAt: now.Add(-time.Second), FinishedAt: now}
+	report.Artifacts = []reporting.Artifact{{Key: "urn:pulumi:dev::demo::type::resource", Observation: reporting.Observation{Status: reporting.Present, Source: "pulumi-refresh", ObservedAt: now}}}
+	if err := reporting.SaveCache(driftCachePath(private, report.Scope), report); err != nil {
+		t.Fatal(err)
+	}
+	for _, env := range []string{"dev", "qa", "dev"} {
+		target, err := cli.resolveBrowserEnvironment(root, project.Name, "switch", env)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if env == "qa" {
+			if !target.Drift.Metadata.FinishedAt.IsZero() || len(target.Inventory.Artifacts) > 0 {
+				t.Fatal("other environment inherited dev drift")
+			}
+		} else if target.Source != "drift" || len(target.Inventory.Artifacts) != 1 || target.Inventory.Artifacts[0].Observation.Status != reporting.Present || !target.Drift.Metadata.FinishedAt.Equal(now) {
+			t.Fatalf("did not restore checked inventory: %+v", target.Inventory)
+		}
+	}
+}

@@ -112,7 +112,7 @@ func TestSnapshotContainsOnlyInventoryArtworkFamilies(t *testing.T) {
 	}
 }
 
-func TestHTMLTopologyIncludesServiceAttachments(t *testing.T) {
+func TestHTMLInventoryAndTopologyIncludeServiceAttachments(t *testing.T) {
 	r := Report{Artifacts: []Artifact{
 		{Key: "app", Component: true},
 		{Key: "fn", Name: "worker", Parent: "app", Type: "aws:lambda/function:Function"},
@@ -123,7 +123,18 @@ func TestHTMLTopologyIncludesServiceAttachments(t *testing.T) {
 	if err := WriteHTMLWithAttachmentHints(&out, r, map[string]string{"legacy": "worker"}); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(out.String(), `<script id="attachments" type="application/json">{"p1":"fn","p2":"fn"}</script>`) {
+	html := out.String()
+	if !strings.Contains(html, `<script id="attachments" type="application/json">{"p1":"fn","p2":"fn"}</script>`) {
 		t.Fatal("missing recorded or project-declared host in offline topology")
+	}
+	_, afterFunction, found := strings.Cut(html, `data-key="fn">`)
+	if !found {
+		t.Fatal("missing Lambda in offline inventory")
+	}
+	beforeClose, _, _ := strings.Cut(afterFunction, `data-key="p2">`)
+	for _, want := range []string{`Subartifacts · 2`, `data-dependencies="[&#34;fn&#34;]" data-parent="app"`, `data-key="p1">`} {
+		if !strings.Contains(beforeClose, want) {
+			t.Errorf("missing attachment hierarchy or original relationship %s", want)
+		}
 	}
 }

@@ -2,13 +2,13 @@
 
 Compose independent backend features in Go through contracts, provider injection and validated resource plans.
 
-Implements the first Go milestone of [design.infra.composer](https://github.com/lambdawalker/design.infra.composer). The core has no third-party dependencies. An optional module integrates with the Pulumi Go SDK. **The default CLI executes a local simulator; it does not deploy AWS or run application handlers.**
+The root module implements the [portable composition contract](https://github.com/lambdawalker/design.infra.composer/blob/main/docs/implementation-contract.md). The example CLI runs its local simulator. The [deployment wizard](deploycli/README.md) is a separate Go module that runs Pulumi.
 
 ## Library version
 
-The core Go library baseline is **v0.1.0**. It includes the composition planner, simulator, configuration contracts, deployment approval policies, discovery protocol and teardown coordinator. To pin this exact baseline in a consumer module, run `go get github.com/lambdawalker/go.infra.composer@ac36fd3f954b`. Once the `v0.1.0` Git tag is published, `go get github.com/lambdawalker/go.infra.composer@v0.1.0` selects the same revision.
+The **v0.1.0 release candidate** brings the ownership-aware core, the named-deployment wizard and the standard shared index together on `main`. The root module provides the planner, simulator, configuration contracts, approval policy, discovery protocol, reporting and teardown coordinator. Publication of the root Go tag is pending.
 
-The deployment CLI and the Pulumi and AWS discovery adapters each have their own `go.mod`. The [test project’s tool manifest](https://github.com/lambdawalker/go.apexfission.aws.test-feature/blob/87bd92833c52aec42201458e94e9b5ee02c046b5/tools/deploy/go.mod) pins the [named-deployment wizard](https://github.com/lambdawalker/go.infra.composer/blob/feature/wizard-ownership-tags/deploycli/README.md) at `fe6bd1475bc4`, the root at `0fe7e60b27a8` and the standard index at `a72e251fc91b`. That wizard is maintained on `feature/wizard-ownership-tags`. Use the documentation for the module revision your application runs.
+The [deployment CLI](deploycli/README.md), [standard shared index](standardindex/README.md), [Pulumi adapter](adapters/pulumi/README.md) and [AWS discovery adapter](adapters/awsdiscovery/README.md) are independently versioned Go modules. The [test project’s tool manifest](https://github.com/lambdawalker/go.apexfission.aws.test-feature/blob/87bd92833c52aec42201458e94e9b5ee02c046b5/tools/deploy/go.mod) records the revisions that project runs.
 
 ## Run locally
 

@@ -3,6 +3,7 @@ package wizardweb
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"testing/synctest"
 )
@@ -77,4 +78,14 @@ func TestCancelTeardownFromFinalStep(t *testing.T) {
 			t.Fatalf("cancelled teardown returned %v", err)
 		}
 	})
+}
+
+func TestDeletionSubstepsSurviveBetweenBrowserUpdates(t *testing.T) {
+	var target DeletionTarget
+	for _, step := range []string{"Inspect", "Destroy", "Destroy", "Save report", ""} {
+		target.AdvanceStep(step)
+	}
+	if target.Step != "" || !slices.Equal(target.CompletedSteps, []string{"Inspect", "Destroy", "Save report"}) {
+		t.Fatalf("unexpected substeps: %+v", target)
+	}
 }

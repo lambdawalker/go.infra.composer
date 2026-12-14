@@ -47,11 +47,17 @@ type Observation struct {
 	ObservedAt time.Time `json:"observedAt"`
 	Reason     Reason    `json:"reason,omitempty"`
 }
+type Declaration struct {
+	Path string `json:"path"`
+	Line int    `json:"line"`
+}
+
 type Artifact struct {
 	OwnershipDomain      string `json:"ownershipDomain,omitempty"`
 	OwnershipEnvironment string `json:"ownershipEnvironment,omitempty"`
 	// OwnershipTagsRecorded indicates the three ownership tags occur in provider outputs.
 	OwnershipTagsRecorded bool           `json:"ownershipTagsRecorded,omitempty"`
+	Declaration           *Declaration   `json:"declaration,omitempty"`
 	Key                   string         `json:"key"`
 	Name                  string         `json:"name,omitempty"`
 	Type                  string         `json:"type,omitempty"`
@@ -63,6 +69,7 @@ type Artifact struct {
 	Parent                string         `json:"parent,omitempty"`
 	Component             bool           `json:"component,omitempty"`
 	Dependencies          []string       `json:"dependencies,omitempty"`
+	LogDestination        string         `json:"logDestination,omitempty"` // Logical key of a configured CloudWatch log group.
 	Priority              int            `json:"priority,omitempty"`
 	PlannedAction         string         `json:"plannedAction,omitempty"`
 	Observation           Observation    `json:"observation"`
@@ -77,12 +84,13 @@ type Metadata struct {
 	FinishedAt time.Time `json:"finishedAt"`
 }
 type Report struct {
-	SchemaVersion int        `json:"schemaVersion"`
-	Scope         Scope      `json:"scope"`
-	Metadata      Metadata   `json:"metadata"`
-	CacheLoaded   bool       `json:"cacheLoaded"`
-	Warnings      []string   `json:"warnings,omitempty"`
-	Artifacts     []Artifact `json:"artifacts"`
+	IssueLogs     map[string][]string `json:"issueLogs,omitempty"`
+	SchemaVersion int                 `json:"schemaVersion"`
+	Scope         Scope               `json:"scope"`
+	Metadata      Metadata            `json:"metadata"`
+	CacheLoaded   bool                `json:"cacheLoaded"`
+	Warnings      []string            `json:"warnings,omitempty"`
+	Artifacts     []Artifact          `json:"artifacts"`
 }
 
 // Normalize copies and deterministically sorts inventory, preserving evidence timestamps.
@@ -92,6 +100,7 @@ func Normalize(r Report) Report {
 	r.Artifacts = append([]Artifact(nil), r.Artifacts...)
 	r.Warnings = append([]string(nil), r.Warnings...)
 	seen := map[string]bool{}
+	byKey := make(map[string]Artifact, len(r.Artifacts))
 	out := r.Artifacts[:0]
 	for _, a := range r.Artifacts {
 		if a.Key == "" || seen[a.Key] {
@@ -116,6 +125,7 @@ func Normalize(r Report) Report {
 			a.Observation.Reason = Unchecked
 		}
 		out = append(out, a)
+		byKey[a.Key] = a
 	}
 	for i := range out {
 		a := &out[i]
@@ -125,7 +135,24 @@ func Normalize(r Report) Report {
 				dependencies[key] = struct{}{}
 			}
 		}
+		// Older reports placed root Lambdas under the role inferred from
+		// their configuration. Keep that relationship as a dependency.
+		if awsKind(a.Type) == "lambda:function" && a.Parent != "" && declaredParent(*a) == "" &&
+			awsKind(byKey[a.Parent].Type) == "iam:role" {
+			dependencies[a.Parent] = struct{}{}
+			a.Parent = ""
+		}
+		// A certificate and the endpoint using it can have the same hostname.
+		// Older state readers treated that match as an API Gateway parent.
+		if a.Type == "aws:acm/certificate:Certificate" && declaredParent(*a) == "" &&
+			awsKind(byKey[a.Parent].Type) == "apigatewayv2:domainname" {
+			a.Parent = ""
+		}
 		a.Dependencies = slices.Sorted(maps.Keys(dependencies))
+		group := byKey[a.LogDestination]
+		if !logWriter(*a) || group.Component || awsKind(group.Type) != "cloudwatch:loggroup" {
+			a.LogDestination = ""
+		}
 	}
 	r.Artifacts = out
 	sort.Slice(r.Artifacts, func(i, j int) bool {
@@ -177,6 +204,10 @@ type Node struct {
 
 // Hierarchy retains orphans and deterministically breaks cycles without losing nodes.
 func Hierarchy(artifacts []Artifact) []Node {
+	return displayHierarchy(artifacts, nil)
+}
+
+func displayHierarchy(artifacts []Artifact, attachments map[string]string) []Node {
 	as := Normalize(Report{Artifacts: artifacts}).Artifacts
 	by := map[string]Artifact{}
 	for _, a := range as {
@@ -184,8 +215,12 @@ func Hierarchy(artifacts []Artifact) []Node {
 	}
 	parents := map[string]string{}
 	for _, a := range as {
-		if _, ok := by[a.Parent]; ok && a.Parent != a.Key {
-			parents[a.Key] = a.Parent
+		parent := a.Parent
+		if attachment := attachments[a.Key]; attachment != "" {
+			parent = attachment
+		}
+		if _, ok := by[parent]; ok && parent != a.Key {
+			parents[a.Key] = parent
 		}
 	}
 	// Walk in sorted order; remove the first back edge encountered for stable cycle roots.

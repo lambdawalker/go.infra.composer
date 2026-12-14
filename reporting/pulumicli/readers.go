@@ -5,8 +5,13 @@ import (
 	"bufio"
 	"encoding/json"
 	"errors"
+	"fmt"
 	r "github.com/lambdawalker/go.infra.composer/reporting"
 	"io"
+	"io/fs"
+	"net/url"
+	"path"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -14,6 +19,10 @@ import (
 var ErrInvalidInput = errors.New("invalid Pulumi report input")
 
 type resource struct {
+	SourcePosition string `json:"sourcePosition"`
+	StackTrace     []struct {
+		SourcePosition string `json:"sourcePosition"`
+	} `json:"stackTrace"`
 	Custom  *bool                      `json:"custom"`
 	URN     string                     `json:"urn"`
 	ID      string                     `json:"id"`
@@ -42,7 +51,7 @@ func provider(typ string) string { return strings.Split(typ, ":")[0] }
 func inventoryResource(s resource) bool {
 	return s.URN != "" && s.Type != "" && !strings.HasPrefix(s.Type, "pulumi:")
 }
-func parentType(field, typ string) bool {
+func parentType(field, child, typ string) bool {
 	parts := strings.Split(strings.ToLower(typ), ":")
 	kind := parts[len(parts)-1]
 	switch field {
@@ -51,7 +60,10 @@ func parentType(field, typ string) bool {
 	case "apiId":
 		return kind == "api" || kind == "restapi"
 	case "role", "roleArn":
-		return kind == "role"
+		switch child {
+		case "aws:iam/rolePolicy:RolePolicy", "aws:iam/rolePolicyAttachment:RolePolicyAttachment":
+			return kind == "role"
+		}
 	case "function", "functionArn":
 		return kind == "function"
 	case "userPoolId", "userPoolArn":
@@ -61,7 +73,7 @@ func parentType(field, typ string) bool {
 	case "secretId", "secretArn":
 		return kind == "secret"
 	case "domainName":
-		return kind == "domainname" || kind == "domain"
+		return child != "aws:acm/certificate:Certificate" && (kind == "domainname" || kind == "domain")
 	}
 	return false
 }
@@ -69,22 +81,43 @@ func parentType(field, typ string) bool {
 // ReadState reads `pulumi stack export` JSON. State is recorded, never live evidence.
 // Only safe identity/relationship metadata and allowlisted recorded settings survive.
 func ReadState(rd io.Reader, at time.Time) ([]r.Artifact, error) {
+	return ReadStateWithProject(rd, at, "")
+}
+
+// ReadStateWithProject resolves recorded call sites relative to the repository.
+func ReadStateWithProject(rd io.Reader, at time.Time, projectDir string) ([]r.Artifact, error) {
 	var root struct {
-		Deployment struct {
+		Version    int `json:"version"`
+		Deployment *struct {
+			Manifest  *struct{}  `json:"manifest"`
 			Resources []resource `json:"resources"`
 		} `json:"deployment"`
 	}
 	d := json.NewDecoder(rd)
 	if e := d.Decode(&root); e != nil {
-		return nil, ErrInvalidInput
+		var field *json.UnmarshalTypeError
+		if errors.As(e, &field) {
+			return nil, fmt.Errorf("%w: unexpected JSON type for %s at byte %d", ErrInvalidInput, field.Field, field.Offset)
+		}
+		return nil, fmt.Errorf("%w: could not decode stack export JSON", ErrInvalidInput)
 	}
-	if root.Deployment.Resources == nil {
-		return nil, ErrInvalidInput
+	if root.Deployment == nil {
+		return nil, fmt.Errorf("%w: missing deployment object", ErrInvalidInput)
+	}
+	if root.Deployment.Resources == nil && !(root.Version == 3 && root.Deployment.Manifest != nil) {
+		return nil, fmt.Errorf("%w: missing resource list outside a version 3 deployment with a manifest", ErrInvalidInput)
 	}
 	as := safeArtifacts(root.Deployment.Resources, r.Observation{Status: r.Recorded, Source: "pulumi-state", ObservedAt: at})
 	i := 0
 	for _, s := range root.Deployment.Resources {
 		if inventoryResource(s) {
+			as[i].Declaration = declaration(s.SourcePosition, projectDir)
+			for _, frame := range s.StackTrace {
+				if as[i].Declaration != nil {
+					break
+				}
+				as[i].Declaration = declaration(frame.SourcePosition, projectDir)
+			}
 			as[i].Configuration = r.NewStateConfiguration(s.Type, s.Outputs, at)
 			i++
 		}
@@ -98,6 +131,7 @@ func safeArtifacts(resources []resource, observation r.Observation) []r.Artifact
 	var as []r.Artifact
 	ids := map[string][]resource{}
 	byURN := map[string]bool{}
+	logGroups := map[string]bool{}
 	for _, s := range resources {
 		if !inventoryResource(s) {
 			continue
@@ -108,7 +142,12 @@ func safeArtifacts(resources []resource, observation r.Observation) []r.Artifact
 		}
 		// ARN is an internal, allowlisted alias only; never copied into the report.
 		aliases := map[string]bool{}
-		for _, alias := range []string{s.ID, plain(s.Outputs, "arn")} {
+		keys := []string{s.ID, plain(s.Outputs, "arn")}
+		if s.Type == cloudWatchLogGroup {
+			logGroups[s.URN] = true
+			keys = append(keys, plain(s.Outputs, "name"), plain(s.Inputs, "name"))
+		}
+		for _, alias := range keys {
 			if alias != "" && !aliases[alias] {
 				ids[alias] = append(ids[alias], s)
 				aliases[alias] = true
@@ -121,6 +160,7 @@ func safeArtifacts(resources []resource, observation r.Observation) []r.Artifact
 		}
 		a := r.Artifact{Key: s.URN, Name: name(s.URN), Type: s.Type, Provider: provider(s.Type), ProviderID: s.ID, Parent: s.Parent, Component: s.Custom != nil && !*s.Custom, Observation: observation}
 		a.Dependencies = s.keys(s.URN, byURN)
+		a.LogDestination = loggingDestination(s, ids, logGroups)
 		var tags map[string]json.RawMessage
 		_ = json.Unmarshal(s.Outputs["tags"], &tags)
 		var allTags map[string]json.RawMessage
@@ -158,7 +198,7 @@ func safeArtifacts(resources []resource, observation r.Observation) []r.Artifact
 				var candidates []string
 				seen := map[string]bool{}
 				for _, p := range ids[id] {
-					if p.URN != a.Key && parentType(field, p.Type) && !seen[p.URN] {
+					if p.URN != a.Key && parentType(field, s.Type, p.Type) && !seen[p.URN] {
 						candidates = append(candidates, p.URN)
 						seen[p.URN] = true
 					}
@@ -221,13 +261,16 @@ type metadata struct {
 	Diffs        []string                `json:"diffs"`
 	DetailedDiff map[string]propertyDiff `json:"detailedDiff"`
 }
+type resourceEvent struct {
+	Metadata metadata `json:"metadata"`
+}
+
 type event struct {
 	Pre *struct {
 		Metadata metadata `json:"metadata"`
 	} `json:"resourcePreEvent"`
-	Outputs *struct {
-		Metadata metadata `json:"metadata"`
-	} `json:"resourceOutputsEvent"`
+	Outputs       *resourceEvent `json:"resOutputsEvent"`
+	LegacyOutputs *resourceEvent `json:"resourceOutputsEvent"`
 }
 
 func events(rd io.Reader, visit func(event)) error {
@@ -240,6 +283,9 @@ func events(rd io.Reader, visit func(event)) error {
 		var e event
 		if json.Unmarshal(s.Bytes(), &e) != nil {
 			return ErrInvalidInput
+		}
+		if e.Outputs == nil {
+			e.Outputs = e.LegacyOutputs
 		}
 		visit(e)
 	}
@@ -359,6 +405,9 @@ func ApplyPreview(as []r.Artifact, rd io.Reader) ([]r.Artifact, error) {
 		if i, ok := index[a.Key]; ok {
 			out[i].PlannedAction = action
 			out[i].Component = a.Component
+			if source := resources[resourceIndex[a.Key]]; a.LogDestination != "" || hasLoggingProperty(source) {
+				out[i].LogDestination = a.LogDestination
+			}
 			if source := resources[resourceIndex[a.Key]]; stateParents[a.Key] || source.Parent != "" || a.Parent != "" {
 				out[i].Parent = a.Parent
 			}
@@ -417,4 +466,21 @@ func ReadRefresh(rd io.Reader, as []r.Artifact, at time.Time) ([]r.Artifact, err
 		out[i].Observation = r.Observation{Status: status, Source: "pulumi-refresh", ObservedAt: at, Reason: reason}
 	})
 	return out, e
+}
+
+func declaration(position, projectDir string) *r.Declaration {
+	if projectDir == "" || !fs.ValidPath(projectDir) {
+		return nil
+	}
+	u, err := url.Parse(position)
+	if err != nil || u.Scheme != "project" || u.Host != "" || u.User != nil || u.RawQuery != "" || !strings.HasPrefix(u.Path, "/") {
+		return nil
+	}
+	file := path.Join(projectDir, strings.TrimPrefix(u.Path, "/"))
+	lineText, _, _ := strings.Cut(u.Fragment, ",")
+	line, err := strconv.Atoi(lineText)
+	if err != nil || line < 1 || !fs.ValidPath(file) || file == "." || strings.ContainsAny(file, "\\:\r\n") {
+		return nil
+	}
+	return &r.Declaration{Path: file, Line: line}
 }

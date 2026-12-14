@@ -9,7 +9,8 @@ import (
 
 func (cli deployCLI) browserDeploymentDirectories(root, requestedProject, environment string) []wizardweb.DeploymentDirectory {
 	local := filepath.Join(root, ".deploy")
-	reports := filepath.Join(local, "reports")
+	data := cli.browserDataPath(root, requestedProject)
+	reports := filepath.Join(data, "reports")
 	validEnvironment := cli.spec.validEnvironment(environment)
 	if validEnvironment {
 		reports = filepath.Join(reports, environment)
@@ -19,20 +20,26 @@ func (cli deployCLI) browserDeploymentDirectories(root, requestedProject, enviro
 	}
 	if home, err := os.UserHomeDir(); err == nil {
 		composerDir := filepath.Join(home, ".infra-composer")
-		if project := registeredProject(root, composerDir, requestedProject); project != "" {
+		if project := cli.spec.registeredProject(root, composerDir, requestedProject); project != "" {
 			projectDir := filepath.Join(composerDir, project)
 			directories = append(directories, wizardweb.DeploymentDirectory{
 				ID: "project", Label: "Saved project records", Path: projectDir, Description: "Infra Composer records for this project and its environments.",
 			})
+			if cli.spec.DeploymentRegistry && cli.spec.DiscoveryStack != nil {
+				directories = append(directories, wizardweb.DeploymentDirectory{
+					ID: "shared", Label: "Saved shared index records", Path: filepath.Join(projectDir, "shared"),
+					Description: "Shared index backend, stack configuration, outputs, and encrypted vault.",
+				})
+			}
 			if validEnvironment {
 				directories = append(directories, wizardweb.DeploymentDirectory{
 					ID: "environment", Label: "Saved environment records", Path: filepath.Join(projectDir, "environments", environment),
-					Description: "AWS target and S3 backend, stack records, outputs, and discovery settings.",
+					Description: "AWS target, stack records, outputs, and discovery settings.",
 				})
 			}
 		}
 	}
-	if validEnvironment {
+	if validEnvironment && !cli.spec.DeploymentRegistry {
 		directories = append(directories, wizardweb.DeploymentDirectory{
 			ID: "vault", Label: "Local environment files", Path: filepath.Join(local, "environments", environment),
 			Description: "Mirrored environment settings and encrypted vault files.",

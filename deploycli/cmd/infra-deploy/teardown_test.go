@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"reflect"
 	"testing"
@@ -43,8 +44,13 @@ func TestStackTeardownUnprotectsManagedResourcesBeforeDestroy(t *testing.T) {
 		got = append(got, args)
 		return nil
 	}
-	if err := plan.destroy("test-dev", run); err != nil {
+	var steps []string
+	ctx := context.WithValue(t.Context(), teardownProgressKey{}, func(_ float64, step string) { steps = append(steps, step) })
+	if err := plan.destroy(ctx, "test-dev", run); err != nil {
 		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(steps, []string{"Cleared protection on 1 of 2 resources", "Cleared protection on 2 of 2 resources", "Destroying Pulumi resources"}) {
+		t.Fatalf("unexpected teardown milestones: %v", steps)
 	}
 	want := [][]string{
 		{"state", "unprotect", table, "--stack", "test-dev", "--yes", "--non-interactive"},
@@ -73,7 +79,7 @@ func TestStackTeardownFailsClosed(t *testing.T) {
 		t.Fatal(err)
 	}
 	preparationError := errors.New("failed to unprotect")
-	if err := plan.destroy("shared", func(args ...string) error {
+	if err := plan.destroy(t.Context(), "shared", func(args ...string) error {
 		if args[0] != "state" {
 			t.Fatalf("unexpected command after failed unprotect: %v", args)
 		}
@@ -89,7 +95,7 @@ func TestStackTeardownCanRetryAfterDestroy(t *testing.T) {
 		t.Fatalf("empty stack plan=%+v, err=%v", plan, err)
 	}
 	calls := 0
-	if err := plan.destroy("shared", func(args ...string) error {
+	if err := plan.destroy(t.Context(), "shared", func(args ...string) error {
 		calls++
 		if args[0] != "destroy" {
 			t.Fatalf("unexpected command for empty stack: %v", args)

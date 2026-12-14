@@ -80,7 +80,7 @@ func TestStateAllowlistAndParentInference(t *testing.T) {
 func TestRefreshRequiresExactCompletedIdentity(t *testing.T) {
 	at := time.Now()
 	as := []r.Artifact{{Key: "parent", ProviderID: "p"}, {Key: "child", ProviderID: "c"}, {Key: "replacement", ProviderID: "new"}, {Key: "gone", ProviderID: "g"}}
-	events := `{"resourceOutputsEvent":{"metadata":{"urn":"parent","op":"same","old":{"id":"p"},"new":{"id":"p"}}}}
+	events := `{"resOutputsEvent":{"metadata":{"urn":"parent","op":"same","old":{"id":"p"},"new":{"id":"p"}}}}
 {"resourceOutputsEvent":{"metadata":{"urn":"replacement","op":"same","old":{"id":"old"},"new":{"id":"old"}}}}
 {"resourceOutputsEvent":{"metadata":{"urn":"gone","op":"delete","old":{"id":"g"}}}}
 {"diagnosticEvent":{"message":"secret-marker"}}
@@ -279,4 +279,35 @@ func TestComponentHierarchyFromStatePreviewAndPlan(t *testing.T) {
 	check(ReadState(strings.NewReader(state), time.Now()))
 	check(ApplyPreview(legacy, strings.NewReader(events)))
 	check(ApplyPlanDependencies(legacy, strings.NewReader(plan)))
+}
+
+func TestHostnameMatchDoesNotParentCertificateUnderEndpoint(t *testing.T) {
+	const cert = "urn:pulumi:shared::index::aws:acm/certificate:Certificate::cert"
+	const domain = "urn:pulumi:shared::index::aws:apigatewayv2/domainName:DomainName::domain"
+	state := `{"deployment":{"resources":[{"urn":"` + cert + `","type":"aws:acm/certificate:Certificate","outputs":{"domainName":"index.example.test"}},{"urn":"` + domain + `","type":"aws:apigatewayv2/domainName:DomainName","id":"index.example.test"}]}}`
+	items, err := ReadState(strings.NewReader(state), time.Now())
+	if err != nil || items[0].Parent != "" {
+		t.Fatalf("hostname became certificate parent: %v, %v", items, err)
+	}
+	items[0].Parent = domain
+	for _, a := range r.Normalize(r.Report{Artifacts: items}).Artifacts {
+		if a.Key == cert && a.Parent != "" {
+			t.Fatalf("stale parent in saved report: %s", a.Parent)
+		}
+	}
+}
+
+func TestEmptyCheckpointAfterTeardown(t *testing.T) {
+	for _, input := range []string{`{"version":3,"deployment":{"manifest":{"version":"v3"}}}`, `{"version":3,"deployment":{"manifest":{},"resources":null}}`, `{"deployment":{"resources":[]}}`} {
+		got, err := ReadState(strings.NewReader(input), time.Time{})
+		if err != nil || len(got) != 0 {
+			t.Fatalf("empty checkpoint: %v, %v", got, err)
+		}
+	}
+	for _, input := range []string{`{}`, `{"version":3,"deployment":{}}`, `{"version":3,"deployment":{"manifest":{},"resources":"private-value"}}`} {
+		_, err := ReadState(strings.NewReader(input), time.Time{})
+		if !errors.Is(err, ErrInvalidInput) || strings.Contains(err.Error(), "private-value") {
+			t.Fatalf("expected safe parse error, got %v", err)
+		}
+	}
 }

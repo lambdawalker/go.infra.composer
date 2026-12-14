@@ -621,3 +621,57 @@ func TestFormPasswordNeverAppearsInStateOrDiagnostics(t *testing.T) {
 		}
 	})
 }
+
+func TestStopReadinessOnlyCancelsCurrentCheck(t *testing.T) {
+	s := newSession("test", func() {})
+	parent := t.Context()
+	probe, update, finish := s.BeginReadiness(parent, "https://example.test/health", "GET", 200)
+	update(41, "HTTP 503")
+	check := s.snapshot().Readiness
+	if check.Attempt != 41 || check.Observation != "HTTP 503" || s.stopReadiness(check.ID+1) || !s.stopReadiness(check.ID) {
+		t.Fatal(check)
+	}
+	if probe.Err() == nil || parent.Err() != nil || finish() == nil || s.snapshot().Readiness != nil || s.stopReadiness(check.ID) {
+		t.Fatal("incorrect stop scope")
+	}
+}
+
+func TestDeletionConsoleBelongsToTheConfirmedRun(t *testing.T) {
+	s := newSession("wizard", func() {})
+	s.Note("before confirmation")
+	r := DeletionReport{ID: 1}
+	s.SetDeletionReport(r)
+	s.ProcessLine("removing resource")
+	s.SetDeletionReport(r)
+	s.Note("resource removed")
+	r.Finished = true
+	s.SetDeletionReport(r)
+	s.Note("another action")
+	got := s.snapshot().Deletion.Output
+	if len(got) != 2 || got[0] != "removing resource" || got[1] != "resource removed" {
+		t.Fatal(got)
+	}
+	s.SetDeletionReport(DeletionReport{ID: 2})
+	if len(s.snapshot().Deletion.Output) != 0 {
+		t.Fatal("previous output leaked into next teardown")
+	}
+}
+
+func TestAppliedDeploymentWithUnconfirmedReadiness(t *testing.T) {
+	check := &VerificationError{Check: "GET https://example.test/health · expected HTTP 200", Cause: errors.New("readiness check stopped by user")}
+	for _, tc := range []struct {
+		err    error
+		status string
+	}{
+		{errors.Join(check, nil), "complete"},
+		{errors.Join(check, errors.New("report save failed")), "failed"},
+	} {
+		session := newSession("test wizard", func() {})
+		session.Action("deploy")
+		session.finish(tc.err)
+		got := session.snapshot()
+		if got.Status != tc.status || strings.Contains(got.PendingVerification, check.Check) != (tc.status == "complete") {
+			t.Fatalf("unexpected result: %s %q", got.Status, got.PendingVerification)
+		}
+	}
+}

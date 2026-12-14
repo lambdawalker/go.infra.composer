@@ -6,6 +6,8 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+
+	"github.com/lambdawalker/go.infra.composer/reporting"
 )
 
 func TestActionsNeverEscalateAndApplySavedPlan(t *testing.T) {
@@ -87,6 +89,23 @@ func TestActionsNeverEscalateAndApplySavedPlan(t *testing.T) {
 					}
 					os.Args = append(os.Args, "--discovery-index", "https://index.example.invalid/v1/environments")
 				}
+				recoverBucket := name == "ocr" && tc.previewFail
+				private := filepath.Join(home, ".infra-composer", "test", "environments", "dev")
+				var bucket string
+				if recoverBucket {
+					if err := privateDirectory(private); err != nil {
+						t.Fatal(err)
+					}
+					bucket, e = bootstrapBucket(t.Context(), private, "123456789012", "us-east-2", "fixture-state")
+					if e != nil {
+						t.Fatal(e)
+					}
+					for i, arg := range os.Args {
+						if arg == "--backend" {
+							os.Args[i+1] = "s3://" + bucket + "/prefix"
+						}
+					}
+				}
 				e = cli.run()
 				if (e != nil) != tc.wantError {
 					t.Fatal(e)
@@ -111,6 +130,46 @@ func TestActionsNeverEscalateAndApplySavedPlan(t *testing.T) {
 				if tc.wantError {
 					if _, e = os.Stat(filepath.Join(home, ".infra-composer", "test", "environments", "dev", "applied.json")); !os.IsNotExist(e) {
 						t.Fatal("failed attempt recorded apply success")
+					}
+				}
+				if recoverBucket {
+					_, local, _, err := cli.projectPaths(t.Context(), root, "test", true)
+					if err != nil {
+						t.Fatal(err)
+					}
+					markers, err := filepath.Glob(filepath.Join(local, "reports", "dev", "*", applyStatusFile))
+					if err != nil || len(markers) != 1 {
+						t.Fatal(markers, err)
+					}
+					status, err := os.ReadFile(markers[0])
+					if err != nil || string(status) != "not-started" {
+						t.Fatal(string(status), err)
+					}
+					var report reporting.Report
+					if err := readDeploymentJSON(filepath.Join(filepath.Dir(markers[0]), "artifacts.json"), &report); err != nil {
+						t.Fatal(err)
+					}
+					found := false
+					for _, artifact := range report.Artifacts {
+						if artifact.Type == "aws:s3/stateBucket" && artifact.ProviderID == bucket {
+							found = true
+						}
+					}
+					if !found || report.Metadata.Outcome != "failed" || len(report.IssueLogs["preview_failed"]) == 0 {
+						t.Fatalf("missing bootstrap or preview evidence: %+v", report)
+					}
+					t.Setenv("MOCK_PREVIEW_FAIL", "")
+					reused, err := bootstrapBucket(t.Context(), private, "123456789012", "us-east-2", "fixture-state")
+					if err != nil || reused != bucket {
+						t.Fatal(reused, err)
+					}
+					os.Args = append(os.Args, "--action", "preview")
+					if err := cli.run(); err != nil {
+						t.Fatal(err)
+					}
+					commands, err := os.ReadFile(log)
+					if err != nil || strings.Count(string(commands), `["aws", "s3api", "create-bucket"`) != 1 || strings.Contains(string(commands), `["pulumi", "up",`) {
+						t.Fatal(string(commands), err)
 					}
 				}
 			})

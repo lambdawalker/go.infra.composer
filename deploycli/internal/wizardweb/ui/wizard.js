@@ -15,6 +15,7 @@ themeControl.value = savedTheme === "light" || savedTheme === "dark" ? savedThem
 
 function applyTheme() {
   const theme = themeControl.value;
+  themeControl.title = "Color theme · " + themeControl.selectedOptions[0].title;
   if (theme === "system") {
     delete document.documentElement.dataset.theme;
     sessionStorage.removeItem(themeKey);
@@ -50,13 +51,14 @@ let lastActivityReport = -Infinity;
 const footer = get("action-bar");
 const promptActions = get("prompt-actions");
 const stopControl = get("stop");
-get("teardown-close").addEventListener("click", () => stopControl.click());
 
 const actions = {
   setup: "Setup", build: "Build", preview: "Preview", deploy: "Deploy", status: "Status",
   report: "Artifact report", drift: "Drift check", "github-setup": "GitHub setup", destroy: "Remove environment",
-  "destroy-all": "Remove all environments", "github-teardown": "Remove GitHub configuration",
+  "destroy-all": "Tear down all environments", "github-teardown": "Remove GitHub configuration",
   "clean-cache": "Clear build cache",
+  "deploy-index": "Deploy shared index", "register-index": "Register shared index", "preview-index": "Preview shared index",
+  "status-index": "Check shared index", "report-index": "Shared index report", "destroy-index": "Remove shared index",
 };
 const statuses = {
   running: "In progress", stopping: "Stopping", cancelled: "Stopped",
@@ -87,6 +89,27 @@ async function post(path, payload = null, signal) {
   });
 }
 
+// Wizard ports change between launches. Keep layout choices with the repository preferences.
+function layoutPreferences(scope, key) {
+  const url = "/api/topology-preferences?project=" + encodeURIComponent("layout:" + scope);
+  let writes = Promise.resolve();
+  return {
+    async read() {
+      try {
+        const response = await fetch(url, {headers:authHeaders});
+        if (!response.ok) throw new Error();
+        return (await response.json())[key];
+      } catch { showConnection("Could not load layout preferences."); }
+    },
+    save(value) {
+      writes = writes.then(async () => {
+        const response = await post(url, {key, value});
+        if (!response.ok) throw new Error();
+      }).catch(() => showConnection("Could not save layout preferences."));
+    }
+  };
+}
+
 function reportActivity() {
   if (closed || vaultLocked || document.hidden) return;
   lastActivityReport = performance.now();
@@ -107,6 +130,14 @@ function noteActivity(event) {
   }, delay);
 }
 
+function revealVaultPassphrase(visible) {
+  get("vault-unlock-input").type = visible ? "text" : "password";
+  const control = get("vault-visibility");
+  control.setAttribute("aria-label", visible ? "Hide passphrase" : "Show passphrase");
+  control.setAttribute("aria-pressed", String(visible));
+}
+get("vault-visibility").onclick = () => revealVaultPassphrase(get("vault-unlock-input").type === "password");
+
 function renderVaultLock(locked) {
   if (vaultLocked === locked) return;
   vaultLocked = locked;
@@ -121,8 +152,10 @@ function renderVaultLock(locked) {
   wizard.hidden = locked;
   footer.hidden = locked;
   input.value = "";
+  revealVaultPassphrase(false);
   get("vault-unlock-error").hidden = true;
   if (locked) {
+    if (get("manual-confirm").open) get("manual-confirm").close("cancel");
     resetCountdown();
     window.renderEnvironmentMenu?.(null);
     renderDeploymentDirectories({});
@@ -146,6 +179,7 @@ get("vault-unlock-form").addEventListener("submit", async event => {
   const submit = get("vault-unlock-button");
   const error = get("vault-unlock-error");
   const passphrase = field.value;
+  revealVaultPassphrase(false);
   field.value = "";
   submit.disabled = true;
   error.hidden = true;
@@ -171,6 +205,7 @@ function resetCountdown() {
   clearInterval(countdownTick);
   countdownTick = undefined;
   const submit = get("wizard-continue");
+  delete get("settings-continue-top").dataset.countdown;
   if (submit) delete submit.dataset.countdown;
   get("countdown").append(get("pause-countdown"));
   get("countdown").hidden = true;
@@ -182,6 +217,7 @@ function pauseCountdown() {
   clearInterval(countdownTick);
   countdownTick = undefined;
   const pause = get("pause-countdown");
+  delete get("settings-continue-top").dataset.countdown;
   const wasFocused = document.activeElement === pause;
   const submit = get("wizard-continue");
   if (submit) delete submit.dataset.countdown;
@@ -193,30 +229,35 @@ function pauseCountdown() {
 
 function startCountdown(prompt) {
   const submit = get("wizard-continue");
-  if (!submit || !prompt.countdownSeconds || document.hidden) return;
+  if (!submit || !prompt.countdownSeconds) return;
   const pause = get("pause-countdown");
-  let remaining = prompt.countdownSeconds;
+  const deadline = Date.now() + prompt.countdownSeconds * 1000;
   const label = prompt.kind === "confirm" ? submit.textContent + " in" :
     "Using defaults in";
-  const update = () => {
+  const update = remaining => {
     get("countdown-text").textContent = label + " " + remaining + "s";
     submit.dataset.countdown = remaining + "s";
+    if (prompt.kind === "form") get("settings-continue-top").dataset.countdown = submit.dataset.countdown;
   };
-  update();
+  update(prompt.countdownSeconds);
   get("countdown").hidden = false;
   submit.before(pause);
   countdownTick = setInterval(() => {
-    if (document.hidden || !submit.isConnected || current?.prompt?.id !== prompt.id) {
+    if (!submit.isConnected || current?.prompt?.id !== prompt.id) {
       pauseCountdown();
       return;
     }
-    remaining--;
-    if (remaining === 0) {
+    const remaining = Math.ceil((deadline - Date.now()) / 1000);
+    if (remaining <= 0) {
       resetCountdown();
-      submit.click();
+      if (prompt.kind === "confirm") {
+        answer(prompt, prompt.default);
+      } else {
+        submit.click();
+      }
       return;
     }
-    update();
+    update(remaining);
   }, 1000);
 }
 
@@ -225,7 +266,7 @@ function pauseOnInteraction(event) {
   // Keep controls in place while the user is activating one. Pausing on
   // pointerdown would move buttons before the browser can dispatch the click.
   const control = event.target.closest?.("button, a");
-  if (control && (footer.contains(control) || control.closest("#dialog-actions"))) return;
+  if (control && (footer.contains(control) || control.closest("#dialog-actions, .local-actions"))) return;
   if (event.type === "keydown" && event.key === "Enter" && event.target.form?.id === "wizard-form") return;
   pauseCountdown();
 }
@@ -238,8 +279,7 @@ for (const event of ["keydown", "pointerdown", "pointermove", "input", "wheel"])
   document.addEventListener(event, noteActivity, {capture: true, passive: true});
 }
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden) pauseCountdown();
-  else refresh().catch(() => {});
+  if (!document.hidden) refresh().catch(() => {});
 });
 new ResizeObserver(() => {
   document.documentElement.style.setProperty("--action-bar-size", footer.offsetHeight + "px");
@@ -274,7 +314,7 @@ async function answer(prompt, value, action) {
       const field = get("teardown-target");
       get("wizard-continue").disabled = field.value !== prompt.teardown.type;
     }
-    updateActionTarget(current);
+
   }
 }
 
@@ -437,14 +477,26 @@ function renderPassphrasePair(container, prompt) {
 
 function renderTeardown(container, prompt) {
   const review = prompt.teardown;
-  const target = node("section", "", "teardown-target");
-  const icon = node("span", "◇", "teardown-target-icon");
+  const cancel = button("Cancel", "outline");
+  cancel.addEventListener("click", () => stopControl.click());
+  promptActions.append(cancel);
+  const scopeText = {project:"all deployed environments and the shared discovery index for this project",
+    environment:"the stack-managed resources for this environment", index:"the shared discovery index resources"};
+  const warning = node("div", "", "teardown-warning");
+  const icon = node("span", "⚠");
   icon.setAttribute("aria-hidden", "true");
-  target.append(icon, node("p", review.name, "teardown-target-name"));
+  warning.append(icon, node("span", "This permanently removes " + scopeText[review.scope] + ". This action cannot be undone."));
   const targets = node("ul", "", "teardown-target-list");
-  for (const name of review.targets) targets.append(node("li", name));
-  target.append(targets);
-  container.append(target);
+  for (const name of review.targets) {
+    const parts = name.split(" · ");
+    const shared = review.scope === "index" || (review.scope === "project" && parts[0] === "Shared index");
+    const row = node("li");
+    const title = shared ? "Shared index" : "Environment · " + (review.scope === "project" ? parts[0] : current.environment);
+    const symbol = outlineIcon(shared ? "M12 3l8 5-8 5-8-5z M4 12l8 5 8-5 M4 16l8 5 8-5" : "M3 4h18v6H3z M3 14h18v6H3z");
+    row.append(symbol, node("span", title), node("code", review.scope === "project" ? parts.slice(1).join(" · ") : name));
+    targets.append(row);
+  }
+  container.append(warning, targets);
 
   if (review.step === 2) {
     const warning = node("section", "", "teardown-effects");
@@ -466,17 +518,37 @@ function renderTeardown(container, prompt) {
   const form = node("form", "", "teardown-form");
   const label = node("label", "Type ");
   label.htmlFor = "teardown-target";
-  label.append(node("strong", review.type), document.createTextNode(" to confirm."));
+  label.className = "sr-only";
+  label.textContent = "Type " + review.type + " to confirm";
   const field = node("input");
   field.id = "teardown-target";
+  field.placeholder = review.type;
   field.type = "text";
   field.required = true;
   field.autocomplete = "off";
   field.spellcheck = false;
-  form.append(label, field);
+  const instruction = node("div", "", "teardown-instruction");
+  const copy = button("", "outline teardown-copy");
+  copy.append(node("code", review.type), outlineIcon("M8 3h12v15H8z M5 6H4v15h12v-1"));
+  copy.title = "Copy required confirmation name";
+  copy.setAttribute("aria-label", "Copy required confirmation name: " + review.type);
+  const feedback = node("span");
+  feedback.setAttribute("role", "status");
+  copy.onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(review.type);
+      feedback.textContent = "";
+      field.focus();
+    } catch {
+      feedback.textContent = "Copy unavailable. Select the name to copy it manually.";
+    }
+  };
+  instruction.append(label, document.createTextNode("Type "), copy, document.createTextNode(" to confirm"), feedback);
+  form.append(instruction, field);
   addSubmit(form, review.final);
   const submit = get("wizard-continue");
   submit.classList.add("teardown-submit");
+  submit.prepend(outlineIcon("M3 6h18 M9 6V3h6v3 M6 6l1 15h10l1-15 M10 10v7 M14 10v7"));
   submit.disabled = true;
   field.addEventListener("input", () => { submit.disabled = field.value !== review.type; });
   form.addEventListener("submit", event => {
@@ -486,46 +558,99 @@ function renderTeardown(container, prompt) {
   container.append(form);
 }
 
+const projectActions = new Set(["configure-domain", "deploy-index", "register-index", "preview-index", "status-index", "report-index", "destroy-index"]);
+
+function deploymentTarget(view, action = view.action) {
+  if (action === "configure-domain" || action === "destroy-all") return "All environments";
+  if (view.indexSelected || projectActions.has(action)) return "Shared index";
+  return view.environment || "No environment selected";
+}
+
+function confirmTarget(target, title, detail, seconds = 0, applicable = () => true) {
+  pauseCountdown();
+  const dialog = get("manual-confirm");
+  get("manual-confirm-target").textContent = target;
+  get("manual-confirm-title").textContent = title;
+  get("manual-confirm-detail").textContent = detail;
+  dialog.returnValue = "";
+  return new Promise(resolve => {
+    const confirm = dialog.querySelector('[value="confirm"]');
+    let timer;
+    if (seconds) {
+      const deadline = Date.now() + seconds * 1000;
+      confirm.textContent = "Confirm (" + seconds + "s)";
+      timer = setInterval(() => {
+        if (!dialog.open) return;
+        if (!applicable()) { dialog.close("cancel"); return; }
+        const remaining = Math.ceil((deadline - Date.now()) / 1000);
+        if (remaining <= 0) dialog.close("confirm");
+        else confirm.textContent = "Confirm (" + remaining + "s)";
+      }, 200);
+    }
+    dialog.addEventListener("close", () => {
+      clearInterval(timer);
+      confirm.textContent = "Confirm";
+      resolve(dialog.returnValue === "confirm" && applicable());
+    }, {once:true});
+    dialog.showModal();
+  });
+}
+
+function actionTitle(view, option) {
+  const title = node("span", option.label, "action-title");
+  title.append(node("strong", deploymentTarget(view, option.value), "action-environment"));
+  return title;
+}
+
 function renderActions(container, prompt) {
   const form = node("form", "", "wide-form");
+  if (current.sharedIndex && !current.sharedIndex.ready) {
+    const notice = node("div", "", "index-prerequisite");
+    notice.append(node("p", current.sharedIndex.message || "Deploy the shared index before deploying an environment."));
+    if (!current.indexSelected) {
+      const open = button("Open Shared index", "outline");
+      open.addEventListener("click", async () => {
+        try {
+          const response = await post("/api/environment", {id: prompt.id, mode: "index", name: ""});
+          if (!response.ok) throw new Error("Couldn’t open the shared index.");
+          await refresh();
+        } catch (error) { showConnection(error.message); }
+      });
+      notice.append(open);
+    }
+    form.append(notice);
+  }
   const grid = node("fieldset", "", "action-grid");
   grid.append(node("legend", prompt.label, "sr-only"));
   prompt.options.forEach((option, index) => {
-    const card = node("label", "", "action-card");
-    const radio = node("input");
-    const title = node("span", option.label, "action-title");
+    const card = node("button", "", "action-card");
+    card.type = "button";
+    const title = actionTitle(current, option);
     const description = node("span", option.description, "action-description");
     title.id = "action-title-" + index;
     description.id = "action-description-" + index;
-    radio.type = "radio";
-    radio.name = "action";
-    radio.value = option.value;
-    radio.required = true;
-    radio.setAttribute("aria-labelledby", title.id);
-    radio.setAttribute("aria-describedby", description.id);
-    card.append(radio, title, description);
+    card.setAttribute("aria-labelledby", title.id);
+    card.setAttribute("aria-describedby", description.id);
+    card.addEventListener("click", async () => {
+      const target = deploymentTarget(current, option.value);
+      const applicable = () => current?.prompt?.id === prompt.id && !vaultLocked &&
+        !closed && deploymentTarget(current, option.value) === target;
+      const needsTarget = !current.environment && !projectActions.has(option.value);
+      targetHint.hidden = !needsTarget;
+      if (needsTarget || get("manual-confirm").open) return;
+      if (await confirmTarget(target, "Start " + option.label + "?", option.description, 20, applicable)) {
+        await answer(prompt, option.value);
+      }
+    });
+    card.append(title, description);
     grid.append(card);
   });
   const targetHint = node("p", "Use the main menu to create or open an environment first.", "standby-note");
   targetHint.id = "action-target-hint";
+  targetHint.hidden = true;
   form.append(targetHint, grid);
-  addSubmit(form);
-  form.addEventListener("change", () => updateActionTarget(current));
-  form.addEventListener("submit", (event) => {
-    event.preventDefault();
-    const action = new FormData(form).get("action");
-    if (current.environment && action) answer(prompt, action);
-  });
+  form.addEventListener("submit", event => event.preventDefault());
   container.append(form);
-}
-
-function updateActionTarget(view) {
-  if (view?.prompt?.kind !== "actions") return;
-  const submit = get("wizard-continue");
-  if (!submit) return;
-  const needsTarget = !view.environment;
-  submit.disabled = needsTarget || !submit.form?.querySelector('input[name="action"]:checked') || answeringPrompt === view.prompt.id;
-  get("action-target-hint").hidden = !needsTarget;
 }
 
 function settingsLabel(field, id) {
@@ -543,6 +668,7 @@ function renderSettings(container, prompt) {
   const groups = new Map();
   const previews = new Map();
   const feedback = new Map();
+  const conditions = [];
   prompt.fields.forEach((field, index) => {
     if (!groups.has(field.group)) {
       const group = node("fieldset", "", "settings-group");
@@ -624,7 +750,20 @@ function renderSettings(container, prompt) {
       row.append(action);
     }
     groups.get(field.group).append(row);
+    if (field.whenField) conditions.push({row, field});
   });
+  const updateConditions = () => {
+    for (const {row, field} of conditions) {
+      row.hidden = form.elements.namedItem(field.whenField)?.value !== field.whenValue;
+    }
+    for (const group of groups.values()) {
+      group.hidden = [...group.querySelectorAll(".settings-field")].every(row => row.hidden);
+    }
+  };
+  if (conditions.length) {
+    form.addEventListener("change", updateConditions);
+    updateConditions();
+  }
   const hasErrors = prompt.fields.some((field) => field.error);
   if (hasErrors) {
     const warning = node("p", "Check the highlighted fields and continue.", "problem");
@@ -676,27 +815,68 @@ function renderSettings(container, prompt) {
   if (hasErrors) form.querySelector('[aria-invalid="true"]')?.focus();
 }
 
-const deploymentFolders = get("deployment-directories");
+const settingsTop = get("settings-controls-top");
+const settingsBottom = get("settings-controls-bottom");
+get("settings-continue-top").onclick = () => get("wizard-continue")?.click();
+get("settings-stop-top").onclick = () => stopControl.click();
+new IntersectionObserver(([entry]) => {
+  settingsTop.hidden = settingsBottom.hidden || !entry.rootBounds ||
+    entry.boundingClientRect.bottom <= entry.rootBounds.bottom;
+}, {root:get("inputs-panel"), threshold:[0, 1]}).observe(settingsBottom);
+
 let deploymentFoldersKey = "";
-deploymentFolders.addEventListener("toggle", () => {
-  if (deploymentFolders.open) pauseCountdown();
-});
+
+function outlineIcon(pathData) {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("aria-hidden", "true");
+  const path = document.createElementNS(ns, "path");
+  path.setAttribute("d", pathData);
+  svg.append(path);
+  return svg;
+}
 
 function renderDeploymentDirectories(view) {
   const directories = view.deploymentDirectories || [];
   const environment = view.environment || "";
-  const key = JSON.stringify([environment, directories]);
+  const target = view.indexSelected ? "Shared index" : environment;
+  const key = JSON.stringify([environment, target, directories]);
   if (key === deploymentFoldersKey) return;
   deploymentFoldersKey = key;
-  deploymentFolders.hidden = directories.length === 0;
+  get("folders-target").textContent = target ? "the " + target + " deployment target" : "this deployment target";
+  get("folders-count").textContent = directories.length + (directories.length === 1 ? " location" : " locations");
+  get("folders-empty").hidden = directories.length > 0;
   const status = get("deployment-directory-status");
   status.hidden = true;
   status.textContent = "";
   get("deployment-directory-list").replaceChildren(...directories.map(directory => {
     const row = node("li");
     const info = node("div");
-    info.append(node("strong", directory.label), node("code", directory.path), node("small", directory.description));
+    const title = node("strong", directory.label);
+    title.prepend(outlineIcon("M3 6h7l2 2h9v11H3z"));
+    const path = node("code", directory.path);
+    info.append(title, node("small", directory.description), path);
+    const tools = node("div", "", "directory-actions");
+    const copy = button("", "outline small");
+    copy.title = "Copy path";
+    copy.setAttribute("aria-label", "Copy path for " + directory.label);
+    copy.append(outlineIcon("M8 3h12v15H8z M5 6H4v15h12v-1"));
+    copy.onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(directory.path);
+      } catch {
+        const range = document.createRange();
+        range.selectNodeContents(path);
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        status.textContent = "Path selected. Press Ctrl+C or Command+C to copy.";
+        status.hidden = false;
+      }
+    };
     const open = button("Open folder", "outline small");
+    open.prepend(outlineIcon("M3 18V5h7l2 2h8v3 M3 18l3-8h16l-3 8z"));
     open.setAttribute("aria-label", "Open " + directory.label);
     open.addEventListener("click", async () => {
       pauseCountdown();
@@ -717,7 +897,8 @@ function renderDeploymentDirectories(view) {
         open.disabled = false;
       }
     });
-    row.append(info, open);
+    tools.append(copy, open);
+    row.append(info, tools);
     return row;
   }));
 }
@@ -737,7 +918,7 @@ function renderStandbyWorkspace(view) {
 
   if (!editing) {
     const fields = view.settingsFields || [];
-    const key = JSON.stringify(fields);
+    const key = JSON.stringify([view.indexSelected, fields]);
     if (key !== standbySettingsKey) {
       standbySettingsKey = key;
       settings.replaceChildren();
@@ -777,6 +958,34 @@ function renderStandbyWorkspace(view) {
           control.id = id;
           control.disabled = true;
           row.append(settingsLabel(field, id), control);
+          if (view.indexSelected && ["index-bucket", "index-backend", "index-url"].includes(field.name) && field.value && field.value !== "new") {
+            control.disabled = false;
+            control.readOnly = true;
+            const tools = node("div", "", "buttons");
+            const copy = button("Copy", "outline small");
+            copy.setAttribute("aria-label", "Copy " + field.label);
+            const status = node("span", "", "field-help");
+            status.setAttribute("role", "status");
+            copy.addEventListener("click", async () => {
+              try {
+                await navigator.clipboard.writeText(field.value);
+                status.textContent = "Copied.";
+              } catch {
+                control.focus();
+                control.select();
+                status.textContent = "Press Ctrl+C or Command+C to copy.";
+              }
+            });
+            tools.append(copy, status);
+            if (field.name === "index-bucket") {
+              const link = node("a", "Open in AWS Console", "button outline small");
+              link.href = "https://s3.console.aws.amazon.com/s3/buckets/" + encodeURIComponent(field.value);
+              link.target = "_blank";
+              link.rel = "noopener noreferrer";
+              tools.append(link);
+            }
+            row.append(tools);
+          }
           if (field.help) row.append(node("div", field.help, "field-help"));
           if (field.action) {
             const action = button(field.action.label, "outline small");
@@ -792,7 +1001,7 @@ function renderStandbyWorkspace(view) {
 
   if (!choosing) {
     const options = view.actionOptions || [];
-    const key = JSON.stringify([options, view.actionDefault, view.action]);
+    const key = JSON.stringify([options, view.actionDefault, view.action, view.environment, view.indexSelected]);
     if (key !== standbyActionsKey) {
       standbyActionsKey = key;
       actions.replaceChildren();
@@ -802,15 +1011,11 @@ function renderStandbyWorkspace(view) {
         const grid = node("fieldset", "", "action-grid standby-action-grid");
         grid.append(node("legend", "What would you like to run?", "sr-only"));
         for (const option of options) {
-          const card = node("label", "", "action-card");
-          card.setAttribute("aria-disabled", "true");
-          const radio = node("input");
-          radio.type = "radio";
-          radio.name = "standby-action";
-          radio.value = option.value;
-          radio.disabled = true;
-          radio.checked = option.value === (view.action || view.actionDefault);
-          card.append(radio, node("span", option.label, "action-title"),
+          const card = node("button", "", "action-card");
+          card.type = "button";
+          card.disabled = true;
+          card.classList.toggle("current-action", option.value === (view.action || view.actionDefault));
+          card.append(actionTitle(view, option),
             node("span", option.description, "action-description"));
           grid.append(card);
         }
@@ -858,33 +1063,27 @@ function renderPrompt(view) {
   const content = get("interaction");
   content.replaceChildren();
   const title = get("panel-title");
-  get("teardown-close").hidden = prompt?.kind !== "teardown";
   get("wizard-panel-heading").hidden = prompt?.kind === "actions" || prompt?.kind === "environment";
   if (!prompt) {
-    title.textContent = view.status === "complete" ? (actions[view.action] || "Wizard") + " complete" :
+    title.textContent = view.pendingVerification ? "Deployment complete with inconclusive checks" : view.status === "complete" ? (actions[view.action] || "Wizard") + " complete" :
       view.status === "failed" ? "The wizard stopped" :
       view.status === "cancelled" ? "Wizard stopped" :
       view.status === "stopping" ? "Stopping the current operation" : view.phaseTitle;
+    if (view.pendingVerification) content.append(node("p", view.pendingVerification));
     if (view.error) content.append(node("p", view.error, "problem"));
     if (completed(view.status)) {
-      const back = button("Back to main page", "primary");
-      back.addEventListener("click", async () => {
-        back.disabled = true;
-        try {
-          const response = await post("/api/actions", {revision: view.revision});
-          if (!response.ok && response.status !== 409) throw new Error("Couldn’t return to the action menu. Try again.");
-          await refresh();
-        } catch (error) {
-          showConnection(error.message);
-          back.disabled = false;
-        }
-      });
       if (view.diagnostics) addCopyDiagnostics(promptActions, content, view.diagnostics);
-      promptActions.append(back);
+      // A startup error can happen before any action is selected. Let the user retry it.
+      if (!view.action) {
+        const retry = button("Return to actions", "primary");
+        retry.onclick = () => resumeActions(view).catch(error => showConnection(error.message));
+        promptActions.append(retry);
+      }
     }
     if (view.status === "stopping") content.append(node("p", "Waiting for the operation to exit and release its locks."));
     return;
   }
+  if (prompt.kind === "finish-deletion") return;
   title.textContent = prompt.label;
   if (prompt.message) content.append(node("p", prompt.message, prompt.kind === "form" ? "problem" : ""));
   if (prompt.kind === "actions") {
@@ -1084,14 +1283,17 @@ function renderPlan(view) {
 
 function render(view) {
   current = view;
+  get("dialog-target").textContent = view.prompt?.teardown?.name || deploymentTarget(view);
   window.renderEnvironmentMenu?.(view);
   get("project").textContent = view.title;
   get("action").textContent = actions[view.action] || "Deployment wizard";
   footer.hidden = false;
   stopControl.textContent = canClose(view) ? "Close wizard" : "Stop wizard";
+  stopControl.classList.toggle("stop-wizard", !canClose(view));
   stopControl.disabled = view.status === "stopping";
   const status = get("status");
   status.dataset.status = view.status;
+  status.classList.toggle("teardown-status", view.status === "complete" && ["destroy", "destroy-index"].includes(view.action));
   status.textContent = view.prompt ? "Waiting for you" : statuses[view.status];
 
   const phases = Array.from(get("phases").children);
@@ -1100,8 +1302,8 @@ function render(view) {
     const selected = index === active;
     const visited = (view.visited || []).includes(step.dataset.phase);
     step.hidden = !visited && (
-      (step.dataset.phase === "preview" && view.action && !["deploy", "preview", "drift"].includes(view.action)) ||
-      (step.dataset.phase === "apply" && view.action && view.action !== "deploy")
+      (step.dataset.phase === "preview" && view.action && !["deploy", "preview", "drift", "drift-index", "deploy-index", "preview-index"].includes(view.action)) ||
+      (step.dataset.phase === "apply" && view.action && !["deploy","deploy-index","destroy-index"].includes(view.action))
     );
     step.classList.toggle("active", selected && view.status !== "complete");
     step.classList.toggle("passed", visited && (index < active || view.status === "complete"));
@@ -1109,7 +1311,7 @@ function render(view) {
     else step.removeAttribute("aria-current");
   });
   renderPrompt(view);
-  updateActionTarget(view);
+
   renderSignIn(view.signIn || "");
   renderPlan(view);
 
@@ -1142,16 +1344,26 @@ async function refresh() {
   if (!response.ok) throw new Error("The local wizard is unavailable.");
   const view = await response.json();
   if (view.revision > revision) {
-    revision = view.revision;
     showConnection("");
+    if (view.locked && !get("dialog-target").textContent) get("dialog-target").textContent = deploymentTarget(view);
     renderVaultLock(Boolean(view.locked));
     if (!view.locked) render(view);
+    revision = view.revision;
   }
+}
+
+async function resumeActions(view) {
+  const response = await post("/api/actions", {revision:view.revision});
+  if (!response.ok && response.status !== 409) throw new Error("Couldn’t reopen the action menu.");
+  await refresh();
 }
 
 async function poll() {
   try {
     await refresh();
+    if (!closed && !vaultLocked && current?.action && completed(current.status) && !current.prompt) {
+      await resumeActions(current);
+    }
   } catch {
     showConnection("Connection interrupted. Check the terminal. Retrying…");
   }
@@ -1161,8 +1373,8 @@ async function poll() {
 stopControl.addEventListener("click", async () => {
   const {run, phase, status} = current;
   const close = canClose(current);
-  if (phase === "apply" && status === "running" &&
-      !confirm("Stop this operation? Changes already sent to the cloud may still finish.")) return;
+  if (phase === "apply" && status === "running" && current.prompt?.kind !== "teardown" &&
+      !(await confirmTarget(deploymentTarget(current), "Stop this operation?", "Changes already sent to the cloud may still finish."))) return;
   try {
     const response = await post("/api/stop", {run, close});
     if (response.status === 409) {

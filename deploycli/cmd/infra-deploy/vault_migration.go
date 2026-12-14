@@ -33,7 +33,7 @@ func loadProjectVault(ctx context.Context, path, legacy, pass string) (string, e
 	}
 	plain, e := g.Open(nil, b[20:20+g.NonceSize()], b[20+g.NonceSize():], []byte(legacy))
 	if e != nil {
-		return "", errors.New("legacy vault unlock failed; original preserved")
+		return "", &vaultUnlockError{path: legacy, kind: "legacy"}
 	}
 	defer clear(plain)
 	nonce := make([]byte, g.NonceSize())

@@ -78,3 +78,19 @@ func TestDriftResultUsesSafeEvidenceAndEnvironment(t *testing.T) {
 		t.Fatalf("unexpected projected drift result: %+v", got)
 	}
 }
+
+func TestSharedIndexDriftUsesIndexTarget(t *testing.T) {
+	s := newSession("test", func() {})
+	scope := reporting.Scope{Environment: "shared-index", Project: "directory", Stack: "shared-fox", Account: "123456789012", Region: "us-east-2", Backend: "s3://state/index"}
+	s.ConfigureIndex(EnvironmentTarget{Inventory: reporting.Report{Scope: scope}, Index: &SharedIndex{}, Actions: []Option{{Value: IndexDriftAction}}}, true)
+	s.view.Prompt = &Prompt{ID: 42, Kind: "actions"}
+	answer := make(chan reply, 1)
+	s.response = answer
+	if !s.requestDriftCheck(42) || *(<-answer).Value != IndexDriftAction {
+		t.Fatal("did not route to the shared index")
+	}
+	s.SetDrift(reporting.Report{Scope: scope, Metadata: reporting.Metadata{FinishedAt: time.Now(), Outcome: "succeeded"}})
+	if s.snapshot().Drift == nil {
+		t.Fatal("shared index drift result missing")
+	}
+}

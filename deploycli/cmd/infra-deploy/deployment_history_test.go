@@ -2,12 +2,15 @@ package main
 
 import (
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/lambdawalker/go.infra.composer/deploycli/internal/wizardweb"
 	"github.com/lambdawalker/go.infra.composer/reporting"
 )
 
@@ -43,25 +46,45 @@ func TestDeploymentHistorySelectsOutcomesInExactScope(t *testing.T) {
 	wantSuccess := addReport(1, scope, "incomplete", "deploy", "")
 	addReport(2, scope, "failed", "deploy", "failed")
 	wantFailure := addReport(3, scope, "failed", "deploy", "succeeded")
-	addReport(4, scope, "succeeded", "preview", "")
+	preview := addReport(4, scope, "succeeded", "preview", "")
 	addReport(5, scope, "cancelled", "deploy", "not-started")
 	otherScope := scope
 	otherScope.Backend = "s3://other/scope"
-	addReport(6, otherScope, "succeeded", "deploy", "")
+	otherBackend := addReport(6, otherScope, "succeeded", "deploy", "")
 	otherScope = scope
 	otherScope.Environment = "qa"
 	addReport(7, otherScope, "succeeded", "deploy", "")
 
+	olderTeardown := addReport(8, scope, "failed", "destroy", "")
+	newerTeardown := addReport(9, scope, "succeeded", "destroy", "")
 	got := deploymentHistory(local, scope)
-	if len(got) != 2 || got[0].ID != wantSuccess || got[1].ID != wantFailure {
+	if len(got) != 5 || got[2].Outcome != "cancelled" || got[3].ID != newerTeardown || got[4].ID != olderTeardown || got[0].ID != wantSuccess || got[1].ID != wantFailure {
 		t.Fatalf("wrong reports selected: %+v", got)
 	}
-	for _, record := range got {
+	for _, record := range got[:2] {
 		if record.ApplyStatus != "succeeded" || record.Revision != commit ||
 			record.Updated != 1 || record.Replaced != 1 || record.Other != 0 {
 			t.Errorf("incorrect history summary: %+v", record.DeploymentHistoryEntry)
 		}
 	}
+	var row wizardweb.StackStatus
+	addRecordedStatus(&row, local, local, scope)
+	if row.Attempt == nil || row.Attempt.ID != newerTeardown || row.Changes == nil || row.Changes.Operation != "deploy" || !showRemoved(&row, time.Time{}, false) || row.EndpointURL != "" || row.Health != "Absent after teardown" {
+		t.Fatalf("incorrect teardown status: %+v", row)
+	}
+	remaining, err := got[0].Prune()
+	if err != nil || len(remaining) != 1 || remaining[0].ID != newerTeardown || remaining[0].Prune != nil {
+		t.Fatalf("after prune: %v, %v", remaining, err)
+	}
+	for _, id := range []string{preview, otherBackend, newerTeardown} {
+		if _, err := os.Stat(filepath.Join(local, "reports", "dev", id, "artifacts.html")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(local, "reports", "dev", wantSuccess)); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("older deploy remained: %v", err)
+	}
+
 }
 
 func TestHistoryRecordsPreparationFailureWithoutCloudEvidence(t *testing.T) {
@@ -89,5 +112,38 @@ func TestHistoryRecordsPreparationFailureWithoutCloudEvidence(t *testing.T) {
 	data, readErr := os.ReadFile(path)
 	if readErr != nil || strings.Contains(string(data), err.Error()) {
 		t.Fatalf("preparation failure report error = %v", readErr)
+	}
+}
+
+func TestReconcileHistoricalURLTimeout(t *testing.T) {
+	status := http.StatusServiceUnavailable
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(status) }))
+	defer server.Close()
+	old := http.DefaultTransport
+	http.DefaultTransport = server.Client().Transport
+	defer func() { http.DefaultTransport = old }()
+	local := t.TempDir()
+	scope := reporting.Scope{Account: "123456789012", Region: "us-west-2", Backend: "s3://history/scope", Environment: "dev", Stack: "dev"}
+	at := time.Now().UTC()
+	id := at.Format(reportDirectoryTime)
+	dir := filepath.Join(local, "reports", "dev", id)
+	report := reporting.Report{Scope: scope, Metadata: reporting.Metadata{Operation: "deploy", Outcome: "failed", FinishedAt: at}, Warnings: []string{"discovery_publication_skipped"}, IssueLogs: map[string][]string{"deployment_failed": {"stack applied, discovery publication skipped: readiness timed out for GET " + server.URL + " (expected HTTP 200) after 40 attempts"}}}
+	if err := writeFeatureBundle(dir, report, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := atomicWrite(filepath.Join(dir, applyStatusFile), []byte("succeeded")); err != nil {
+		t.Fatal(err)
+	}
+	records := deploymentHistory(local, scope)
+	if len(records) != 1 || records[0].Outcome != "inconclusive" {
+		t.Fatal(records)
+	}
+	if _, err := records[0].Recheck(t.Context(), nil); err == nil {
+		t.Fatal("accepted unavailable endpoint")
+	}
+	status = http.StatusOK
+	records, err := records[0].Recheck(t.Context(), nil)
+	if err != nil || len(records) != 1 || records[0].Outcome != "incomplete" || !records[0].ReadinessVerified || !records[0].PublicationSkipped {
+		t.Fatal(records, err)
 	}
 }

@@ -26,12 +26,18 @@ type prepareBuildSpec struct {
 
 func (m manifest) buildRoot(root string) string { return filepath.Join(root, m.BuildWorkingDir) }
 func (m manifest) stackName(project, environment string) string {
+	if m.DeploymentRegistry {
+		return deploymentSlug(project) + "-" + environment
+	}
 	return strings.ReplaceAll(m.StackPrefix, "{project}", project) + environment
 }
 func (m manifest) validEnvironment(environment string) bool {
 	return pattern(`^[a-z][a-z0-9-]{0,30}$`, environment) && (m.AllowProduction || (environment != "prod" && environment != "production"))
 }
 func (m manifest) validateBuild() error {
+	if err := m.validateIndexBuilds(); err != nil {
+		return err
+	}
 	if m.BuildWorkingDir != "" && !repoPath(m.BuildWorkingDir) {
 		return fmt.Errorf("invalid BuildWorkingDir")
 	}

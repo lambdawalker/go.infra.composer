@@ -495,6 +495,39 @@ test("selection masks the complete visible model and restores scene and renderer
   outline.dispose();h.topology.dispose();
 });
 
+test("group previews reveal all targets temporarily and keep the selected artifact blue", () => {
+  const h=topologyHarness({reducedMotion:true}),draws=[];
+  const prototype=h.context.WizardTopologyThree.SelectionOutline.prototype,render=prototype.render;
+  prototype.render=function(...args){
+    draws.push({keys:Array.from(Array.isArray(args[2])?args[2]:[args[2]],visual=>visual.parent.userData.artifactKey),colors:args[5]});
+    return render.apply(this,args);
+  };
+  h.topology.setArtifacts([{key:"fn",name:"fn",action:"create"},{key:"group"},
+    {key:"a",parent:"group",action:"same"},{key:"b",parent:"group",action:"same"}]);
+  h.topology.setSelection("group");h.topology.activate();h.flush();
+  h.elements.branchButton.emit("click");h.flush();
+  h.topology.setSelection("fn");
+  h.elements.search.value="fn";h.elements.search.emit("input");
+  h.elements.changesOnly.checked=true;h.elements.changesOnly.emit("change");h.flush();
+  const visible=()=>Array.from(h.artifactNodes().filter(node=>node.visible),node=>node.userData.artifactKey).sort();
+  assert.deepEqual(visible(),["fn"]);
+  draws.length=0;
+  h.topology.setHighlight(["fn","a","b","a","missing"]);h.flush();
+  assert.deepEqual(visible(),["a","b","fn","group"]);
+  assert.deepEqual(draws.map(draw=>draw.keys),[["fn"],["a","b"]]);
+  assert.equal(draws[0].colors,undefined);
+  assert.equal(draws[1].colors.edge[0],1);
+  h.topology.setHighlight();h.flush();
+  assert.deepEqual(visible(),["fn"]);
+  h.elements.search.value="";h.elements.search.emit("input");
+  h.elements.changesOnly.checked=false;h.elements.changesOnly.emit("change");h.flush();
+  assert.deepEqual(visible(),["fn","group"],"preview must not permanently expand the collapsed group");
+  h.topology.setHighlight(["a","b"]);h.flush();
+  h.topology.setSelection("fn");h.flush();
+  assert.deepEqual(visible(),["fn","group"]);
+  h.topology.dispose();
+});
+
 test("nested valve glass resolves the passage before its shells from opposite views", () => {
   const h=topologyHarness(), {LayeredGlass,THREE:T}=h.context.WizardTopologyThree;
   const scene=new T.Scene(), camera=new T.PerspectiveCamera(40,1,.1,100);
@@ -589,6 +622,29 @@ test("Arrows toggles both conduit groups and preserves camera, selection and flo
     assert.ok(h.elements.selectedLabel.textContent.includes("permission"));
     assert.ok(camera.position.equals(eye));
   }
+  h.topology.dispose();
+});
+
+test("tracing a Lambda's logs replaces only the coincident attachment conduit", () => {
+  const h=topologyHarness();
+  h.topology.setArtifacts([{key:"fn",dependencies:["logs"]},
+    {key:"logs",attachment:"fn"},{key:"permission",attachment:"fn"}]);
+  h.topology.activate();h.topology.setSelection("fn");h.flush();
+  const {scene}=h.renders.at(-1);
+  const attachments=scene.getObjectByName("AWS attachment conduits");
+  const dependencies=scene.getObjectByName("Recorded Pulumi dependencies");
+  const pairs=group=>Array.from(group.children,edge=>[edge.userData.source,edge.userData.destination]);
+  assert.deepEqual(pairs(attachments),[["fn","logs"],["fn","permission"]]);
+  for (const [selection,mode,label] of [["fn","out","Depends on"],["logs","in","Used by"]]) {
+    h.topology.setSelection(selection);
+    h.elements.trace.value=mode;h.elements.trace.selectedOptions=[{textContent:label}];
+    h.elements.trace.emit("change");h.flush();
+    assert.deepEqual(pairs(dependencies),[["fn","logs"]]);
+    assert.deepEqual(pairs(attachments),[["fn","permission"]]);
+  }
+  h.elements.trace.value="";h.elements.trace.emit("change");h.flush();
+  assert.deepEqual(pairs(dependencies),[]);
+  assert.deepEqual(pairs(attachments),[["fn","logs"],["fn","permission"]]);
   h.topology.dispose();
 });
 

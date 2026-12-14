@@ -14,9 +14,9 @@
   const attachments = new Map(Object.entries(JSON.parse($("attachments").textContent)));
   const nodes = [];
   for (const [key, card] of cards) {
-    const {name, type, component, action} = card.dataset;
+    const {name, type, component, action, parent} = card.dataset;
     const dependencies = JSON.parse(card.dataset.dependencies || "[]");
-    nodes.push({key, name, type, dependencies, attachment:attachments.get(key), component:component === "true", action, parent:card.parentElement.closest("details.artifact")?.dataset.key});
+    nodes.push({key, name, type, dependencies, attachment:attachments.get(key), component:component === "true", action, parent});
     const summary = card.querySelector("summary");
     const icon = component === "true" ? "/icons/pulumi/component.svg" : window.wizardAWSIconFor(type);
     if (artwork[icon]) {
@@ -48,7 +48,7 @@
       button.setAttribute("aria-pressed", String(active));
       $(button.dataset.view + "-panel").hidden = !active;
     }
-    $("inspector").hidden = !selected || view === "summary";
+    $("inspector").hidden = !selected || view === "summary" || view === "issues";
     if (returningToTree && selected) {
       const card = cards.get(selected);
       if (card.hidden) $("reset").click();
@@ -78,6 +78,7 @@
     }
     topology.activate();
   }
+  bindIssueCopy($("issues-panel"));
   for (const button of $("views").children) button.onclick = () => openView(button.dataset.view);
   for (const button of document.querySelectorAll(".metric")) button.onclick = () => {
     $("reset").click();

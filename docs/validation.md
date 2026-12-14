@@ -48,6 +48,14 @@ Adapter tests use fake process runners. They exercise encrypted-state preservati
 
 No live AWS/Pulumi deployment, teardown, DNS change or KMS scheduling was executed. Unsupported resource types and resources outside configured projects/backends are not certified absent. Distributed deployment coordination and application-specific resources outside Pulumi remain integration responsibilities.
 
-## Checking the current documentation
+## Verification before the release candidate
 
 On December 14, 2026, the root, Pulumi adapter, AWS discovery adapter and deployment CLI test suites passed at [`1bee5b5`](https://github.com/lambdawalker/go.infra.composer/tree/1bee5b535d112c72e011339561740e4458077768). Run `go test -count=1 ./...` separately in each module with Go 1.27.3. The [portable conformance kit](https://github.com/lambdawalker/design.infra.composer/tree/main/conformance) also exercises purpose-only descriptions, recorded ownership, logical components and external drift.
+
+The test project selects this wizard through its [pinned tool manifest](https://github.com/lambdawalker/go.apexfission.aws.test-feature/blob/87bd92833c52aec42201458e94e9b5ee02c046b5/tools/deploy/go.mod). At [`fe6bd147`](https://github.com/lambdawalker/go.infra.composer/tree/fe6bd1475bc465f93dd1a336009b08fafabdd1aa), run `go test -count=1 ./...` from `deploycli` and `node --test deploycli/internal/wizardweb/uitest/*.test.js` from the repository root. The [failed-preview test](../deploycli/cmd/infra-deploy/flow_test.go) exercises retained bootstrap evidence and retry. The [index test](../deploycli/cmd/infra-deploy/index_probe_test.go) exercises preserved outputs, inconclusive checks and recovery without reapplying. These tests use local fixtures.
+
+## v0.1.0 release candidate
+
+The reconciled source tree includes the root, `adapters/pulumi`, `adapters/awsdiscovery`, `standardindex` and `deploycli`. All five modules passed the Go tests together in a temporary Go workspace on Go 1.27.3. The browser suite passed 68 tests, including separate camera views for the shared index and for same-named environments in different deployment scopes. All 26 portable conformance cases passed against the root module.
+
+The [CI workflow](../.github/workflows/ci.yml) also tests the modules with their declared dependencies, including the wizard on Linux and Windows. The [browser regression](../deploycli/internal/wizardweb/uitest/workspace-tabs.test.js) and [conformance fixtures](https://github.com/lambdawalker/design.infra.composer/tree/376ba60422fb5816bd704da419781abf91c28fd0/conformance) use local data.

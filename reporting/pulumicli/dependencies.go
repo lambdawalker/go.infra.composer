@@ -56,13 +56,17 @@ func ApplyPlanDependencies(as []r.Artifact, rd io.Reader) ([]r.Artifact, error) 
 		if known[key] || goal == nil || goal.Custom == nil || !inventoryResource(resource{URN: key, Type: goal.Type}) {
 			continue
 		}
-		a := r.Artifact{Key: key, Name: name(key), Type: goal.Type, Provider: provider(goal.Type), Priority: Priority(goal.Type),
+		a := r.Artifact{Key: key, Name: name(key), Type: goal.Type, Provider: provider(goal.Type), Priority: Priority(goal.Type), Component: !*goal.Custom,
 			Observation: r.Observation{Status: r.Unknown, Reason: r.Unchecked}}
 		if len(entry.Steps) > 0 {
 			a.PlannedAction = allowedAction(entry.Steps[0])
 		}
 		out = append(out, a)
 		known[key] = true
+	}
+	logGroups := make(map[string]bool)
+	for _, a := range out {
+		logGroups[a.Key] = a.Type == cloudWatchLogGroup && !a.Component
 	}
 	for i := range out {
 		if goal := plan.ResourcePlans[out[i].Key].Goal; goal != nil {
@@ -72,6 +76,11 @@ func ApplyPlanDependencies(as []r.Artifact, rd io.Reader) ([]r.Artifact, error) 
 			}
 			if goal.Parent != out[i].Key && known[goal.Parent] {
 				out[i].Parent = goal.Parent
+			}
+			if property, _ := loggingProperty(out[i].Type); property != "" {
+				if keys, ok := goal.PropertyDependencies[property]; ok {
+					out[i].LogDestination = uniqueLogGroup(keys, logGroups)
+				}
 			}
 		}
 	}

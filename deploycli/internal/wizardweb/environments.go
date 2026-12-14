@@ -19,6 +19,54 @@ type EnvironmentTarget struct {
 	Fields      []Field
 	History     []DeploymentHistoryRecord
 	Directories []DeploymentDirectory
+	Actions     []Option
+	Index       *SharedIndex
+}
+
+// SharedIndex describes the deployment prerequisite, independently of an environment.
+type SharedIndex struct {
+	Status  string `json:"status"`
+	Ready   bool   `json:"ready"`
+	Message string `json:"message,omitempty"`
+}
+
+func (s *Session) IndexSelected() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.view.IndexSelected
+}
+
+func (s *Session) ConfigureIndex(target EnvironmentTarget, selectIndex bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.view.SharedIndex = target.Index
+	if selectIndex || s.view.IndexSelected {
+		s.view.IndexSelected = true
+		s.view.Environment = ""
+		s.setTarget(target)
+	}
+	s.view.Revision++
+}
+
+func (s *Session) setTarget(target EnvironmentTarget) {
+	s.setInventory(target.Inventory, target.Source)
+	s.setDrift(target.Drift)
+	s.setDeploymentHistory(target.History)
+	s.setSettingsFields(target.Fields)
+	s.view.Folders = slices.Clone(target.Directories)
+	if target.Actions != nil {
+		s.view.ActionOptions = slices.Clone(target.Actions)
+	}
+	if target.Index != nil {
+		s.view.SharedIndex = target.Index
+	}
+}
+
+func (s *Session) targetScope() string {
+	if s.view.IndexSelected {
+		return "shared-index"
+	}
+	return s.view.Environment
 }
 
 var errEnvironmentUnavailable = errors.New("Choose an environment from the action menu.")
@@ -31,7 +79,7 @@ func (s *Session) ConfigureEnvironments(selected string, options []Environment, 
 	defer s.mu.Unlock()
 	// A first attempt can leave an environment on disk before the wizard
 	// records a last-used target. Reopen it when there is no choice to make.
-	if selected == "" && len(options) == 1 {
+	if !s.view.IndexSelected && selected == "" && len(options) == 1 {
 		selected = options[0].Name
 	}
 	s.openEnvironment(selected)
@@ -70,6 +118,9 @@ func (s *Session) selectEnvironment(id uint64, mode, name string) error {
 	if s.vaultLocked() || (!onMenu && !onResult) || s.resolveEnvironment == nil {
 		return errEnvironmentUnavailable
 	}
+	if onMenu && prompt.Kind == "environment" && mode == "index" {
+		return errors.New("Choose an environment to continue the requested action.")
+	}
 	if mode == "switch" && !slices.Contains(s.view.OpenEnvironments, name) {
 		return errors.New("Open this environment from the main menu first.")
 	}
@@ -80,12 +131,16 @@ func (s *Session) selectEnvironment(id uint64, mode, name string) error {
 	if onResult {
 		s.resetForActions()
 	}
+	s.view.IndexSelected = mode == "index"
+	if s.view.IndexSelected {
+		name = ""
+	}
 	s.openEnvironment(name)
-	s.setInventory(target.Inventory, target.Source)
-	s.setDrift(target.Drift)
-	s.setDeploymentHistory(target.History)
-	s.setSettingsFields(target.Fields)
-	s.view.Folders = slices.Clone(target.Directories)
+	s.setTarget(target)
+	s.view.Action, s.view.Error, s.view.Diagnostics = "", "", ""
+	s.view.Activity, s.view.Substeps, s.view.Visited = nil, nil, nil
+	s.view.Changes, s.view.ChangeCountsByOwner = nil, nil
+	s.view.Reviewed, s.view.Total = false, 0
 	if onMenu && prompt.Kind == "environment" {
 		s.submitReply(reply{Value: &name})
 		return nil
@@ -95,6 +150,9 @@ func (s *Session) selectEnvironment(id uint64, mode, name string) error {
 		next := *prompt
 		next.ID = s.view.Revision + 1
 		next.CountdownSeconds = 0
+		if target.Actions != nil {
+			next.Options = slices.Clone(s.view.ActionOptions)
+		}
 		s.view.Prompt = &next
 	}
 	s.view.Revision++

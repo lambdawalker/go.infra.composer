@@ -43,7 +43,7 @@ func profileSetupTerminal() bool {
 }
 
 func (f deploymentForm) profileField() wizardweb.Field {
-	field := wizardweb.Field{Name: "profile", Group: "AWS", Label: "AWS SSO profile",
+	field := wizardweb.Field{Name: "profile", Group: "AWS SSO", Label: "AWS SSO profile",
 		Value: f.target.Profile, Kind: "select", Options: f.profiles}
 	if f.canConfigureSSO {
 		field.Action = &wizardweb.Option{Value: configureSSO, Label: "Add AWS SSO profile"}

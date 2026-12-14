@@ -29,6 +29,16 @@ func vaultVerifier(passphrase string, salt [16]byte) ([]byte, error) {
 
 // VaultPassphrase reuses the current unlock or asks for a passphrase once.
 func (s *Session) VaultPassphrase(ctx context.Context, create ...bool) (string, error) {
+	return s.askVaultPassphrase(ctx, len(create) > 0 && create[0], "Use the local vault password created for this deployment, not the Pulumi stack passphrase.")
+}
+
+// RetryVaultPassphrase discards a rejected candidate before asking for another.
+func (s *Session) RetryVaultPassphrase(ctx context.Context, message string) (string, error) {
+	s.ForgetVault()
+	return s.askVaultPassphrase(ctx, false, message)
+}
+
+func (s *Session) askVaultPassphrase(ctx context.Context, creating bool, message string) (string, error) {
 	for {
 		s.mu.Lock()
 		s.expireVault()
@@ -46,14 +56,13 @@ func (s *Session) VaultPassphrase(ctx context.Context, create ...bool) (string, 
 		case <-unlocked:
 		}
 	}
-	creating := len(create) > 0 && create[0]
 	var passphrase string
 	var err error
 	if creating {
 		passphrase, err = s.AskPassphrasePair(ctx, "Create local vault password",
 			"Keep this password to unlock saved deployment credentials. The Pulumi stack has its own passphrase.", "Create vault")
 	} else {
-		passphrase, err = s.Ask(ctx, Prompt{Kind: "secret", Label: "Unlock local vault"})
+		passphrase, err = s.Ask(ctx, Prompt{Kind: "secret", Label: "Unlock local vault", Message: message})
 	}
 	if err != nil {
 		return "", err
@@ -175,6 +184,7 @@ func (s *Session) ForgetVault() {
 	clear(s.vault.verifier)
 	s.vault = vaultSession{}
 	s.savedPasswords = nil
+	s.commonPasswords = nil
 	for i := range s.view.SettingsFields {
 		s.view.SettingsFields[i].Saved = false
 	}

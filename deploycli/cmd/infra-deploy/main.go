@@ -147,7 +147,7 @@ func vault(ctx context.Context, path, pass string) (string, error) {
 		}
 		plain, e := g.Open(nil, b[20:20+g.NonceSize()], b[20+g.NonceSize():], aad)
 		if e != nil {
-			return "", errors.New("vault unlock failed; existing file preserved")
+			return "", &vaultUnlockError{path: path, kind: "local"}
 		}
 		defer clear(plain)
 		return string(plain), nil
@@ -169,7 +169,11 @@ func confirm(ctx context.Context, destructive bool, target ...string) error {
 	if destructive {
 		label = "Apply changes that delete or replace resources? [y/N]"
 	}
-	yes, err := wizard(ctx).choose(label, "Apply saved plan", !destructive, 0, target...)
+	countdown := defaultCountdownSeconds
+	if destructive {
+		countdown = 0
+	}
+	yes, err := wizard(ctx).choose(label, "Apply saved plan", !destructive, countdown, target...)
 	if err != nil {
 		return err
 	}
@@ -278,6 +282,12 @@ func (cli deployCLI) run() error {
 
 func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions bool) (runErr error) {
 	ui := wizard(ctx)
+	defer func() {
+		var failure *vaultUnlockError
+		if ui.browser != nil && errors.As(runErr, &failure) {
+			ui.browser.ForgetVault()
+		}
+	}()
 	batch, _ := ctx.Value(teardownBatchKey{}).(*teardownBatch)
 	fs := flag.NewFlagSet("infra-deploy", flag.ContinueOnError)
 	env := fs.String("environment", "", "isolated environment")
@@ -286,12 +296,12 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 		fs.StringVar(&discoveryURL, "discovery-index", os.Getenv("INFRA_DISCOVERY_INDEX_URL"), "HTTPS environment discovery index URL")
 		fs.StringVar(&discoveryRegion, "discovery-region", os.Getenv("INFRA_DISCOVERY_INDEX_REGION"), "AWS region hosting the discovery index")
 	}
-	action := fs.String("action", "", "setup, build, clean-cache, preview, deploy, status, drift, destroy, destroy-all, github-setup, github-teardown, report (default: deploy interactively, preview in CI)")
+	action := fs.String("action", "", "setup, build, clean-cache, preview, deploy, status, drift, destroy, destroy-all, github-setup, github-teardown, report; domain: configure-domain; shared index: deploy-index, register-index, preview-index, status-index, report-index, destroy-index (default: deploy interactively, preview in CI)")
 	profile := fs.String("profile", "", "AWS SSO profile (omit in CI)")
 	region := fs.String("region", "", "AWS region")
 	account := fs.String("account", "", "expected AWS account")
 	backend := fs.String("backend", "", "s3://bucket/dedicated-prefix")
-	indexBackend := fs.String("index-backend", "", "existing S3 state URL for the shared discovery index (destroy-all)")
+	indexBackend := fs.String("index-backend", "", "S3 state URL for the shared discovery index")
 	ci := fs.Bool("non-interactive", false, "complete explicit inputs required")
 	server := fs.Bool("server", false, "open the interactive wizard in a local web browser")
 	terminal := fs.Bool("terminal", false, "use the terminal wizard without asking which interface to open")
@@ -349,6 +359,14 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 		return errors.New("--refresh-report requires --action report")
 	}
 	allowedActions := map[string]bool{"setup": true, "build": true, "clean-cache": true, "preview": true, "deploy": true, "status": true, "destroy": true, "destroy-all": true, "github-setup": true, "github-teardown": true, "report": true, wizardweb.DriftAction: true}
+	if cli.spec.DeploymentDomain {
+		allowedActions["configure-domain"] = true
+	}
+	if cli.spec.DeploymentRegistry && cli.spec.DiscoveryStack != nil {
+		for _, action := range indexActions(sharedIndexRecord{}) {
+			allowedActions[action.Value] = true
+		}
+	}
 	if !allowedActions[*action] {
 		return errors.New("unknown action")
 	}
@@ -384,9 +402,18 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 			return registration.remove, nil
 		}
 		return wizardweb.Serve(ctx, cli.spec.Title, cli.spec.Repository, !*noOpen, register, func(ctx context.Context, session *wizardweb.Session, showActions bool) error {
+			if !showActions {
+				session.SetReportReader(func(ctx context.Context, live string) ([]wizardweb.StackStatus, error) {
+					return cli.globalReport(ctx, root, *project, live)
+				})
+				session.LoadDeclarationSources(root, cli.owner())
+				if idx := cli.spec.DiscoveryStack; idx != nil && idx.standardBuilds != nil {
+					loadStandardSources(session, idx)
+				}
+			}
 			session.SetArtifactIconVariants(cli.spec.ArtifactIconVariants)
 			session.SetArtifactAttachments(cli.spec.ArtifactAttachments)
-			session.SetActionOptions(wizardActionOptions(), "")
+			session.SetActionOptions(cli.wizardActionOptions(), "")
 			selected := session.Environment()
 			if !showActions {
 				selected = *env
@@ -402,7 +429,14 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 			selected = session.ConfigureEnvironments(selected, options, cli.spec.DiscoveryStack != nil, func(mode, name string) (wizardweb.EnvironmentTarget, error) {
 				return cli.resolveBrowserEnvironment(root, *project, mode, name)
 			})
-			cli.publishSavedInventory(session, root, *project, selected)
+			if !session.IndexSelected() {
+				cli.publishSavedInventory(session, root, *project, selected)
+			}
+			forceIndex := indexAction(*action)
+			if cli.hasSharedIndex() && !showActions && !cli.indexWorkspace(root, *project).Index.Ready {
+				forceIndex = true
+			}
+			cli.configureBrowserIndex(session, root, *project, forceIndex)
 			ctx = context.WithValue(ctx, wizardRegistrationKey{}, registration)
 			ctx = context.WithValue(ctx, wizardKey{}, session)
 			if showActions {
@@ -413,7 +447,7 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 		})
 	}
 	if showActions {
-		operation, err := ui.selectAction()
+		operation, err := ui.selectAction(cli.wizardActionOptions())
 		if err != nil {
 			return err
 		}
@@ -428,6 +462,7 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 		banner(cli.spec, *action, *env)
 	}
 	if *action == "clean-cache" {
+		ui.phase("prepare", "Clear the build cache")
 		root, e := os.Getwd()
 		if e != nil {
 			return e
@@ -461,8 +496,29 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 	if e != nil {
 		return e
 	}
+	if cli.spec.DeploymentRegistry {
+		name, _, _, err := cli.deploymentPaths(ctx, root, *project, *ci)
+		if err != nil {
+			return err
+		}
+		*project = name
+		if ui.browser != nil {
+			options, err := cli.browserEnvironments(root, name)
+			if err != nil {
+				return err
+			}
+			selected := ui.browser.ConfigureEnvironments(ui.browser.Environment(), options, cli.spec.DiscoveryStack != nil,
+				func(mode, nameOfEnvironment string) (wizardweb.EnvironmentTarget, error) {
+					return cli.resolveBrowserEnvironment(root, name, mode, nameOfEnvironment)
+				})
+			cli.publishSavedInventory(ui.browser, root, name, selected)
+			cli.configureBrowserIndex(ui.browser, root, name, indexAction(*action))
+		}
+	}
 	var vaultPassphrase string
-	if *exportPath == "" {
+	if batch != nil && batch.vaultPassphrase != "" {
+		vaultPassphrase = batch.vaultPassphrase
+	} else if *exportPath == "" {
 		if *ci && os.Getenv("PULUMI_CONFIG_PASSPHRASE") == "" {
 			return errors.New("PULUMI_CONFIG_PASSPHRASE secret required")
 		}
@@ -472,7 +528,15 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 				if err != nil {
 					return err
 				}
-				create, err := newBrowserVault(root, filepath.Join(legacyHome, "attestra", cli.spec.PulumiProject))
+				vaultRoot, legacyVault := root, filepath.Join(legacyHome, "attestra", cli.spec.PulumiProject)
+				if cli.spec.DeploymentRegistry {
+					home, err := os.UserHomeDir()
+					if err != nil {
+						return err
+					}
+					vaultRoot, legacyVault = "", filepath.Join(home, ".infra-composer", *project)
+				}
+				create, err := newBrowserVault(vaultRoot, legacyVault)
 				if err != nil {
 					return err
 				}
@@ -480,7 +544,7 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 				if e == nil {
 					selected := ui.browser.Environment()
 					if cli.spec.validEnvironment(selected) {
-						path := filepath.Join(root, ".deploy", "environments", selected, "credentials.bin")
+						path := filepath.Join(cli.browserDataPath(root, *project), "environments", selected, "credentials.bin")
 						if credentials, err := readCredentials(path, vaultPassphrase); err == nil {
 							ui.browser.SetPasswordSaved(credentials.savedFields())
 						}
@@ -497,14 +561,57 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 			}
 		}
 	}
-	if ui.browser != nil && !showActions && !actionExplicit && *exportPath == "" {
-		*action, e = ui.selectAction()
+	if cli.spec.DeploymentDomain && *ci {
+		domain, err := readDeploymentDomain(cli.browserDataPath(root, *project))
+		if err != nil && !errors.Is(err, os.ErrNotExist) {
+			return fmt.Errorf("load deployment domain: %w", err)
+		}
+		ctx = context.WithValue(ctx, deploymentDomainKey{}, domain)
+	}
+	if cli.spec.DeploymentDomain && !*ci && *exportPath == "" && batch == nil {
+		configure := (!actionExplicit && !showActions) || requiresIndex(*action) || *action == "deploy-index" || *action == "preview-index"
+		vaultPassphrase, e = retryVaultUnlock(ctx, vaultPassphrase, func(pass string) error {
+			var err error
+			ctx, err = cli.deploymentDomainSession(ctx, root, *project, pass, configure, false)
+			return err
+		})
 		if e != nil {
 			return e
 		}
 	}
+	if ui.browser != nil && !showActions && !actionExplicit && *exportPath == "" {
+		*action, e = ui.selectAction(cli.wizardActionOptions())
+		if e != nil {
+			return e
+		}
+	}
+	if *action == "configure-domain" {
+		ui.phase("settings", "Configure the deployment domain")
+		if *ci {
+			return errors.New("configure the deployment domain in an interactive run")
+		}
+		_, err := retryVaultUnlock(ctx, vaultPassphrase, func(pass string) error {
+			_, err := cli.deploymentDomainSession(ctx, root, *project, pass, true, true)
+			return err
+		})
+		return err
+	}
 	if *action == "destroy-all" {
-		return cli.destroyAll(ctx, *project, *indexBackend, *ci)
+		return cli.destroyAll(ctx, *project, *indexBackend, vaultPassphrase, *ci)
+	}
+	if indexAction(*action) {
+		if *ci {
+			return errors.New("shared index setup requires an interactive run")
+		}
+		return cli.configureSharedIndex(ctx, root, *project, *indexBackend, *profile, *region, *account, vaultPassphrase, *action)
+	}
+	if cli.hasSharedIndex() && requiresIndex(*action) && *exportPath == "" {
+		if _, err := cli.requireSavedIndex(cli.browserDataPath(root, *project), *project); err != nil {
+			if ui.browser != nil {
+				cli.configureBrowserIndex(ui.browser, root, *project, true)
+			}
+			return err
+		}
 	}
 	if *action == "destroy" && *ci {
 		return errors.New("interactive teardown confirmation required")
@@ -550,6 +657,12 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 	} else if *action != "destroy" || projectName != batch.project || local != batch.workspace {
 		return errors.New("operation is outside the approved teardown scope")
 	}
+	if cli.hasSharedIndex() && requiresIndex(*action) && *exportPath == "" {
+		if err := cli.checkIndexPrerequisite(ctx, root, central, projectName, vaultPassphrase, *ci); err != nil {
+			return err
+		}
+	}
+	teardownProgress(ctx, 0.05, "Checking target settings")
 	ui.detail("Project", projectName)
 	var projectFlags struct {
 		Version     int
@@ -590,10 +703,11 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 	}
 	private := filepath.Join(central, "environments", *env)
 	localEnv := filepath.Join(local, "environments", *env)
-	if e = privateDirectory(localEnv); e != nil {
-		return e
+	if localEnv != private {
+		if e = privateDirectory(localEnv); e != nil {
+			return e
+		}
 	}
-
 	if e = privateDirectory(private); e != nil {
 		return e
 	}
@@ -674,7 +788,11 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 		}
 		pass, err := loadProjectVault(ctx, vaultPath, legacyVault, vaultPassphrase)
 		if err == nil {
-			credentials, err = readCredentials(credentialPath, vaultPassphrase)
+			if cli.spec.DeploymentDomain {
+				credentials, err = readDeploymentCredentials(central, localEnv, vaultPassphrase)
+			} else {
+				credentials, err = readCredentials(credentialPath, vaultPassphrase)
+			}
 		}
 		if err != nil {
 			if ui.browser != nil {
@@ -682,7 +800,11 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 			}
 			return err
 		}
+		credentials = mergeCredentials(credentials, credentialsFrom(ctx))
 		submittedCredentials = credentials
+		if cli.spec.DeploymentDomain {
+			credentialPath = filepath.Join(central, "credentials.bin")
+		}
 		restorePassphrase, err := setRunEnv("PULUMI_CONFIG_PASSPHRASE", pass)
 		if err != nil {
 			return err
@@ -723,6 +845,13 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 		}
 		if *backend == "" {
 			*backend = saved.Backend
+			if *backend == "" && cli.spec.DeploymentRegistry && cli.spec.DiscoveryStack != nil {
+				if index, err := cli.savedSharedIndex(central, projectName); err == nil {
+					*backend = index.Backend
+				} else if !errors.Is(err, os.ErrNotExist) {
+					return err
+				}
+			}
 		}
 	}
 	options := githubOptions{target: cli.spec, Root: root, Role: *githubRole, Repository: *githubRepo, Environment: *githubEnv, Project: projectName, Policy: *githubPolicy, SecretVersion: *githubSecretVersion, Force: *forceReconcile, Private: private}
@@ -755,6 +884,8 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 			target:          Settings{Version: 1, Environment: *env, Profile: *profile, Region: *region, Account: *account, Backend: *backend},
 			canCreateBucket: canCreateBucket, memory: *memory, hasMemory: cli.spec.Memory != 0,
 			credentials: credentials, vaultCredentials: credentials,
+			pulumiProject: cli.spec.PulumiProject, stack: cli.spec.stackName(projectName, *env), private: private,
+			domainFields: cli.domainFields(root, projectName, *env),
 		}
 		if form.target.Profile == "" {
 			form.target.Profile = profileDefault
@@ -947,6 +1078,7 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 			return e
 		}
 	}
+	teardownProgress(ctx, 0.1, "Verify cloud access")
 	ui.phase("connect", "Verify cloud access")
 	restoreConnection, e := connectionEnv(*profile, *region, *ci)
 	if e != nil {
@@ -962,7 +1094,11 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 	ui.detail("Stack", cli.spec.stackName(projectName, *env))
 
 	if !*ci && batch == nil {
-		yes, err := ui.choose("Proceed with this AWS account? [Y/n]", "Use this AWS account", true, defaultCountdownSeconds, "Account "+*account, "Region "+*region, "Stack "+cli.spec.stackName(projectName, *env))
+		countdown := defaultCountdownSeconds
+		if *action == "destroy" || *action == "github-teardown" {
+			countdown = 0
+		}
+		yes, err := ui.choose("Proceed with this AWS account? [Y/n]", "Use this AWS account", true, countdown, "Account "+*account, "Region "+*region, "Stack "+cli.spec.stackName(projectName, *env))
 		if err != nil {
 			return err
 		}
@@ -976,6 +1112,9 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 		}
 		if ui.browser != nil {
 			ui.browser.SetPasswordSaved(submittedCredentials.savedFields())
+			if cli.spec.DeploymentDomain {
+				ui.browser.SetCommonPasswordSaved(submittedCredentials.savedFields())
+			}
 		}
 	}
 	vaultPassphrase = ""
@@ -990,6 +1129,7 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 		}
 		*backend = "s3://" + name + "/infra-composer/" + projectName
 	}
+	teardownProgress(ctx, 0.2, "Verify deployment state")
 	ui.phase("prepare", "Verify deployment state")
 	ui.heading("Deployment state")
 	ui.detail("S3 location", *backend)
@@ -1018,7 +1158,7 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 			return errors.New("invalid state bucket receipt")
 		}
 		if (*action == "setup" || *action == "preview" || *action == "deploy") && receipt.Created && receipt.Name == bucket && receipt.Account == *account && receipt.Region == *region {
-			if e = tagManagedStateBucket(ctx, bucket, *account, projectName, *env); e != nil {
+			if e = tagManagedStateBucket(ctx, bucket, *account, projectName, *env, cli.owner()); e != nil {
 				return e
 			}
 		}
@@ -1027,12 +1167,18 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 	if e = atomicWrite(path, b); e != nil {
 		return e
 	}
-	if e = atomicWrite(filepath.Join(localEnv, "settings.json"), b); e != nil {
-		return e
+	if localEnv != private {
+		if e = atomicWrite(filepath.Join(localEnv, "settings.json"), b); e != nil {
+			return e
+		}
+
 	}
 
 	dir := filepath.Join(root, cli.spec.PulumiDir)
 	stack := cli.spec.stackName(projectName, *env)
+	if cli.spec.DeploymentRegistry {
+		ctx = withPulumiTarget(ctx, *backend, filepath.Join(private, "Pulumi.yaml"))
+	}
 	var activeFeatureReport *featureReport
 	if *action == "deploy" {
 		started := time.Now().UTC()
@@ -1082,6 +1228,7 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 		return nil
 	}
 
+	teardownProgress(ctx, 0.3, "Prepare the Pulumi stack")
 	ui.phase("prepare", "Prepare the Pulumi stack")
 	if e = command(ctx, dir, "pulumi", "login", *backend, "--non-interactive"); e != nil {
 		return e
@@ -1092,6 +1239,12 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 			return outputIn(ctx, dir, "pulumi", "stack", "ls", "--json", "--non-interactive")
 		}); e != nil {
 		return e
+	}
+
+	if cli.spec.DeploymentRegistry {
+		if err := saveInitialPulumiConfig(dir, private, stack); err != nil {
+			return err
+		}
 	}
 
 	// Restore authoritative encrypted configuration before setting nonsecret values.
@@ -1124,10 +1277,11 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 	if *action == "report" || *action == "preview" || *action == "deploy" {
 		attempt := cli.newFeatureReport(ctx, root, dir, stack, private, local, Settings{1, *env, *profile, *region, *account, *backend}, projectName, *action)
 		if *action == "report" {
+			ui.phase("prepare", "Generate environment artifact report")
 			if err := attempt.finish(ctx, nil, *refreshReport); err != nil {
 				return err
 			}
-			attempt.publish(ctx, false)
+			attempt.publish(ctx)
 			return nil
 		}
 		eventFile, err := os.CreateTemp(private, "preview-events-*.json")
@@ -1140,13 +1294,14 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 			if err := attempt.finish(ctx, runErr, attempt.applied); err != nil {
 				runErr = errors.Join(runErr, fmt.Errorf("feature report could not be saved: %w", err))
 			}
-			attempt.publish(ctx, false)
+			attempt.publish(ctx)
 		}()
 		activeFeatureReport = attempt
-		attempt.publish(ctx, false)
+		attempt.publish(ctx)
 
 	}
 	if *action == "status" {
+		ui.phase("prepare", "Read stack outputs")
 		raw, e := outputIn(ctx, dir, "pulumi", "stack", "output", "--stack", stack, "--json")
 		if e != nil {
 			return e
@@ -1159,6 +1314,21 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 		return nil
 	}
 	var index *discoveryClient
+	if cli.spec.DeploymentRegistry && cli.spec.Discovery != nil && (*action == "deploy" || *action == "destroy") {
+		shared, err := cli.savedSharedIndex(central, projectName)
+		if err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+		if err == nil && shared.URL != "" {
+			if shared.Account != *account || (discoveryURL != "" && discoveryURL != shared.URL) ||
+				(discoveryRegion != "" && discoveryRegion != shared.Region) {
+				return errors.New("discovery target differs from this deployment’s saved shared index")
+			}
+			discoveryURL, discoveryRegion = shared.URL, shared.Region
+		} else if *action == "deploy" {
+			return errors.New("deploy or register the shared discovery index before deploying an environment")
+		}
+	}
 	if cli.spec.Discovery != nil && (*action == "deploy" || *action == "destroy") {
 		index, e = openDiscovery(ctx, private, *env, discoveryURL, discoveryRegion, *region)
 		if e != nil {
@@ -1180,7 +1350,7 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 		switch {
 		case ui.browser != nil && batch == nil:
 			target := wizardweb.TeardownTarget{
-				Title: "Remove environment " + *env, Name: projectName + " / " + *env,
+				Scope: "environment", Title: "Remove environment " + *env, Name: projectName + " / " + *env,
 				Targets: []string{fmt.Sprintf("%s · AWS %s · %s", stack, *account, *region)},
 				Effects: []string{"Composer will clear Pulumi protection and permanently delete resources managed by this stack."},
 				Intent:  "I want to remove this environment", Final: "Remove this environment", Type: stack,
@@ -1196,6 +1366,7 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 				return err
 			}
 		}
+		teardownProgress(ctx, 0.4, "Destroy the confirmed stack")
 		ui.phase("apply", "Destroy the confirmed stack")
 		if index != nil {
 			revision, err := index.begin(ctx, private)
@@ -1206,13 +1377,19 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 				return fmt.Errorf("discovery retirement failed: %w", err)
 			}
 		}
-		if err := teardown.destroy(stack, func(args ...string) error {
+		teardownProgress(ctx, 0.5, "Preparing resources for teardown")
+		if err := cli.destroyWithReport(ctx, root, dir, stack, private, local, Settings{1, *env, *profile, *region, *account, *backend}, teardown, func(args ...string) error {
 			return command(ctx, dir, append([]string{"pulumi"}, args...)...)
 		}); err != nil {
 			return err
 		}
 		if err := os.Remove(filepath.Join(private, "applied.json")); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return fmt.Errorf("stack destroyed, but its deployment receipt could not be removed: %w", err)
+		}
+		if cli.spec.DeploymentRegistry {
+			if err := os.Remove(filepath.Join(private, "discovery.json")); err != nil && !errors.Is(err, os.ErrNotExist) {
+				return fmt.Errorf("stack destroyed, but its discovery receipt could not be removed: %w", err)
+			}
 		}
 		return nil
 	}
@@ -1230,6 +1407,16 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 		return e
 	}
 	config := [][2]string{{"aws:region", *region}, {"archive", archive}}
+	domainConfig, err := cli.domainConfig(ctx, projectName, *env)
+	if err != nil {
+		return err
+	}
+	config = append(config, domainConfig...)
+	if err := cli.setOwnershipTags(ctx, *env, false, func(args ...string) error {
+		return command(ctx, dir, append([]string{"pulumi"}, args...)...)
+	}, stack); err != nil {
+		return err
+	}
 	if cli.spec.Memory != 0 {
 		config = append(config, [2]string{"memory", fmt.Sprint(*memory)})
 	}
@@ -1266,21 +1453,15 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 	ui.phase("preview", "Preview changes with Pulumi")
 	ui.heading("Preview changes")
 	if e = command(ctx, dir, cli.previewArgs(stack, plan, activeFeatureReport.previewLog)...); e != nil {
+		activeFeatureReport.diagnostic(ctx, "preview_failed", "Preview changes with Pulumi", e)
 		return e
 	}
-	if *action == "preview" && ui.browser == nil {
-		return nil
-	}
-
 	planBytes, e := os.ReadFile(plan)
 	if e != nil {
 		return e
 	}
-	if ui.browser != nil {
-		activeFeatureReport.publish(ctx, true, planBytes)
-		if err := ui.preview(planBytes, cli.spec, activeFeatureReport.previewLog); err != nil {
-			return err
-		}
+	if err := activeFeatureReport.preview(ctx, planBytes); err != nil {
+		return err
 	}
 	if *action == "preview" {
 		return nil
@@ -1358,20 +1539,48 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 		}
 		client := &http.Client{Timeout: 15 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 		if err := cli.spec.HealthCheck.ready(ctx, client, connection); err != nil {
-			return fmt.Errorf("stack applied, readiness failed: %w", err)
+			check := cli.spec.HealthCheck
+			activeFeatureReport.pendingCheck = &historyURLCheck{URL: strings.TrimRight(connection.APIURL, "/") + check.ProbePath, Method: check.ProbeMethod, Expected: check.ProbeStatus}
+			if index != nil {
+				activeFeatureReport.warn("discovery_publication_skipped")
+			}
+			return activeFeatureReport.pendingCheck.unverified(fmt.Errorf("stack applied, readiness failed: %w", err))
 		}
 	}
 	if index != nil {
-		ui.heading("Publish environment discovery")
+		ui.phase("apply", "Verify environment readiness")
+		ui.heading("Verify environment readiness")
 		connection, err := cli.spec.Discovery.fromOutputs(outputs)
 		if err != nil {
+			activeFeatureReport.warn("discovery_publication_skipped")
+			activeFeatureReport.diagnostic(ctx, "discovery_publication_skipped", "discovery publication skipped", err)
 			return fmt.Errorf("stack applied, discovery publication skipped: %w", err)
 		}
-		if err := cli.spec.Discovery.ready(ctx, index.http, connection); err != nil {
-			return fmt.Errorf("stack applied, discovery publication skipped: %w", err)
+		probe := cli.spec.Discovery
+		readinessErr := probe.ready(ctx, index.http, connection)
+		observation := healthObservation{URL: strings.TrimRight(connection.APIURL, "/") + probe.ProbePath, Method: probe.ProbeMethod, Expected: probe.ProbeStatus, At: time.Now().UTC(), Passed: readinessErr == nil}
+		if err := saveDeploymentJSON(filepath.Join(private, "endpoint-check.json"), observation); err != nil {
+			activeFeatureReport.warn("endpoint_observation_save_failed")
+			activeFeatureReport.diagnostic(ctx, "endpoint_observation_save_failed", "endpoint observation save failed", err)
 		}
+		if err := readinessErr; err != nil {
+			activeFeatureReport.pendingCheck = &historyURLCheck{URL: observation.URL, Method: probe.ProbeMethod, Expected: probe.ProbeStatus}
+			activeFeatureReport.warn("discovery_publication_skipped")
+			activeFeatureReport.diagnostic(ctx, "discovery_publication_skipped", "discovery publication skipped", err)
+			return activeFeatureReport.pendingCheck.unverified(fmt.Errorf("stack applied, discovery publication skipped: %w", err))
+		}
+		ui.phase("apply", "Publish environment discovery")
+		ui.heading("Publish environment discovery")
 		if _, err := index.change(ctx, discovery.Change{Operation: "publish", Revision: revision, Configuration: &connection}); err != nil {
+			activeFeatureReport.warn("discovery_publication_failed")
+			activeFeatureReport.diagnostic(ctx, "discovery_publication_failed", "discovery publication failed", err)
 			return fmt.Errorf("stack applied, discovery publication failed: %w", err)
+		}
+		if err := saveDeploymentJSON(filepath.Join(private, "published-revision.json"), struct {
+			Revision int64
+			At       time.Time
+		}{revision, time.Now().UTC()}); err != nil {
+			return fmt.Errorf("discovery published, saving revision receipt: %w", err)
 		}
 	}
 	ui.heading("Deployment complete")

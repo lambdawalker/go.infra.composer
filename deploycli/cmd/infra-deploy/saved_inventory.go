@@ -26,11 +26,14 @@ func (cli deployCLI) savedInventory(root, requestedProject, requestedEnv string)
 		return report, "repository"
 	}
 	composerDir := filepath.Join(home, ".infra-composer")
-	project := registeredProject(root, composerDir, requestedProject)
+	project := cli.spec.registeredProject(root, composerDir, requestedProject)
 	if project == "" {
 		return report, "repository"
 	}
 	central := filepath.Join(composerDir, project)
+	if cli.spec.DeploymentRegistry {
+		local = central
+	}
 	if requestedEnv == "" {
 		var flags struct {
 			Version     int
@@ -59,8 +62,24 @@ func (cli deployCLI) savedInventory(root, requestedProject, requestedEnv string)
 	report.Scope.Backend = settings.Backend
 	cache := reporting.CachePath(filepath.Join(private, "reports"), report.Scope)
 	previous, err := reporting.LoadCache(cache, report.Scope)
+	// Older installations may have saved the teardown bundle but retained the
+	// pre-teardown inventory cache. Prefer newer scoped operation evidence.
+	if _, receiptErr := os.Stat(filepath.Join(private, "applied.json")); os.IsNotExist(receiptErr) && previous.Metadata.Operation != "destroy" {
+		var latest reporting.Report
+		for _, r := range deploymentHistory(local, report.Scope) {
+			if r.FinishedAt.After(latest.Metadata.FinishedAt) {
+				latest = r.Report
+			}
+		}
+		if removed, ok := removedInventory(latest); ok && !removed.Metadata.FinishedAt.Before(previous.Metadata.FinishedAt) {
+			return removed, "teardown"
+		}
+	}
 	if err != nil {
 		return report, "saved-target"
+	}
+	if removed, ok := removedInventory(previous); ok {
+		return removed, "teardown"
 	}
 	cli.spec.restoreCachedGroups(&previous)
 	if len(cli.spec.ArtifactFeaturePrefixes) > 0 || len(cli.spec.LegacyComponentNames) > 0 {
@@ -74,6 +93,14 @@ func (cli deployCLI) savedInventory(root, requestedProject, requestedEnv string)
 	}
 	previous.Metadata.Revision = ""
 	return previous, "saved-report"
+}
+
+func removedInventory(report reporting.Report) (reporting.Report, bool) {
+	if report.Metadata.Operation != "destroy" || (report.Metadata.Outcome != "succeeded" && report.Metadata.Outcome != "incomplete") {
+		return report, false
+	}
+	report.Artifacts = slices.DeleteFunc(slices.Clone(report.Artifacts), func(a reporting.Artifact) bool { return !strings.HasPrefix(a.Key, "bootstrap:") })
+	return report, true
 }
 
 // Legacy reports discarded component flags and parent links. A child URN keeps
@@ -129,9 +156,11 @@ func (cli deployCLI) publishSavedInventory(session *wizardweb.Session, root, pro
 		return
 	}
 	report, source := cli.savedInventory(root, project, env)
+	drift := cli.savedDrift(root, project, report.Scope)
+	report, source = inventoryWithSavedDrift(report, source, drift)
 	session.InventoryWithSource(report, source)
-	session.SetDrift(cli.savedDrift(root, project, report.Scope))
-	session.SetDeploymentHistory(deploymentHistory(filepath.Join(root, ".deploy"), report.Scope))
+	session.SetDrift(drift)
+	session.SetDeploymentHistory(deploymentHistory(cli.browserDataPath(root, project), report.Scope))
 	session.SetSettingsFields(cli.startupSettingsFields(root, project, env, report, source))
 	session.SetDeploymentDirectories(cli.browserDeploymentDirectories(root, project, env))
 }
@@ -144,7 +173,7 @@ func (cli deployCLI) startupSettingsFields(root, requestedProject, requestedEnv 
 	if project == "" {
 		project = cli.spec.PulumiProject
 	}
-	if validProjectName(requestedProject) {
+	if validProjectName(requestedProject) || (cli.spec.DeploymentRegistry && validDeploymentName(requestedProject)) {
 		project = requestedProject
 	}
 	environment := requestedEnv
@@ -160,7 +189,21 @@ func (cli deployCLI) startupSettingsFields(root, requestedProject, requestedEnv 
 		canCreateBucket: true, hasMemory: cli.spec.Memory != 0, memory: cli.spec.Memory,
 		inputs: cli.spec.inputFlags(flag.NewFlagSet("workspace-inputs", flag.ContinueOnError)),
 	}
-	if source != "repository" {
+	if cli.spec.DeploymentRegistry && source != "repository" {
+		if home, err := os.UserHomeDir(); err == nil {
+			composerDir := filepath.Join(home, ".infra-composer")
+			if name := cli.spec.registeredProject(root, composerDir, requestedProject); name != "" {
+				form.project = name
+				private := filepath.Join(composerDir, name, "environments", environment)
+				form.defaults, _ = form.inputs.defaults(cli.spec.InputsFile, private)
+				var saved Settings
+				if readDeploymentJSON(filepath.Join(private, "settings.json"), &saved) == nil && saved.Environment == environment &&
+					saved.Account == report.Scope.Account && saved.Region == report.Scope.Region && saved.Backend == report.Scope.Backend {
+					form.saved, form.target = saved, saved
+				}
+			}
+		}
+	} else if source != "repository" {
 		// savedInventory verified that the local project belongs to this checkout
 		// and that its central registry matches. Reuse that identity, not a hint.
 		var record projectRecord
@@ -196,6 +239,9 @@ func (cli deployCLI) startupSettingsFields(root, requestedProject, requestedEnv 
 			}
 		}
 	}
+	form.pulumiProject, form.stack = cli.spec.PulumiProject, cli.spec.stackName(form.project, environment)
+	form.private = filepath.Join(cli.browserDataPath(root, form.project), "environments", environment)
+	form.domainFields = cli.domainFields(root, form.project, environment)
 	fields := form.fields()
 	values := make(map[string]string)
 	for _, field := range fields {

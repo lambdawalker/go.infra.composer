@@ -22,7 +22,7 @@ set -eu
 [ "$1" = refresh ] && [ "$2" = --preview-only ] && [ "$3" = --non-interactive ] && [ "$4" = --json ]
 [ "$5" = --stack ] && [ "$6" = test-dev ] && [ "$7" = --event-log ]
 [ "$9" = --run-program=false ] && [ "${10}" = --config-file ] && [ "${11}" = stack.yaml ]
-printf '%s\n' '{"resourceOutputsEvent":{"metadata":{"urn":"changed","op":"update","new":{"id":"example"}}}}' > "$8"
+printf '%s\n' '{"resOutputsEvent":{"metadata":{"urn":"changed","op":"update","new":{"id":"example"}}}}' > "$8"
 `
 	if err := os.WriteFile(filepath.Join(dir, "pulumi"), []byte(script), 0700); err != nil {
 		t.Fatal(err)

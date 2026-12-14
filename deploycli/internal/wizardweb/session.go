@@ -8,7 +8,9 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
+	"github.com/lambdawalker/go.infra.composer/deploycli/internal/indexreport"
 	"github.com/lambdawalker/go.infra.composer/reporting"
 )
 
@@ -19,18 +21,20 @@ type Option struct {
 }
 
 type Field struct {
-	Name     string   `json:"name"`
-	Group    string   `json:"group"`
-	Label    string   `json:"label"`
-	Value    string   `json:"value"`
-	Kind     string   `json:"kind"`
-	Saved    bool     `json:"saved,omitempty"`
-	Options  []Option `json:"options,omitempty"`
-	Action   *Option  `json:"action,omitempty"`
-	ReadOnly bool     `json:"readOnly,omitempty"`
-	Composed bool     `json:"composed,omitempty"`
-	Help     string   `json:"help,omitempty"`
-	Error    string   `json:"error,omitempty"`
+	Name      string   `json:"name"`
+	Group     string   `json:"group"`
+	Label     string   `json:"label"`
+	Value     string   `json:"value"`
+	Kind      string   `json:"kind"`
+	Saved     bool     `json:"saved,omitempty"`
+	Options   []Option `json:"options,omitempty"`
+	Action    *Option  `json:"action,omitempty"`
+	ReadOnly  bool     `json:"readOnly,omitempty"`
+	Composed  bool     `json:"composed,omitempty"`
+	Help      string   `json:"help,omitempty"`
+	Error     string   `json:"error,omitempty"`
+	WhenField string   `json:"whenField,omitempty"`
+	WhenValue string   `json:"whenValue,omitempty"`
 }
 
 type Prompt struct {
@@ -40,6 +44,7 @@ type Prompt struct {
 	Default          string                              `json:"default,omitempty"`
 	CountdownSeconds int                                 `json:"countdownSeconds,omitempty"`
 	Message          string                              `json:"message,omitempty"`
+	Modal            bool                                `json:"modal,omitempty"`
 	SubmitLabel      string                              `json:"submitLabel,omitempty"`
 	Options          []Option                            `json:"options,omitempty"`
 	Fields           []Field                             `json:"fields,omitempty"`
@@ -70,32 +75,35 @@ type PropertyChange struct {
 // ArtifactView contains only the safe identity and relationship fields used by
 // the workspace. Provider configuration and credentials never enter the page.
 type ArtifactView struct {
-	Attachment   string   `json:"attachment,omitempty"`
-	IconVariant  string   `json:"iconVariant,omitempty"`
-	Key          string   `json:"key"`
-	Name         string   `json:"name"`
-	Type         string   `json:"type"`
-	Description  string   `json:"description,omitempty"`
-	Parent       string   `json:"parent,omitempty"`
-	Component    bool     `json:"component,omitempty"`
-	Dependencies []string `json:"dependencies,omitempty"`
-	Owner        string   `json:"owner,omitempty"`
-	Feature      string   `json:"feature,omitempty"`
-	Action       string   `json:"action,omitempty"`
-	Presence     string   `json:"presence"`
+	DeclarationURL string   `json:"declarationURL,omitempty"`
+	ConsoleURL     string   `json:"consoleURL,omitempty"`
+	Attachment     string   `json:"attachment,omitempty"`
+	IconVariant    string   `json:"iconVariant,omitempty"`
+	Key            string   `json:"key"`
+	Name           string   `json:"name"`
+	Type           string   `json:"type"`
+	Description    string   `json:"description,omitempty"`
+	Parent         string   `json:"parent,omitempty"`
+	Component      bool     `json:"component,omitempty"`
+	Dependencies   []string `json:"dependencies,omitempty"`
+	Owner          string   `json:"owner,omitempty"`
+	Feature        string   `json:"feature,omitempty"`
+	Action         string   `json:"action,omitempty"`
+	Presence       string   `json:"presence"`
 }
 
 type InventoryView struct {
-	Source      string         `json:"source,omitempty"`
-	Repository  string         `json:"repository,omitempty"`
-	Environment string         `json:"environment,omitempty"`
-	Account     string         `json:"account,omitempty"`
-	Region      string         `json:"region,omitempty"`
-	Project     string         `json:"project,omitempty"`
-	Backend     string         `json:"backend,omitempty"`
-	Stack       string         `json:"stack,omitempty"`
-	Revision    string         `json:"revision,omitempty"`
-	Artifacts   []ArtifactView `json:"artifacts"`
+	Issues      []reporting.IssueCard `json:"issues,omitempty"`
+	Source      string                `json:"source,omitempty"`
+	Repository  string                `json:"repository,omitempty"`
+	Environment string                `json:"environment,omitempty"`
+	Account     string                `json:"account,omitempty"`
+	Region      string                `json:"region,omitempty"`
+	Project     string                `json:"project,omitempty"`
+	Backend     string                `json:"backend,omitempty"`
+	Stack       string                `json:"stack,omitempty"`
+	Revision    string                `json:"revision,omitempty"`
+	Artifacts   []ArtifactView        `json:"artifacts"`
 }
 
 // Substep records a stage within a deployment phase for the progress tree.
@@ -106,7 +114,132 @@ type Substep struct {
 	Status string `json:"status"`
 }
 
+type DeletionTarget struct {
+	CompletedSteps []string `json:"completedSteps,omitempty"`
+	Progress       float64  `json:"progress"`
+	Step           string   `json:"step,omitempty"`
+	Stack          string   `json:"stack"`
+	Status         string   `json:"status"`
+}
+
+// AdvanceStep retains finished milestones even when browser polling skips an update.
+func (t *DeletionTarget) AdvanceStep(next string) {
+	if next == t.Step {
+		return
+	}
+	if t.Step != "" {
+		t.CompletedSteps = append(t.CompletedSteps, t.Step)
+	}
+	t.Step = next
+}
+
+type DeletionReport struct {
+	Output   []string         `json:"output,omitempty"`
+	Finished bool             `json:"finished,omitempty"`
+	ID       uint64           `json:"id"`
+	Targets  []DeletionTarget `json:"targets"`
+	Error    string           `json:"error,omitempty"`
+}
+
+func (s *Session) SetDeletionReport(report DeletionReport) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if old := s.view.Deletion; old != nil && old.ID == report.ID {
+		report.Output = old.Output
+	}
+	report.Targets = slices.Clone(report.Targets)
+	for i := range report.Targets {
+		report.Targets[i].CompletedSteps = slices.Clone(report.Targets[i].CompletedSteps)
+	}
+	report.Error = s.redact(report.Error)
+	s.view.Deletion = &report
+	s.view.Revision++
+}
+
+type Readiness struct {
+	StartedAt   time.Time `json:"startedAt"`
+	ID          uint64    `json:"id"`
+	URL         string    `json:"url"`
+	Method      string    `json:"method"`
+	Expected    int       `json:"expected"`
+	Attempt     int       `json:"attempt"`
+	Observation string    `json:"observation"`
+}
+
+func (s *Session) BeginReadiness(parent context.Context, address, method string, expected int) (context.Context, func(int, string), func() error) {
+	ctx, cancel := context.WithCancelCause(parent)
+	s.mu.Lock()
+	s.view.Revision++
+	state := Readiness{StartedAt: time.Now().UTC(), ID: s.view.Revision, URL: address, Method: method, Expected: expected}
+	s.view.Readiness = &state
+	s.stopReadinessCheck = cancel
+	s.mu.Unlock()
+	update := func(attempt int, observation string) {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		next := state
+		next.Attempt, next.Observation = attempt, observation
+		s.view.Readiness = &next
+		s.view.Revision++
+	}
+	finish := func() error {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		err := context.Cause(ctx)
+		cancel(nil)
+		s.stopReadinessCheck = nil
+		s.view.Readiness = nil
+		s.view.Revision++
+		return err
+	}
+	return ctx, update, finish
+}
+
+func (s *Session) stopReadiness(id uint64) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.vaultLocked() || s.view.Readiness == nil || s.view.Readiness.ID != id {
+		return false
+	}
+	s.stopReadinessCheck(errors.New("readiness check stopped by user"))
+	return true
+}
+
+// VerificationError identifies a post-apply check that did not establish readiness.
+type VerificationError struct {
+	Check string
+	Cause error
+}
+
+func (e *VerificationError) Error() string { return e.Cause.Error() }
+func (e *VerificationError) Unwrap() error { return e.Cause }
+
+// Report-writing and other independent errors must still fail the action.
+func PendingVerification(err error) *VerificationError {
+	switch e := err.(type) {
+	case *VerificationError:
+		return e
+	case interface{ Unwrap() []error }:
+		var check *VerificationError
+		for _, part := range e.Unwrap() {
+			check = PendingVerification(part)
+			if check == nil {
+				return nil
+			}
+		}
+		return check
+	case interface{ Unwrap() error }:
+		return PendingVerification(e.Unwrap())
+	}
+	return nil
+}
+
 type view struct {
+	PendingVerification string                   `json:"pendingVerification,omitempty"`
+	Readiness           *Readiness               `json:"readiness,omitempty"`
+	Deletion            *DeletionReport          `json:"deletion,omitempty"`
+	IndexSelected       bool                     `json:"indexSelected"`
+	SharedIndex         *SharedIndex             `json:"sharedIndex,omitempty"`
 	CanCheckDrift       bool                     `json:"canCheckDrift,omitempty"`
 	Drift               *DriftView               `json:"drift,omitempty"`
 	Locked              bool                     `json:"locked,omitempty"`
@@ -147,23 +280,30 @@ type reply struct {
 }
 
 type Session struct {
-	artifactAttachments  map[string]string
-	artifactIconVariants map[string]string
-	pendingDriftRun      uint64
-	instanceID           string
-	repository           string
-	vault                vaultSession
-	savedPasswords       map[string]map[string]bool
-	mu                   sync.Mutex
-	view                 view
-	response             chan reply
-	cancel               context.CancelFunc
-	close                context.CancelFunc
-	secrets              []string
-	commandFailures      []string
-	home                 chan struct{}
-	resolveEnvironment   func(string, string) (EnvironmentTarget, error)
-	history              []DeploymentHistoryRecord
+	recheckingHistory        bool
+	stopReadinessCheck       context.CancelCauseFunc
+	reportReader             ReportReader
+	standardIndexAttachments map[string]string
+	standardIndexLinks       map[string]string
+	declarationLinks         map[string]string
+	artifactAttachments      map[string]string
+	artifactIconVariants     map[string]string
+	pendingDriftRun          uint64
+	instanceID               string
+	repository               string
+	vault                    vaultSession
+	savedPasswords           map[string]map[string]bool
+	commonPasswords          map[string]bool
+	mu                       sync.Mutex
+	view                     view
+	response                 chan reply
+	cancel                   context.CancelFunc
+	close                    context.CancelFunc
+	secrets                  []string
+	commandFailures          []string
+	home                     chan struct{}
+	resolveEnvironment       func(string, string) (EnvironmentTarget, error)
+	history                  []DeploymentHistoryRecord
 }
 
 func newSession(title string, close context.CancelFunc) *Session {
@@ -215,13 +355,16 @@ func (s *Session) SetSettingsFields(fields []Field) {
 
 func (s *Session) setSettingsFields(fields []Field) {
 	copy := cloneFields(fields)
-	saved := s.savedPasswords[s.view.Environment]
+	saved := s.savedPasswords[s.targetScope()]
 	for i := range copy {
 		field := &copy[i]
 		if field.Kind == "password" {
 			field.Value = ""
 			if stored, ok := saved[field.Name]; ok {
 				field.Saved = stored
+			}
+			if s.commonPasswords[field.Name] {
+				field.Saved = true
 			}
 		} else {
 			field.Value = s.redact(field.Value)
@@ -251,7 +394,16 @@ func (s *Session) SetPasswordSaved(saved map[string]bool) {
 	if s.savedPasswords == nil {
 		s.savedPasswords = make(map[string]map[string]bool)
 	}
-	s.savedPasswords[s.view.Environment] = maps.Clone(saved)
+	s.savedPasswords[s.targetScope()] = maps.Clone(saved)
+	s.setSettingsFields(s.view.SettingsFields)
+	s.view.Revision++
+}
+
+// Shared credential markers apply to every stack; no decrypted values enter the view.
+func (s *Session) SetCommonPasswordSaved(saved map[string]bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.commonPasswords = maps.Clone(saved)
 	s.setSettingsFields(s.view.SettingsFields)
 	s.view.Revision++
 }
@@ -307,10 +459,13 @@ func (s *Session) ask(ctx context.Context, prompt Prompt) (reply, error) {
 		s.mu.Unlock()
 		return reply{}, err
 	}
+	if prompt.Kind == "actions" && s.view.SharedIndex != nil {
+		prompt.Options = slices.Clone(s.view.ActionOptions)
+	}
 	if prompt.Kind == "actions" && s.pendingDriftRun == s.view.Run {
 		s.pendingDriftRun = 0
+		_, action := s.driftTarget()
 		s.mu.Unlock()
-		action := DriftAction
 		return reply{Value: &action}, nil
 	}
 	s.view.Revision++
@@ -335,6 +490,9 @@ func (s *Session) answer(id uint64, answer reply) bool {
 	if s.vaultLocked() || prompt == nil || prompt.ID != id || s.view.Status != "running" {
 		return false
 	}
+	if prompt.Kind == "finish-deletion" && (answer.Value == nil || (*answer.Value != "keep" && *answer.Value != "remove "+prompt.Label)) {
+		return false
+	}
 	if prompt.Kind == "environment" {
 		return false
 	}
@@ -354,7 +512,8 @@ func (s *Session) answer(id uint64, answer reply) bool {
 		return true
 	}
 	if prompt.Kind == "actions" {
-		if s.resolveEnvironment != nil && s.view.Environment == "" {
+		if s.resolveEnvironment != nil && s.view.Environment == "" && !s.view.IndexSelected &&
+			(answer.Value == nil || (*answer.Value != "deploy-index" && *answer.Value != "register-index")) {
 			return false
 		}
 		if answer.Value == nil || *answer.Value == ProjectTeardownAction || !slices.ContainsFunc(prompt.Options, func(option Option) bool {
@@ -483,7 +642,16 @@ func (s *Session) protect(values ...string) {
 func (s *Session) Note(text string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	text = s.redact(strings.TrimSpace(text))
+	s.appendActivity(s.redact(strings.TrimSpace(text)))
+}
+
+func (s *Session) ProcessLine(line string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.appendActivity(s.sanitizeDiagnostic(line))
+}
+
+func (s *Session) appendActivity(text string) {
 	if text == "" {
 		return
 	}
@@ -494,6 +662,12 @@ func (s *Session) Note(text string) {
 		s.view.Activity = slices.Delete(s.view.Activity, 0, 1)
 	}
 	s.view.Activity = append(s.view.Activity, text)
+	if d := s.view.Deletion; d != nil && !d.Finished {
+		if len(d.Output) >= 1000 {
+			d.Output = slices.Delete(d.Output, 0, 1)
+		}
+		d.Output = append(d.Output, text)
+	}
 	s.view.Revision++
 }
 
@@ -571,15 +745,38 @@ func (s *Session) setInventory(report reporting.Report, source string) {
 		s.setDeploymentHistory(nil)
 		s.view.Drift = nil
 	}
-	attachments := reporting.ResolveAttachments(report.Artifacts, s.artifactAttachments)
+	if s.view.IndexSelected && source != "teardown" {
+		report = indexreport.Group(report)
+	}
+	hints := s.artifactAttachments
+	if s.view.IndexSelected && s.standardIndexAttachments != nil {
+		hints = s.standardIndexAttachments
+	}
+	attachments := reporting.ResolveAttachments(report.Artifacts, hints)
 	items := make([]ArtifactView, 0, len(report.Artifacts))
 	for _, a := range report.Artifacts {
 		dependencies := make([]string, 0, len(a.Dependencies))
 		for _, key := range a.Dependencies {
 			dependencies = append(dependencies, s.redact(key))
 		}
+		consoleURL := ""
+		if s.redact(a.ProviderID) == a.ProviderID && a.Observation.Status != reporting.Absent && !a.Component {
+			consoleURL = artifactConsoleURL(report.Scope.Region, a.Type, a.ProviderID)
+		}
+		sourceURL := declarationURL(report.Scope.Repository, report.Metadata.Revision, a.Declaration)
+		if sourceURL == "" {
+			sourceURL = s.declarationLinks[a.Type+"::"+a.Name]
+		}
+		if s.view.IndexSelected && s.standardIndexLinks != nil && !a.Component {
+			sourceURL = s.standardIndexLinks[a.Type+"::"+a.Name]
+			if sourceURL == "" {
+				sourceURL = s.standardIndexLinks[a.Type+"::"]
+			}
+		}
 		items = append(items, ArtifactView{
-			Key: s.redact(a.Key), Name: s.redact(a.Name), Type: a.Type,
+			DeclarationURL: sourceURL,
+			ConsoleURL:     consoleURL,
+			Key:            s.redact(a.Key), Name: s.redact(a.Name), Type: a.Type,
 			Description: s.redact(a.Description),
 			IconVariant: s.artifactIconVariants[a.Name],
 			Attachment:  s.redact(attachments[a.Key]),
@@ -588,7 +785,18 @@ func (s *Session) setInventory(report reporting.Report, source string) {
 			Action:       a.PlannedAction, Presence: string(a.Observation.Status),
 		})
 	}
-	s.view.Inventory = &InventoryView{
+	// Live inventory exposes observations and diagnostics, excluding provider configuration.
+	issueReport := report
+	issueReport.Artifacts = slices.Clone(report.Artifacts)
+	for i := range issueReport.Artifacts {
+		issueReport.Artifacts[i].Configuration = nil
+	}
+	cards := reporting.ReportIssueCards(issueReport)
+	for i := range cards {
+		cards[i].Title = s.redact(cards[i].Title)
+		cards[i].Log = s.redact(cards[i].Log)
+	}
+	s.view.Inventory = &InventoryView{Issues: cards,
 		Source:     source,
 		Repository: s.redact(report.Scope.Repository), Environment: report.Scope.Environment,
 		Account: report.Scope.Account, Region: report.Scope.Region,
@@ -634,6 +842,11 @@ func (s *Session) snapshot() view {
 		return view{Revision: s.view.Revision, Locked: true}
 	}
 	v := s.view
+	if v.Deletion != nil {
+		d := *v.Deletion
+		d.Output = slices.Clone(d.Output)
+		v.Deletion = &d
+	}
 	v.CanCheckDrift = s.canCheckDrift()
 	v.Activity = slices.Clone(v.Activity)
 	v.Visited = slices.Clone(v.Visited)
@@ -653,8 +866,12 @@ func (s *Session) finish(err error) <-chan struct{} {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	cancelled := s.view.Status == "stopping" || errors.Is(err, context.Canceled)
+	stopping := s.view.Status == "stopping"
+	check := PendingVerification(err)
 	s.view.Status = "complete"
 	switch {
+	case !stopping && check != nil:
+		s.view.PendingVerification = s.sanitizeDiagnostic(check.Check + " · " + err.Error())
 	case cancelled:
 		s.view.Status = "cancelled"
 	case err != nil:
@@ -663,6 +880,9 @@ func (s *Session) finish(err error) <-chan struct{} {
 	}
 	if n := len(s.view.Substeps); n > 0 {
 		s.view.Substeps[n-1].Status = s.view.Status
+		if s.view.PendingVerification != "" {
+			s.view.Substeps[n-1].Status = "inconclusive"
+		}
 	}
 	if s.view.Status != "complete" {
 		s.view.Diagnostics = s.failureDiagnostics()
@@ -691,11 +911,12 @@ func (s *Session) returnToActions(revision uint64) bool {
 func (s *Session) resetForActions() {
 	s.history = nil
 	s.view = view{
-		Run: s.view.Run + 1, Revision: s.view.Revision + 1, Title: s.view.Title,
+		Deletion: s.view.Deletion, Run: s.view.Run + 1, Revision: s.view.Revision + 1, Title: s.view.Title,
 		Phase: "settings", PhaseTitle: "Getting ready", Status: "running",
 		SettingsFields: s.view.SettingsFields, ActionOptions: s.view.ActionOptions, ActionDefault: s.view.ActionDefault,
 		Folders:     s.view.Folders,
 		Environment: s.view.Environment, Environments: s.view.Environments,
+		SharedIndex: s.view.SharedIndex, IndexSelected: s.view.IndexSelected,
 		OpenEnvironments: s.view.OpenEnvironments, CanRemoveAll: s.view.CanRemoveAll,
 	}
 	close(s.home)

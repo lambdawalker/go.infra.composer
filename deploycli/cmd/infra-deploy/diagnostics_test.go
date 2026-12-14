@@ -17,3 +17,15 @@ func TestDiagnosticTailKeepsOnlyRecentCompleteLines(t *testing.T) {
 		t.Fatalf("unexpected tail: %q", got)
 	}
 }
+
+func TestProcessLinesEmitWholeLinesAcrossWrites(t *testing.T) {
+	var lines []string
+	w := processLines{emit: func(line string) { lines = append(lines, line) }}
+	for _, chunk := range []string{"to", "ken=value\n", strings.Repeat("x", diagnosticTailLimit+1), "tail\n", "done"} {
+		w.Write([]byte(chunk))
+	}
+	w.flush()
+	if got := strings.Join(lines, "|"); got != "token=value|[Long output line omitted]|done" {
+		t.Fatal(got)
+	}
+}
