@@ -172,12 +172,13 @@
           <div id="settings-controls-bottom" class="local-actions" hidden></div>
           <div id="settings-standby" aria-label="Deployment settings"></div>
         </section>
-        <section class="tab-panel editor-panel" id="folders-panel" role="tabpanel" aria-labelledby="folders-tab" tabindex="0" hidden>
-          <details open class="deployment-directories" id="deployment-directories" hidden>
-            <summary>Deployment folders</summary>
-            <ul id="deployment-directory-list"></ul>
-            <p id="deployment-directory-status" role="status" hidden></p>
-          </details>
+        <section class="tab-panel deployment-directories" id="folders-panel" role="tabpanel" aria-labelledby="folders-tab" tabindex="0" hidden>
+          <header class="folders-heading">
+            <h2>Deployment folders</h2><span id="folders-count"></span>
+            <p>Local directories, Pulumi state, and Infra Composer records used by <strong id="folders-target"></strong>.</p>
+          </header>
+          <ul id="deployment-directory-list"></ul>
+          <p id="deployment-directory-status" role="status" hidden></p>
           <p id="folders-empty">No deployment folders available for this target.</p>
         </section>
         {{template "topology.html" .}}

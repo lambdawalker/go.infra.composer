@@ -810,11 +810,7 @@ new IntersectionObserver(([entry]) => {
     entry.boundingClientRect.bottom <= entry.rootBounds.bottom;
 }, {root:get("inputs-panel"), threshold:[0, 1]}).observe(settingsBottom);
 
-const deploymentFolders = get("deployment-directories");
 let deploymentFoldersKey = "";
-deploymentFolders.addEventListener("toggle", () => {
-  if (deploymentFolders.open) pauseCountdown();
-});
 
 function directoryIcon(pathData) {
   const ns = "http://www.w3.org/2000/svg";
@@ -830,10 +826,12 @@ function directoryIcon(pathData) {
 function renderDeploymentDirectories(view) {
   const directories = view.deploymentDirectories || [];
   const environment = view.environment || "";
-  const key = JSON.stringify([environment, directories]);
+  const target = view.indexSelected ? "Shared index" : environment;
+  const key = JSON.stringify([environment, target, directories]);
   if (key === deploymentFoldersKey) return;
   deploymentFoldersKey = key;
-  deploymentFolders.hidden = directories.length === 0;
+  get("folders-target").textContent = target ? "the " + target + " deployment target" : "this deployment target";
+  get("folders-count").textContent = directories.length + (directories.length === 1 ? " location" : " locations");
   get("folders-empty").hidden = directories.length > 0;
   const status = get("deployment-directory-status");
   status.hidden = true;

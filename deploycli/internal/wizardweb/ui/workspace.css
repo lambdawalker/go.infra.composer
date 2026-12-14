@@ -127,12 +127,16 @@
 .preview-workspace .editor-panel #panel form {max-width:none}
 .preview-workspace #inputs-panel #panel .panel-heading {position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;padding:0;border:0}
 .preview-workspace #inputs-panel #panel .panel-body {padding-top:0}
-.preview-workspace .deployment-directories {margin:0 0 14px;border:1px solid var(--line);border-radius:6px;background:var(--elevated)}
-.preview-workspace .deployment-directories summary {padding:11px 12px;cursor:pointer;font-size:13px;font-weight:650}
+.folders-heading {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:5px 12px;padding:16px}
+.folders-heading h2,.folders-heading p {margin:0}
+.folders-heading h2 {font-size:14px}
+.folders-heading p {grid-column:1/-1;color:var(--muted)}
+#folders-count {padding:2px 7px;border:1px solid var(--line);border-radius:4px;color:var(--muted);font:12px monospace}
+#folders-empty {padding:0 16px}
 .preview-workspace .deployment-directories ul {margin:0;padding:0;list-style:none;container-type:inline-size}
 .preview-workspace .deployment-directories li {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:8px 16px;padding:14px 16px;border-top:1px solid var(--line);background:var(--editor)}
-.preview-workspace .deployment-directories strong,.directory-actions,.directory-actions button {display:flex;align-items:center;gap:7px}
-.preview-workspace .deployment-directories strong {font-size:13px}
+.preview-workspace .deployment-directories li strong,.directory-actions,.directory-actions button {display:flex;align-items:center;gap:7px}
+.preview-workspace .deployment-directories li strong {font-size:13px}
 .preview-workspace .deployment-directories small {display:block;margin:4px 0 7px;color:var(--muted);font-size:12px}
 .preview-workspace .deployment-directories code {display:block;padding:5px 9px;border:1px solid var(--line);border-radius:4px;background:var(--surface);overflow-wrap:anywhere;font-size:12px}
 .deployment-directories svg {width:15px;height:15px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round}
