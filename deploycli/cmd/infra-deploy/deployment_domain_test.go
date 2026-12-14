@@ -3,10 +3,12 @@ package main
 import (
 	"context"
 	"github.com/lambdawalker/go.infra.composer/reporting"
+	"github.com/lambdawalker/go.infra.composer/reporting/pulumicli"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestDeploymentDomainValidationAndDistinctHostnames(t *testing.T) {
@@ -125,5 +127,45 @@ func TestDeploymentDomainContractCannotBeOverridden(t *testing.T) {
 	cli.spec.DeploymentDomain = true
 	if err := cli.spec.validate(); err == nil {
 		t.Fatal("domain requires named deployment and shared stack")
+	}
+}
+
+func TestOwnershipTagsSetIndividualKeys(t *testing.T) {
+	cli := fixture(t, "email")
+	ctx := context.WithValue(t.Context(), deploymentDomainKey{}, deploymentDomain{Domain: "example.com"})
+	for _, item := range []struct {
+		env, owner string
+		index      bool
+	}{{"shared", "github.com/lambdawalker/go.infra.composer", true}, {"dev", cli.owner(), false}} {
+		got := map[string]string{}
+		err := cli.setOwnershipTags(ctx, item.env, item.index, func(args ...string) error {
+			if args[2] != "--path" || args[4] != "target" {
+				t.Fatal(args)
+			}
+			got[args[len(args)-2]] = args[len(args)-1]
+			return nil
+		}, "target")
+		if err != nil || got[`aws:defaultTags.tags["ic:domain"]`] != "example.com" || got[`aws:defaultTags.tags["ic:environment"]`] != item.env || got[`aws:defaultTags.tags["ic:owner"]`] != item.owner {
+			t.Fatal(got, err)
+		}
+	}
+}
+
+func TestIndexOwnershipEvidence(t *testing.T) {
+	state := `{"deployment":{"resources":[{"type":"aws:apigatewayv2/api:Api","urn":"urn:pulumi:s::p::aws:apigatewayv2/api:Api::api","id":"api-1","outputs":{"tagsAll":{"ic:owner":"github.com/lambdawalker/go.infra.composer","ic:environment":"shared","ic:domain":"example.com"}}},{"type":"aws:apigatewayv2/route:Route","urn":"urn:pulumi:s::p::aws:apigatewayv2/route:Route::route","id":"route-1","inputs":{"apiId":"api-1"}}]}}`
+	as, err := pulumicli.ReadState(strings.NewReader(state), time.Now())
+	if err != nil || len(as) != 2 {
+		t.Fatal(as, err)
+	}
+	report := reporting.Report{Scope: reporting.Scope{Environment: "shared-index"}, Artifacts: as}
+	r := featureReport{ownershipDomain: "example.com"}
+	r.applyDeclaredOwnership(&report)
+	for _, a := range report.Artifacts {
+		if a.OwnershipEnvironment != "shared" || a.OwnershipDomain != "example.com" || a.OwnershipTagsRecorded != (a.Name == "api") {
+			t.Fatal(a)
+		}
+		if a.Name == "route" && a.Parent != "urn:pulumi:s::p::aws:apigatewayv2/api:Api::api" {
+			t.Fatal(a)
+		}
 	}
 }

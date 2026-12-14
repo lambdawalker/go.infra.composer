@@ -22,6 +22,7 @@ func (cli deployCLI) owner() string { return "github.com/" + cli.spec.Repository
 type reportRunner func(context.Context, string, ...string) ([]byte, error)
 type featureReport struct {
 	drift                            *reporting.Report
+	ownershipDomain                  string
 	driftPath                        string
 	pendingCheck                     *historyURLCheck
 	cli                              deployCLI
@@ -35,7 +36,7 @@ type featureReport struct {
 }
 
 func (cli deployCLI) beginFeatureReport(ctx context.Context, root, dir, stack, local string, s Settings, operation string, startedAt time.Time) *featureReport {
-	r := &featureReport{cli: cli, dir: dir, stack: stack, local: local, run: func(ctx context.Context, dir string, args ...string) ([]byte, error) {
+	r := &featureReport{ownershipDomain: domainFrom(ctx).Domain, cli: cli, dir: dir, stack: stack, local: local, run: func(ctx context.Context, dir string, args ...string) ([]byte, error) {
 		c := toolCommand(ctx, args...)
 		c.Dir = dir
 		if len(args) >= 3 && args[0] == "pulumi" && args[1] == "stack" && args[2] == "export" {
@@ -106,7 +107,9 @@ func (m manifest) artifactFeature(key, name string) string {
 
 func (cli deployCLI) ownFeature(as []reporting.Artifact) []reporting.Artifact {
 	for i := range as {
-		as[i].Owner = cli.owner()
+		if as[i].Owner == "" {
+			as[i].Owner = cli.owner()
+		}
 		as[i].Feature = cli.spec.artifactFeature(as[i].Key, as[i].Name)
 		if as[i].Type == "aws:s3/stateBucket" && strings.HasPrefix(as[i].Key, "bootstrap:state-bucket:") {
 			as[i].Description = cli.stateBucketDescription()
@@ -200,6 +203,21 @@ func (r *featureReport) preview(ctx context.Context, plan []byte) error {
 	return nil
 }
 
+func (r *featureReport) applyDeclaredOwnership(report *reporting.Report) {
+	for i := range report.Artifacts {
+		a := &report.Artifacts[i]
+		if a.OwnershipEnvironment == "" {
+			a.OwnershipEnvironment = report.Scope.Environment
+			if a.OwnershipEnvironment == "shared-index" || a.Type == "aws:s3/stateBucket" {
+				a.OwnershipEnvironment = "shared"
+			}
+		}
+		if a.OwnershipDomain == "" {
+			a.OwnershipDomain = r.ownershipDomain
+		}
+	}
+}
+
 func (r *featureReport) publish(ctx context.Context) {
 	browser := wizard(ctx).browser
 	if browser == nil {
@@ -218,6 +236,7 @@ func (r *featureReport) publish(ctx context.Context) {
 			report.Artifacts = append(report.Artifacts, *r.bootstrap)
 		}
 	}
+	r.applyDeclaredOwnership(&report)
 	if r.drift != nil {
 		browser.InventoryWithSource(reporting.Normalize(report), "drift")
 		browser.SetDrift(*r.drift)
@@ -398,6 +417,7 @@ func (r *featureReport) finish(ctx context.Context, runErr error, refresh bool) 
 	if runErr != nil {
 		r.diagnostic(ctx, "deployment_"+r.report.Metadata.Outcome, "Deployment "+r.report.Metadata.Operation, runErr)
 	}
+	r.applyDeclaredOwnership(&r.report)
 	r.report = reporting.Normalize(r.report)
 	wizard(ctx).note("Writing HTML, JSON and Markdown artifact reports")
 	for _, warning := range r.report.Warnings {

@@ -234,3 +234,21 @@ func (cli deployCLI) domainConfig(ctx context.Context, deployment, environment s
 	}
 	return domain.config(deployment, environment), nil
 }
+
+// Configure individual default tag keys so operator-defined provider tags survive.
+func (cli deployCLI) setOwnershipTags(ctx context.Context, environment string, standardIndex bool, set func(...string) error, stack string) error {
+	owner := cli.owner()
+	if standardIndex {
+		owner = "github.com/lambdawalker/go.infra.composer"
+	}
+	for _, tag := range [][2]string{{"ic:owner", owner}, {"ic:environment", environment}, {"ic:domain", domainFrom(ctx).Domain}} {
+		if tag[1] == "" {
+			continue
+		}
+		key := fmt.Sprintf("aws:defaultTags.tags[%q]", tag[0])
+		if err := set("config", "set", "--path", "--stack", stack, "--non-interactive", "--", key, tag[1]); err != nil {
+			return err
+		}
+	}
+	return nil
+}

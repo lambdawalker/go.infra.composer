@@ -1158,7 +1158,7 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 			return errors.New("invalid state bucket receipt")
 		}
 		if (*action == "setup" || *action == "preview" || *action == "deploy") && receipt.Created && receipt.Name == bucket && receipt.Account == *account && receipt.Region == *region {
-			if e = tagManagedStateBucket(ctx, bucket, *account, projectName, *env); e != nil {
+			if e = tagManagedStateBucket(ctx, bucket, *account, projectName, *env, cli.owner()); e != nil {
 				return e
 			}
 		}
@@ -1412,6 +1412,11 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 		return err
 	}
 	config = append(config, domainConfig...)
+	if err := cli.setOwnershipTags(ctx, *env, false, func(args ...string) error {
+		return command(ctx, dir, append([]string{"pulumi"}, args...)...)
+	}, stack); err != nil {
+		return err
+	}
 	if cli.spec.Memory != 0 {
 		config = append(config, [2]string{"memory", fmt.Sprint(*memory)})
 	}

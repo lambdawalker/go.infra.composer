@@ -218,6 +218,20 @@ func (cli deployCLI) configureSharedIndex(ctx context.Context, root, deployment,
 			return err
 		}
 	}
+	if deploy {
+		var receipt bucketReceipt
+		path := filepath.Join(private, "state-bucket.json")
+		err := readDeploymentJSON(path, &receipt)
+		if err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+		bucket, _, _ := strings.Cut(strings.TrimPrefix(record.Backend, "s3://"), "/")
+		if receipt.Created && receipt.Name == bucket && receipt.Account == record.Account && receipt.Region == record.Region {
+			if err := tagManagedStateBucket(ctx, bucket, record.Account, deployment, "shared", cli.owner()); err != nil {
+				return err
+			}
+		}
+	}
 	record.LastAttemptAt = time.Now().UTC()
 	if deploy {
 		record.Status = "deploying"
@@ -390,6 +404,9 @@ func (cli deployCLI) configureSharedIndex(ctx context.Context, root, deployment,
 			return err
 		}
 		configuration = append(configuration, domainConfig...)
+		if err := cli.setOwnershipTags(ctx, "shared", cli.spec.DiscoveryStack.standardBuilds != nil, run, record.Stack); err != nil {
+			return err
+		}
 		for _, item := range configuration {
 			if err := run("config", "set", "--stack", record.Stack, "--non-interactive", "--", item[0], item[1]); err != nil {
 				return err

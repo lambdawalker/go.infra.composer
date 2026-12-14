@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-func tagManagedStateBucket(ctx context.Context, bucket, account, project, environment string) error {
+func tagManagedStateBucket(ctx context.Context, bucket, account, project, environment, owner string) error {
 	cmd := exec.CommandContext(ctx, "aws", "s3api", "get-bucket-tagging", "--bucket", bucket, "--expected-bucket-owner", account, "--output", "json")
 	b, e := cmd.CombinedOutput()
 	var existing struct{ TagSet []struct{ Key, Value string } }
@@ -23,7 +23,20 @@ func tagManagedStateBucket(ctx context.Context, bucket, account, project, enviro
 	for _, t := range existing.TagSet {
 		tags[t.Key] = t.Value
 	}
-	if !mergeStateTags(tags, project, environment) {
+	changed := mergeStateTags(tags, project, environment)
+	for key, value := range map[string]string{"ic:domain": domainFrom(ctx).Domain, "ic:environment": "shared", "ic:owner": owner} {
+		if value == "" {
+			continue
+		}
+		if old, ok := tags[key]; ok && old != value {
+			return fmt.Errorf("conflicting state bucket ownership tag %s", key)
+		}
+		if tags[key] != value {
+			tags[key] = value
+			changed = true
+		}
+	}
+	if !changed {
 		return nil
 	}
 
