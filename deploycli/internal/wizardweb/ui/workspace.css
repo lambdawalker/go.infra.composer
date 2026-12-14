@@ -799,7 +799,7 @@ body.deletion-open :is(#preview-workspace,#wizard,#action-bar){display:none!impo
 .preview-workspace #overview-action-outcome .panel-body:empty {display:none}
 
 #deletion-targets article[data-status="Removing resources"] strong {color:var(--blue)}
-#deletion-targets article[data-status="Resources deleted"] strong {color:var(--mint)}
+#deletion-targets article[data-status="Resources removed"] strong {color:var(--mint)}
 #deletion-targets article[data-status="Stopped"] strong {color:var(--rose)}
 
 #deletion-finish {display:grid;gap:8px;padding:12px 0}

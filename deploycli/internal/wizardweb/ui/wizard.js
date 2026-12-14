@@ -55,7 +55,7 @@ const stopControl = get("stop");
 const actions = {
   setup: "Setup", build: "Build", preview: "Preview", deploy: "Deploy", status: "Status",
   report: "Artifact report", drift: "Drift check", "github-setup": "GitHub setup", destroy: "Remove environment",
-  "destroy-all": "Remove all environments", "github-teardown": "Remove GitHub configuration",
+  "destroy-all": "Tear down all environments", "github-teardown": "Remove GitHub configuration",
   "clean-cache": "Clear build cache",
   "deploy-index": "Deploy shared index", "register-index": "Register shared index", "preview-index": "Preview shared index",
   "status-index": "Check shared index", "report-index": "Shared index report", "destroy-index": "Remove shared index",
@@ -485,7 +485,7 @@ function renderTeardown(container, prompt) {
   const warning = node("div", "", "teardown-warning");
   const icon = node("span", "⚠");
   icon.setAttribute("aria-hidden", "true");
-  warning.append(icon, node("span", "This permanently deletes " + scopeText[review.scope] + ". This action cannot be undone."));
+  warning.append(icon, node("span", "This permanently removes " + scopeText[review.scope] + ". This action cannot be undone."));
   const targets = node("ul", "", "teardown-target-list");
   for (const name of review.targets) {
     const parts = name.split(" · ");

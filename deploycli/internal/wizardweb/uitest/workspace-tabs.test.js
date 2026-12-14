@@ -301,3 +301,13 @@ test("verification exposes the check-specific stop control for both stack types"
     assert.equal(ui.get("readiness-check").hidden, true);
   }
 });
+
+
+test("teardown prerequisites open over the project teardown workspace", () => {
+  const ui = workspace();
+  ui.update(dev, {action:"destroy-all"}, prompt("form", 1));
+  assert.equal(ui.get("workspace-dialog").open, true);
+  assert.equal(ui.get("panel").parentNode, ui.get("dialog-content"));
+  ui.update(dev, {action:"destroy-all"}, prompt("teardown", 2));
+  assert.equal(ui.get("workspace-dialog").dataset.mode, "teardown");
+});

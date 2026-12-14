@@ -622,7 +622,7 @@
     $("overview-controls").hidden = Boolean(view.readiness) && !finished;
     $("overview-progress-content").hidden = finished;
     const target=finished ? $("overview-action-outcome") : choosingTarget?$("actions-slot"):kind==="form"?$("inputs-slot"):slot;
-    const modal=kind && kind!=="finish-deletion" && !choosingTarget && (kind!=="form" || view.prompt?.modal) ? (kind==="teardown" ? "teardown" : "prompt") :
+    const modal=kind && kind!=="finish-deletion" && !choosingTarget && (kind!=="form" || view.prompt?.modal || view.action==="destroy-all") ? (kind==="teardown" ? "teardown" : "prompt") :
       view.signIn ? "signIn" : null;
     setDialog(modal);
     const settingsActive = !modal && kind === "form";

@@ -1377,7 +1377,7 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 				return fmt.Errorf("discovery retirement failed: %w", err)
 			}
 		}
-		teardownProgress(ctx, 0.5, "Preparing resources for deletion")
+		teardownProgress(ctx, 0.5, "Preparing resources for teardown")
 		if err := cli.destroyWithReport(ctx, root, dir, stack, private, local, Settings{1, *env, *profile, *region, *account, *backend}, teardown, func(args ...string) error {
 			return command(ctx, dir, append([]string{"pulumi"}, args...)...)
 		}); err != nil {

@@ -147,7 +147,7 @@
     if (!pendingTeardown) return;
     const originalMenu = state?.prompt?.kind === "actions" && state.prompt.id === pendingTeardown.id;
     if (!state || state.run !== pendingTeardown.run || state.status !== "running" ||
-        state.prompt?.kind === "teardown" || (state.prompt?.kind === "actions" && !originalMenu)) {
+        (state.deletion && state.deletion.id !== pendingTeardown.previousReport) || (state.prompt?.kind === "actions" && !originalMenu)) {
       pendingTeardown = null;
     }
     // Sign-in and prerequisite prompts need the keyboard before review can continue.
@@ -160,8 +160,11 @@
     if (pendingTeardown || !atActionMenu(view) || removeAll.disabled) return;
     pauseCountdown();
     showMenu(false, true);
-    const intent = {id:selectionID(view), run:view.run};
+    const intent = {id:selectionID(view), run:view.run, previousReport:view.deletion?.id};
     pendingTeardown = intent;
+    window.closeGlobalReport?.();
+    renderTabs(view, false);
+    renderDeletion(view.deletion);
     syncTeardownLoading(view);
     try {
       const response = await post("/api/project-teardown", {id:intent.id});
@@ -171,13 +174,19 @@
       if (pendingTeardown === intent) {
         pendingTeardown = null;
         if (loading.open) loading.close();
+        renderTabs(view, Boolean(selectable(view)));
+        renderDeletion(view?.deletion);
       }
       showConnection(err.message || "Couldn’t start teardown review.");
     }
   }
 
+  function preparingTeardown(state) {
+    return Boolean(pendingTeardown || (!state?.deletion && state?.action === "destroy-all" && state.status === "running"));
+  }
+
   function renderTabs(state, available) {
-    const deleting = Boolean(state?.deletion && !state.deletion.finished);
+    const deleting = preparingTeardown(state) || Boolean(state?.deletion && !state.deletion.finished);
     const names = (state?.openEnvironments || []).map(name => ({name, index: false}));
     if (state?.sharedIndex) names.unshift({name: "Shared index", index: true});
     const key = JSON.stringify([Boolean(state), names, state?.environment, state?.indexSelected, state?.sharedIndex, available, deleting]);
@@ -204,7 +213,7 @@
   }
 
   const deletionPanel = get("deletion-report");
-  const deletionTab = node("button", "Project deletion");
+  const deletionTab = node("button", "Project teardown");
   deletionTab.className = "environment-tab";
   deletionTab.type = "button";
   deletionTab.setAttribute("aria-controls", "deletion-report");
@@ -244,11 +253,22 @@
       confirm.onclick = () => answer(prompt, "remove " + field.value);
       get("deletion-keep").onclick = () => answer(prompt, "keep");
     }
+    if (preparingTeardown(view)) {
+      if (tabs.lastElementChild !== deletionTab) tabs.append(deletionTab);
+      cleanup.hidden = true;
+      get("deletion-meter").removeAttribute("value");
+      get("deletion-percent").textContent = "Preparing teardown";
+      get("deletion-targets").replaceChildren();
+      get("deletion-output").textContent = (view.activity || []).join("\n");
+      deletionKey = "";
+      showDeletion(true);
+      return;
+    }
     if (report?.finished && !report.error) {
+      deletionTab.remove();
+      showDeletion(false);
       if (completedDeletionID !== report.id) {
         completedDeletionID = report.id;
-        deletionTab.remove();
-        showDeletion(false);
         window.openGlobalReportAfterDeletion();
         get("global-tab").focus();
       }
@@ -298,8 +318,8 @@
           addStep(target.step, stopped ? "Stopped" : "In progress", stopped ? "×" : "●");
         }
         if (steps.childElementCount) card.append(steps);
-        if (target.status === "Resources deleted") {
-          card.append(node("p", "The resources in this stack have been deleted. Pulumi still retains its history and configuration."),
+        if (target.status === "Resources removed") {
+          card.append(node("p", "The resources in this stack have been removed. Pulumi still retains its history and configuration."),
             node("span", "To remove the stack completely, run "), node("code", "pulumi stack rm " + target.stack));
         }
         return card;
