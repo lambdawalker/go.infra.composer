@@ -42,6 +42,14 @@ func verifySharedIndex(ctx context.Context, dir string, record sharedIndexRecord
 	return probeIndex(ctx, record.URL)
 }
 
+func (r *sharedIndexRecord) recordFailure(err error) {
+	r.Status, r.LastError = "failed", indexFailureMessage(err)
+	if check := wizardweb.PendingVerification(err); check != nil && !r.AppliedAt.IsZero() {
+		r.Status = "inconclusive"
+		r.LastError = check.Check + ". " + check.Error() + ". Retry with Check index status."
+	}
+}
+
 func completeSharedIndex(ctx context.Context, dir, private string, record *sharedIndexRecord, probe func(context.Context, string) error) error {
 	if _, err := inspectStackTeardown(ctx, dir, record.PulumiProject, record.Stack); err != nil {
 		return err
@@ -66,7 +74,7 @@ func completeSharedIndex(ctx context.Context, dir, private string, record *share
 	err = probe(ctx, outputs.DiscoveryURL)
 	record.CheckedAt = time.Now().UTC()
 	if err != nil {
-		record.Status, record.LastError = "failed", indexFailureMessage(err)
+		record.recordFailure(err)
 		return errors.Join(err, saveDeploymentJSON(filepath.Join(private, "index.json"), record))
 	}
 	record.Status, record.LastError = "ready", ""

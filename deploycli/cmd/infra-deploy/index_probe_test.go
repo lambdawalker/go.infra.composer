@@ -228,6 +228,17 @@ func TestCompleteIndexRetainsOutputsAndRecoversWithoutApply(t *testing.T) {
 	if cli.indexWorkspace(root, record.Deployment).Index.Ready {
 		t.Fatal("failed index allowed environment deployment")
 	}
+	stopped := errors.New("readiness check stopped by user")
+	err = completeSharedIndex(t.Context(), root, private, &saved, func(_ context.Context, endpoint string) error {
+		return (historyURLCheck{URL: endpoint, Directory: true}).unverified(stopped)
+	})
+	if !errors.Is(err, stopped) {
+		t.Fatal(err)
+	}
+	saved, err = cli.savedSharedIndex(central, record.Deployment)
+	if err != nil || saved.Status != "inconclusive" || !saved.AppliedAt.Equal(applied) || !strings.Contains(saved.LastError, outputs.DiscoveryURL) || !strings.Contains(saved.LastError, stopped.Error()) || cli.indexWorkspace(root, record.Deployment).Index.Ready {
+		t.Fatalf("interrupted verification: %+v, %v", saved, err)
+	}
 	healthy.Store(true)
 	if err := completeSharedIndex(t.Context(), root, private, &saved, check); err != nil {
 		t.Fatal(err)

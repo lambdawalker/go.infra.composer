@@ -141,7 +141,7 @@ func (cli deployCLI) configureSharedIndex(ctx context.Context, root, deployment,
 	var reportErr error
 	defer func() {
 		if runErr != nil {
-			record.Status, record.LastError = "failed", indexFailureMessage(runErr)
+			record.recordFailure(runErr)
 			runErr = errors.Join(runErr, saveDeploymentJSON(filepath.Join(private, "settings.json"), record))
 			if recordOwned && validBackend(record.Backend) && record.Account != "" {
 				runErr = errors.Join(runErr, saveDeploymentJSON(filepath.Join(private, "index.json"), record))
@@ -426,6 +426,7 @@ func (cli deployCLI) configureSharedIndex(ctx context.Context, root, deployment,
 		attempt.previewLog = events.Name()
 		ui.phase("preview", "Preview shared index")
 		if err := run("preview", "--stack", record.Stack, "--save-plan", file.Name(), "--event-log", attempt.previewLog, "--non-interactive"); err != nil {
+			attempt.diagnostic(ctx, "preview_failed", "Preview shared index with Pulumi", err)
 			return err
 		}
 		plan, err := os.ReadFile(file.Name())

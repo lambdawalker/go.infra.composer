@@ -26,7 +26,9 @@ elif name == 'aws':
     elif args[1] == 'get-bucket-encryption': emit('AES256')
     elif args[1] == 'get-public-access-block': emit(dict.fromkeys(['BlockPublicAcls','BlockPublicPolicy','IgnorePublicAcls','RestrictPublicBuckets'], True))
     elif args[1] == 'get-bucket-location': emit('us-east-2')
-    elif args[1] == 'get-bucket-policy': emit({'Policy':json.dumps({'Statement':[{'Effect':'Deny','Principal':'*','Action':'s3:*','Resource':['arn:aws:s3:::state','arn:aws:s3:::state/*'],'Condition':{'Bool':{'aws:SecureTransport':'false'}}}]})})
+    elif args[1] in ['create-bucket', 'put-public-access-block', 'put-bucket-versioning', 'put-bucket-encryption', 'put-bucket-policy', 'put-bucket-tagging']: pass
+    elif args[1] == 'get-bucket-tagging': emit({'TagSet':[]})
+    elif args[1] == 'get-bucket-policy': emit({'Policy':json.dumps({'Statement':[{'Effect':'Deny','Principal':'*','Action':'s3:*','Resource':['arn:aws:s3:::'+args[args.index('--bucket')+1],'arn:aws:s3:::'+args[args.index('--bucket')+1]+'/*'],'Condition':{'Bool':{'aws:SecureTransport':'false'}}}]})})
     elif args[1] in ['head-bucket','list-objects-v2']: emit({})
     else: sys.exit(9)
 elif name == 'pulumi':

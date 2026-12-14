@@ -215,21 +215,21 @@ func (e *VerificationError) Error() string { return e.Cause.Error() }
 func (e *VerificationError) Unwrap() error { return e.Cause }
 
 // Report-writing and other independent errors must still fail the action.
-func pendingVerification(err error) *VerificationError {
+func PendingVerification(err error) *VerificationError {
 	switch e := err.(type) {
 	case *VerificationError:
 		return e
 	case interface{ Unwrap() []error }:
 		var check *VerificationError
 		for _, part := range e.Unwrap() {
-			check = pendingVerification(part)
+			check = PendingVerification(part)
 			if check == nil {
 				return nil
 			}
 		}
 		return check
 	case interface{ Unwrap() error }:
-		return pendingVerification(e.Unwrap())
+		return PendingVerification(e.Unwrap())
 	}
 	return nil
 }
@@ -867,7 +867,7 @@ func (s *Session) finish(err error) <-chan struct{} {
 	defer s.mu.Unlock()
 	cancelled := s.view.Status == "stopping" || errors.Is(err, context.Canceled)
 	stopping := s.view.Status == "stopping"
-	check := pendingVerification(err)
+	check := PendingVerification(err)
 	s.view.Status = "complete"
 	switch {
 	case !stopping && check != nil:

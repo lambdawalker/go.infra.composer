@@ -1453,6 +1453,7 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 	ui.phase("preview", "Preview changes with Pulumi")
 	ui.heading("Preview changes")
 	if e = command(ctx, dir, cli.previewArgs(stack, plan, activeFeatureReport.previewLog)...); e != nil {
+		activeFeatureReport.diagnostic(ctx, "preview_failed", "Preview changes with Pulumi", e)
 		return e
 	}
 	planBytes, e := os.ReadFile(plan)
