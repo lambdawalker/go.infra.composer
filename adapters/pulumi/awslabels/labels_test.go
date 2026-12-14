@@ -117,7 +117,7 @@ func TestLabelsPreserveArgsOptionsAndInventory(t *testing.T) {
 	if fn.Inputs["name"].StringValue() != "unchanged-physical-name" || !fn.RegisterRPC.GetProtect() {
 		t.Fatal("identity or options changed")
 	}
-	if fn.Inputs["description"].StringValue() != "attestrabond.com DEV | go.attestra.aws" {
+	if fn.Inputs["description"].StringValue() != "Starts verification" {
 		t.Fatal(fn.Inputs)
 	}
 	if original.Tags.(pulumi.StringMap)["ic:feature"] != nil {
@@ -229,7 +229,7 @@ func TestEnsureUsesCreatingRepositoryInApplicationScope(t *testing.T) {
 		}
 		s := ctx.Value(scopeKey{}).(scope)
 		value, err := s.metadata.Description("old purpose", 256)
-		if err != nil || value != "attestrabond.com DEV | go.apexfission.aws.auth" {
+		if err != nil || value != "old purpose" || s.metadata.Owner != "go.apexfission.aws.auth" {
 			t.Fatalf("%q: %v", value, err)
 		}
 		if s.metadata.Feature != "application" {

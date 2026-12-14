@@ -48,21 +48,18 @@ func (m Metadata) Tags(component string) (map[string]string, error) {
 	if managed == "" {
 		managed = "infra-composer"
 	}
-	return map[string]string{"ic:application": m.Application, "ic:environment": m.Environment, "ic:domain": m.Domain, "ic:feature": m.Feature, "ic:component": component, "ic:deployment": m.Deployment, "ic:managed-by": managed}, nil
+	tags := map[string]string{"ic:application": m.Application, "ic:environment": m.Environment, "ic:domain": m.Domain, "ic:feature": m.Feature, "ic:component": component, "ic:deployment": m.Deployment, "ic:managed-by": managed}
+	if m.Owner != "" {
+		tags["ic:owner"] = m.Owner
+	}
+	return tags, nil
 }
 
-// Description renders domain, uppercase environment and the creating repository.
-// Owner defaults to Feature for callers that do not supply a repository name.
-// The purpose argument is retained for source compatibility.
-func (m Metadata) Description(_ string, limit int) (string, error) {
+// Description validates the declared purpose against the native field limit.
+func (m Metadata) Description(text string, limit int) (string, error) {
 	if err := m.Validate(); err != nil {
 		return "", err
 	}
-	owner := m.Owner
-	if owner == "" {
-		owner = m.Feature
-	}
-	text := fmt.Sprintf("%s %s | %s", m.Domain, strings.ToUpper(m.Environment), owner)
 	if limit > 0 && utf8.RuneCountInString(text) > limit {
 		return "", fmt.Errorf("ownership description exceeds the service limit of %d characters", limit)
 	}

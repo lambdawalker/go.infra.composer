@@ -123,7 +123,20 @@ func safeArtifacts(resources []resource, observation r.Observation) []r.Artifact
 		a.Dependencies = s.keys(s.URN, byURN)
 		var tags map[string]json.RawMessage
 		_ = json.Unmarshal(s.Outputs["tags"], &tags)
+		var allTags map[string]json.RawMessage
+		_ = json.Unmarshal(s.Outputs["tagsAll"], &allTags)
+		if tags == nil {
+			tags = make(map[string]json.RawMessage)
+		}
+		for _, key := range []string{"ic:domain", "ic:environment", "ic:owner"} {
+			if value := allTags[key]; value != nil {
+				tags[key] = value
+			}
+		}
+		a.OwnershipDomain = plain(tags, "ic:domain")
+		a.OwnershipEnvironment = plain(tags, "ic:environment")
 		a.Owner = plain(tags, "ic:owner")
+		a.OwnershipTagsRecorded = a.Owner != "" && a.OwnershipDomain != "" && a.OwnershipEnvironment != ""
 		a.Feature = plain(tags, "ic:feature")
 		var inputTags map[string]json.RawMessage
 		_ = json.Unmarshal(s.Inputs["tags"], &inputTags)

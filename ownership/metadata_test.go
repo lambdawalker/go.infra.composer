@@ -23,7 +23,7 @@ func TestOwnershipTagsAndDescription(t *testing.T) {
 		t.Fatal("mutable metadata")
 	}
 	d, err := m.Description("Start email verification", 256)
-	if err != nil || d != "attestrabond.com DEV | verifyemail" {
+	if err != nil || d != "Start email verification" {
 		t.Fatal(d, err)
 	}
 	twice, err := m.Description(d, 256)
@@ -32,7 +32,7 @@ func TestOwnershipTagsAndDescription(t *testing.T) {
 	}
 	m.Environment = "qa"
 	d, err = m.Description(d, 256)
-	if err != nil || strings.Contains(d, "[dev]") || !strings.HasPrefix(d, "attestrabond.com QA | ") {
+	if err != nil || d != "Start email verification" {
 		t.Fatal("old ownership retained", d, err)
 	}
 	if _, err = m.Description(strings.Repeat("x", 256), 10); err == nil {
@@ -69,19 +69,11 @@ func TestGeneratedPrefixMeetsIAMDescriptionCharset(t *testing.T) {
 	}
 }
 
-func TestRepositoryOwnerDescription(t *testing.T) {
-	for _, env := range []string{"shared", "dev"} {
-		m := fixture()
-		m.Domain, m.Environment, m.Owner = "index.attestrabond.com", env, "go.attestra.aws"
-		if env == "dev" {
-			m.Owner = "go.apexfission.aws.auth"
-		}
-		want := m.Domain + " " + strings.ToUpper(env) + " | " + m.Owner
-		for _, previous := range []string{"index-handler", "[shared]/[index.attestrabond.com] attestra/control-plane - index-handler", want} {
-			got, err := m.Description(previous, 256)
-			if err != nil || got != want {
-				t.Fatalf("got %q, %v; want %q", got, err, want)
-			}
-		}
+func TestRepositoryOwnerTag(t *testing.T) {
+	m := fixture()
+	m.Owner = "go.apexfission.aws.auth"
+	tags, err := m.Tags("signup")
+	if err != nil || tags["ic:owner"] != m.Owner || tags["ic:feature"] != m.Feature {
+		t.Fatal(tags, err)
 	}
 }

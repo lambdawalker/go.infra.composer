@@ -48,21 +48,25 @@ type Observation struct {
 	Reason     Reason    `json:"reason,omitempty"`
 }
 type Artifact struct {
-	Key           string         `json:"key"`
-	Name          string         `json:"name,omitempty"`
-	Type          string         `json:"type,omitempty"`
-	Description   string         `json:"description,omitempty"`
-	Provider      string         `json:"provider,omitempty"`
-	ProviderID    string         `json:"providerId,omitempty"`
-	Owner         string         `json:"owner,omitempty"`
-	Feature       string         `json:"feature,omitempty"`
-	Parent        string         `json:"parent,omitempty"`
-	Component     bool           `json:"component,omitempty"`
-	Dependencies  []string       `json:"dependencies,omitempty"`
-	Priority      int            `json:"priority,omitempty"`
-	PlannedAction string         `json:"plannedAction,omitempty"`
-	Observation   Observation    `json:"observation"`
-	Configuration *Configuration `json:"configuration,omitempty"`
+	OwnershipDomain      string `json:"ownershipDomain,omitempty"`
+	OwnershipEnvironment string `json:"ownershipEnvironment,omitempty"`
+	// OwnershipTagsRecorded indicates the three ownership tags occur in provider outputs.
+	OwnershipTagsRecorded bool           `json:"ownershipTagsRecorded,omitempty"`
+	Key                   string         `json:"key"`
+	Name                  string         `json:"name,omitempty"`
+	Type                  string         `json:"type,omitempty"`
+	Description           string         `json:"description,omitempty"`
+	Provider              string         `json:"provider,omitempty"`
+	ProviderID            string         `json:"providerId,omitempty"`
+	Owner                 string         `json:"owner,omitempty"`
+	Feature               string         `json:"feature,omitempty"`
+	Parent                string         `json:"parent,omitempty"`
+	Component             bool           `json:"component,omitempty"`
+	Dependencies          []string       `json:"dependencies,omitempty"`
+	Priority              int            `json:"priority,omitempty"`
+	PlannedAction         string         `json:"plannedAction,omitempty"`
+	Observation           Observation    `json:"observation"`
+	Configuration         *Configuration `json:"configuration,omitempty"`
 }
 type Metadata struct {
 	Revision   string    `json:"revision,omitempty"`
