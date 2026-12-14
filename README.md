@@ -4,6 +4,12 @@ Compose independent backend features in Go through contracts, provider injection
 
 Implements the first Go milestone of [design.infra.composer](https://github.com/lambdawalker/design.infra.composer). The core has no third-party dependencies. An optional module integrates with the Pulumi Go SDK. **The default CLI executes a local simulator; it does not deploy AWS or run application handlers.**
 
+## Library version
+
+The core Go library baseline is **v0.1.0**. It includes the composition planner, simulator, configuration contracts, deployment approval policies, discovery protocol and teardown coordinator. To pin the released core in a consumer module, use `go get github.com/lambdawalker/go.infra.composer@v0.1.0`.
+
+The deployment CLI and the Pulumi and AWS discovery adapters each have their own `go.mod` and version history. The core version applies to packages in the root module.
+
 ## Run locally
 
 Go 1.25+ for the core; Go 1.27.3+ for the pinned Pulumi adapter.
