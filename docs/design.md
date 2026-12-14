@@ -1,8 +1,8 @@
 # Go implementation scope
 
-Implements the composition model in design.infra.composer at d31a00854fc6c48fe0266ec9af5c1b7b3206beed, using the reviewed Python milestone as behavioral reference. The external-review refinements remain proposed; they inform deterministic resolution, secret boundaries and honest evidence.
+The Go planner, simulator and configuration validator implement the [portable composition contract](https://github.com/lambdawalker/design.infra.composer/blob/main/docs/implementation-contract.md). The optional Pulumi adapter executes validated plans through host-supplied native resource factories.
 
-The first Go implementation delivers a usable library and CLI: independent feature declarations; explicit/automatic/default injection; contract/field/label validation; production policy; resource and runtime graphs; actionable errors; immutable plan snapshots; environment isolation; typed/secret-aware values; strict configuration contracts; a local executor; and a separate Pulumi SDK adapter with native mock tests. It does not implement a hosted dashboard, all provider configuration writers, persistent release control plane, credential vault or remote package registry. These are independent follow-on subsystems, not claimed by a working simulator.
+The root library validates feature declarations, bindings, production policy, ownership and resource dependencies. It exports immutable plans, typed secret-aware values, configuration contracts and a local executor. The separate [deployment CLI](../deploycli/README.md) handles the local credential vault and deployment workflow. Hosted settings writers and release orchestration remain product design goals.
 
 Use a Go library with an explicit executor interface rather than a CLI-only translator. Keep Pulumi in a nested module so the core has no third-party dependencies. Modules choose their standalone defaults; integrating applications select bindings. The CLI demonstrates the API, not an untrusted remote manifest runner.
 
@@ -36,4 +36,4 @@ The Pulumi adapter consumes a valid Plan, validates all resource kinds before re
 
 ## Validation and delivery
 
-Behavioral tests cover Python milestone cases plus default-expansion ambiguity, declaration-order invariance, nested refs, forwarding chains/cycles, long graph chains, defensive copies, invalid container data, secret redaction/taint, cancellation, configuration gap diagnostics and native Pulumi mock outputs/dependencies. Run core tests/race/vet and adapter tests/vet, demo CLI scenarios and CI. Push a reviewable PR; merge only when requested.
+The Go tests exercise provider selection, default-expansion ambiguity, declaration-order invariance, nested references, forwarding cycles, long dependency chains, defensive copies, secret handling, cancellation and configuration diagnostics. Pulumi mocks exercise native outputs and dependencies. See the [validation record](validation.md) for commands and evidence boundaries.

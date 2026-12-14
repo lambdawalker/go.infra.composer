@@ -1,5 +1,7 @@
 # infra-deploy
 
+This guide describes the `deploycli` module on `main`. For the named-deployment wizard and standard shared index pinned by the test project, see the [wizard branch guide](https://github.com/lambdawalker/go.infra.composer/blob/feature/wizard-ownership-tags/deploycli/README.md) and [consumer tool manifest](https://github.com/lambdawalker/go.apexfission.aws.test-feature/blob/87bd92833c52aec42201458e94e9b5ee02c046b5/tools/deploy/go.mod).
+
 A separately versioned Go CLI for standalone AWS feature demos. It shares
 Composer's reporting model and Pulumi report readers. A consuming repo keeps
 its infrastructure program, one deploy manifest, thin POSIX and Windows

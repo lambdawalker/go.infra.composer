@@ -8,7 +8,7 @@ Implements the first Go milestone of [design.infra.composer](https://github.com/
 
 The core Go library baseline is **v0.1.0**. It includes the composition planner, simulator, configuration contracts, deployment approval policies, discovery protocol and teardown coordinator. To pin this exact baseline in a consumer module, run `go get github.com/lambdawalker/go.infra.composer@ac36fd3f954b`. Once the `v0.1.0` Git tag is published, `go get github.com/lambdawalker/go.infra.composer@v0.1.0` selects the same revision.
 
-The deployment CLI and the Pulumi and AWS discovery adapters each have their own `go.mod` and version history. The core version applies to packages in the root module.
+The deployment CLI and the Pulumi and AWS discovery adapters each have their own `go.mod`. The [test project’s tool manifest](https://github.com/lambdawalker/go.apexfission.aws.test-feature/blob/87bd92833c52aec42201458e94e9b5ee02c046b5/tools/deploy/go.mod) pins the [named-deployment wizard](https://github.com/lambdawalker/go.infra.composer/blob/feature/wizard-ownership-tags/deploycli/README.md) at `fe6bd1475bc4`, the root at `0fe7e60b27a8` and the standard index at `a72e251fc91b`. That wizard is maintained on `feature/wizard-ownership-tags`. Use the documentation for the module revision your application runs.
 
 ## Run locally
 
@@ -131,10 +131,10 @@ The simulator returns deterministic typed fixtures and `local://` string outputs
 
 Implemented: declaration contracts, matching/injection/defaults, environment policy, reference/graph validation, plan isolation, secret-aware values, local execution, independent examples, CLI, static configuration validation and native Pulumi integration.
 
-Deferred: encrypted credential memory, foundation bootstrap/readiness jobs, distributed deployment/recovery coordination, provider configuration readers/writers and all 16 admin panels, release inventory/client update enforcement, remote feature/package discovery and a general version solver. Report-backed teardown is available separately; these broader standard requirements remain follow-on work. The simulator and mocks do not establish production readiness.
+The [deployment CLI](deploycli/README.md) has its own encrypted local vault, state-bucket bootstrap and endpoint checks. The [teardown coordinator](teardown/README.md) persists scoped recovery evidence. Distributed job coordination, hosted configuration writers and administration panels, client release routing, package discovery and general version solving remain design work.
 
 See [implementation design](docs/design.md), [plan](docs/superpowers/plans/2026-11-01-go-composer.md) and [validation record](docs/validation.md). CI tests the core and optional adapter independently.
 
 ## Resource ownership
 
-`ownership.Metadata` validates canonical `ic:` tags and portable, idempotent descriptions. The optional Pulumi `awslabels` package applies resource options, isolates feature scopes and exports safe native inventory. See [usage](adapters/pulumi/awslabels/README.md) and the [standard](https://github.com/lambdawalker/design.infra.composer/blob/docs/resource-labels/docs/resource-ownership.md).
+`ownership.Metadata` validates the canonical tags and adds `ic:owner` when a repository identifier is supplied. The optional Pulumi adapter preserves the declared resource purpose in mutable descriptions and records tagging support for each registered resource. See the [adapter guide](adapters/pulumi/awslabels/README.md) and [ownership standard](https://github.com/lambdawalker/design.infra.composer/blob/main/docs/resource-ownership.md).
