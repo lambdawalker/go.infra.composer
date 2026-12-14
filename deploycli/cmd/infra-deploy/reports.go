@@ -380,6 +380,7 @@ func (r *featureReport) finish(ctx context.Context, runErr error, refresh bool) 
 			if e != nil {
 				drift.Metadata.Outcome = "incomplete"
 			}
+			applyDeclaredOwnership(&drift, r.ownershipDomain)
 			r.drift = &drift
 		}
 		if e != nil {
