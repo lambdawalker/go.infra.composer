@@ -871,6 +871,7 @@ body.deletion-open :is(#preview-workspace,#wizard,#action-bar){display:none!impo
 .preview-workspace #workspace-dialog[data-mode="teardown"] :is(.teardown-next,.teardown-submit):enabled,
 #stop.stop-wizard:enabled,
 #settings-stop-top:enabled,
+#deployment-history .clear-history:enabled,
 #deletion-report #deletion-confirm:enabled {background:light-dark(#ab2d40,#a73446);border-color:light-dark(#982537,#cf586a);color:white}
 
 .progress-shader {display:none;width:100%;height:40px}
@@ -889,3 +890,7 @@ body.deletion-open :is(#preview-workspace,#wizard,#action-bar){display:none!impo
 .deletion-substeps li > :first-child {width:1em;flex:none;color:var(--mint)}
 .deletion-substeps li[data-state="In progress"],.deletion-substeps li[data-state="In progress"] > :first-child {color:var(--blue)}
 .deletion-substeps li[data-state="Stopped"] > :first-child {color:var(--rose)}
+
+#deployment-history .section-title {align-items:center}
+#deployment-history .clear-history {flex:none}
+#deployment-history [role="status"]:empty {display:none}
