@@ -66,6 +66,8 @@
   let workspaceKey = null;
   let canSwitchWorkspace = false;
   let switchedRun = null;
+  let finishedRun = null;
+  let lastResult = null;
   const selectedTabs = new Map();
   dialog.addEventListener("cancel", event => {
     event.preventDefault();
@@ -647,13 +649,18 @@
       if (selectedTab) activate(selectedTab);
       switchedRun = view.run;
     }
+    if (finished && view.action) {
+      finishedRun = view.run;
+      lastResult = {scope:workspaceKey, action:view.action, status:view.status,
+        detail:view.pendingVerification || view.error || "", diagnostics:view.diagnostics};
+    }
     const nextRoute=view.run+":"+(view.prompt?.id||view.phase+":"+view.status);
     if(routeKey!==nextRoute || switchedWorkspace) {
       routeKey=nextRoute;
       // Switching targets can publish a new action prompt immediately or on the next update.
       const preserveTab = kind === "actions" && switchedRun === view.run;
       if(choosingTarget) {
-        if(!preserveTab) activate($("actions-tab"));
+        if(!preserveTab && (finishedRun === null || view.run !== finishedRun + 1)) activate($("actions-tab"));
       }
       else if(kind==="form" && !modal) activate($("inputs-tab"));
       else if(!modal && view.action) activate($("overview-tab"));
@@ -668,12 +675,28 @@
     const latest=(view.substeps||[]).at(-1), progressKey=[view.run,view.phase,view.phaseTitle,(view.substeps||[]).length,view.status].join(":");
     let progressTarget=null;
     const progress=actionProgress(view,source.map(n=>({phase:n.dataset.phase,label:n.textContent})));
+    const diagnostics = $("previous-run-diagnostics");
+    diagnostics.hidden = true;
     if (finished) {
       $("overview-status-title").textContent = "Action result";
       $("overview-status-result").hidden = true;
       $("overview-action-icon").hidden = true;
     } else {
       renderOverviewStatus(view, progress);
+      if (choosingTarget && !view.action && lastResult && lastResult.scope === workspaceKey && view.run === finishedRun + 1) {
+        const label = view.actionOptions?.find(option => option.value === lastResult.action)?.label || lastResult.action;
+        $("overview-status-title").textContent = "Action result";
+        $("overview-status-result").textContent = label + " · " + lastResult.status;
+        $("overview-status-detail").textContent = lastResult.detail;
+        if (lastResult.diagnostics) {
+          if (diagnostics.dataset.run !== String(finishedRun)) {
+            diagnostics.dataset.run = String(finishedRun);
+            diagnostics.replaceChildren();
+            addCopyDiagnostics(diagnostics, diagnostics, lastResult.diagnostics);
+          }
+          diagnostics.hidden = false;
+        }
+      }
     }
     $("progress-panel").classList.toggle("inactive",progress.inactive);
     progressBody.setAttribute("aria-disabled",String(progress.inactive));

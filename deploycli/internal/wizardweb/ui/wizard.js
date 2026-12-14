@@ -1034,20 +1034,13 @@ function renderPrompt(view) {
     if (view.pendingVerification) content.append(node("p", view.pendingVerification));
     if (view.error) content.append(node("p", view.error, "problem"));
     if (completed(view.status)) {
-      const back = button("Back to main page", "primary");
-      back.addEventListener("click", async () => {
-        back.disabled = true;
-        try {
-          const response = await post("/api/actions", {revision: view.revision});
-          if (!response.ok && response.status !== 409) throw new Error("Couldn’t return to the action menu. Try again.");
-          await refresh();
-        } catch (error) {
-          showConnection(error.message);
-          back.disabled = false;
-        }
-      });
       if (view.diagnostics) addCopyDiagnostics(promptActions, content, view.diagnostics);
-      promptActions.append(back);
+      // A startup error can happen before any action is selected. Let the user retry it.
+      if (!view.action) {
+        const retry = button("Return to actions", "primary");
+        retry.onclick = () => resumeActions(view).catch(error => showConnection(error.message));
+        promptActions.append(retry);
+      }
     }
     if (view.status === "stopping") content.append(node("p", "Waiting for the operation to exit and release its locks."));
     return;
@@ -1321,9 +1314,18 @@ async function refresh() {
   }
 }
 
+async function resumeActions(view) {
+  const response = await post("/api/actions", {revision:view.revision});
+  if (!response.ok && response.status !== 409) throw new Error("Couldn’t reopen the action menu.");
+  await refresh();
+}
+
 async function poll() {
   try {
     await refresh();
+    if (!closed && !vaultLocked && current?.action && completed(current.status) && !current.prompt) {
+      await resumeActions(current);
+    }
   } catch {
     showConnection("Connection interrupted. Check the terminal. Retrying…");
   }
