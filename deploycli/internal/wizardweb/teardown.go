@@ -4,6 +4,7 @@ import "context"
 
 // TeardownTarget names the verified scope in every confirmation step.
 type TeardownTarget struct {
+	Scope   string   `json:"scope"`
 	Title   string   `json:"title"`
 	Name    string   `json:"name"`
 	Targets []string `json:"targets"`

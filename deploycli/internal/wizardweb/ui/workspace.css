@@ -139,7 +139,7 @@
 .preview-workspace .deployment-directories li strong {font-size:13px}
 .preview-workspace .deployment-directories small {display:block;margin:4px 0 7px;color:var(--muted);font-size:12px}
 .preview-workspace .deployment-directories code {display:block;padding:5px 9px;border:1px solid var(--line);border-radius:4px;background:var(--surface);overflow-wrap:anywhere;font-size:12px}
-.deployment-directories svg {width:15px;height:15px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round}
+:is(.deployment-directories,.teardown-target-list,.teardown-copy,.teardown-submit) svg {width:15px;height:15px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round}
 .directory-actions button:last-child svg {color:var(--blue)}
 @container (max-width: 450px) {
   .preview-workspace .deployment-directories li {grid-template-columns:minmax(0,1fr)}
@@ -547,10 +547,15 @@ body:has(#vault-lock:not([hidden])) .theme-control select { min-height:27px; bac
 .preview-workspace #workspace-dialog[data-mode="teardown"] #status,
 .preview-workspace #workspace-dialog[data-mode="teardown"] #stop,
 .preview-workspace #workspace-dialog[data-mode="teardown"] #dialog-countdown { display:none; }
-.teardown-target { text-align:center; padding:3px 0 8px; }
-.teardown-target-icon { color:var(--muted); font-size:24px; }
-.teardown-target-name { margin:4px 0 7px; font-weight:650; font-size:17px; overflow-wrap:anywhere; }
-.teardown-target-list { display:grid; gap:3px; margin:0; padding:0; list-style:none; color:var(--muted); overflow-wrap:anywhere; }
+.teardown-warning {display:flex;align-items:baseline;gap:12px;margin-bottom:12px;padding:12px 14px;border:1px solid color-mix(in srgb,var(--rose) 48%,var(--line));border-radius:6px;background:color-mix(in srgb,var(--rose) 10%,var(--surface))}
+.teardown-warning > :first-child {color:var(--rose);font-size:17px}
+.teardown-target-list {margin:0;padding:0;list-style:none;border:1px solid var(--line);border-radius:6px}
+.teardown-target-list li {display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;padding:9px 12px}
+.teardown-target-list li + li {border-top:1px solid var(--line)}
+.teardown-target-list code {margin-left:auto;max-width:100%;overflow-wrap:anywhere;color:var(--muted)}
+.teardown-instruction .teardown-copy {display:inline-flex;align-items:center;gap:7px;max-width:100%;min-height:0;padding:3px 7px}
+.teardown-submit {display:inline-flex;align-items:center;gap:6px}
+.teardown-copy code {white-space:normal;overflow-wrap:anywhere}
 .teardown-effects {
   margin-top:10px; padding:10px 12px; border:1px solid color-mix(in srgb,var(--amber) 45%,var(--line));
   border-radius:6px; background:color-mix(in srgb,var(--amber) 8%,var(--surface));
