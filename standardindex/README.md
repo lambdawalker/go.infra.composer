@@ -1,5 +1,17 @@
 # Standard environment directory
 
+The index stack owns one top-level Pulumi component, `shared-index`
+(`composer:discovery:SharedIndex`). All directory resources belong to it,
+including optional certificate and DNS resources. The component is a logical
+group visible in the artifact tree and topology. Custom index programs must
+provide the same ownership boundary.
+
+When upgrading a flat index, preview against the existing stack. Each moved
+resource has a stack-root alias, including the older names of the list handler
+and its support resources. Check that the directory remains protected and
+that moving resources into the group causes no replacements or deletions.
+Stop and investigate any unexpected destructive change before applying.
+
 The four Lambda executables each serve one operation. The stack keeps a directory table and separate execution roles, policies, permissions, integrations and logs for each function.
 
 To customize one operation, build a Go main in your feature and override the corresponding archive in the standard stack's Builds map. Use the same middleware in all four entry points for a deployment-wide policy. Middleware runs in registration order before the handler and reverse order after it. The wrapped handler validates the resulting request. An error after next returns cannot roll back a completed write. Avoid retrying writes from finish hooks. The begin operation reserves a new revision on each successful call.

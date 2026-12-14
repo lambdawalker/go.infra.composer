@@ -86,6 +86,14 @@ It produces a binding plan. It does not install runtime readers, create IAM perm
 
 ## Pulumi integration
 
+**Required project hierarchy.** Every Composer project must register a separate
+top-level Pulumi component for each reusable feature instance and for each
+host application, including demos and test hosts. These components are siblings
+in the environment stack. The shared index has its own top-level component
+in its separate stack. Each component owns its resources through Pulumi parent
+links, directly or through subcomponents. See the [implementation and migration
+rules](adapters/pulumi/README.md#required-component-hierarchy).
+
 The [optional adapter](adapters/pulumi/README.md) registers a validated plan through a trusted, bounded Go factory registry. It preserves native typed outputs, explicit/input dependencies and secret marking. It preflights every resource kind before invoking constructors. Use native provider SDK factories for real infrastructure; the included [local component example](adapters/pulumi/examples/local) requires no cloud provider.
 
 The adapter is a nested module so importing the core does not pull in the Pulumi SDK. From `adapters/pulumi`, run:

@@ -28,6 +28,9 @@ func TestStandardIndexSelection(t *testing.T) {
 				}
 				return
 			}
+			if idx.ArtifactDescriptions["shared-index"] == "" {
+				t.Fatal("bundled index lacks the shared-index component description")
+			}
 			if len(idx.Builds) != 4 || idx.PulumiProject != "greeting-discovery" || idx.Stack != "shared" || !idx.standardBuilds["retireArchive"] {
 				t.Fatalf("unexpected stack %+v", idx)
 			}

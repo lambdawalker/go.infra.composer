@@ -25,46 +25,46 @@ func permissionPath(path string) string { return strings.ReplaceAll(path, "{envi
 
 // Adopt the old generic handler and its supporting resources as the read-only
 // function. The three write functions are new; shared data and URLs stay in place.
-func readAlias(operation, oldName string) []pulumi.ResourceOption {
+func (group *indexGroup) functionChild(operation, oldName string) pulumi.ResourceOption {
 	if operation != "list" {
-		return nil
+		return group.child()
 	}
-	return []pulumi.ResourceOption{pulumi.Aliases([]pulumi.Alias{{Name: pulumi.String(oldName)}})}
+	return pulumi.Composite(group.child(), pulumi.Aliases([]pulumi.Alias{{Name: pulumi.String(oldName), NoParent: pulumi.Bool(true)}}))
 }
 
-func deployIndexFunctions(ctx *pulumi.Context, c *config.Config, api *apigatewayv2.Api) error {
-	table, err := dynamodb.NewTable(ctx, "directory", &dynamodb.TableArgs{Tags: indexTags(true, "directory"), BillingMode: pulumi.String("PAY_PER_REQUEST"), HashKey: pulumi.String("id"), Attributes: dynamodb.TableAttributeArray{&dynamodb.TableAttributeArgs{Name: pulumi.String("id"), Type: pulumi.String("S")}}}, pulumi.Protect(true))
+func (group *indexGroup) deployIndexFunctions(ctx *pulumi.Context, c *config.Config, api *apigatewayv2.Api) error {
+	table, err := dynamodb.NewTable(ctx, "directory", &dynamodb.TableArgs{Tags: indexTags(true, "directory"), BillingMode: pulumi.String("PAY_PER_REQUEST"), HashKey: pulumi.String("id"), Attributes: dynamodb.TableAttributeArray{&dynamodb.TableAttributeArgs{Name: pulumi.String("id"), Type: pulumi.String("S")}}}, group.child(), pulumi.Protect(true))
 	if err != nil {
 		return err
 	}
 	for _, f := range indexFunctions {
-		role, err := iam.NewRole(ctx, f.name+"Role", &iam.RoleArgs{Description: indexDescription(true, f.name+"Role"), Tags: indexTags(true, f.name+"Role"), AssumeRolePolicy: pulumi.String(lambdaTrust)}, readAlias(f.operation, "role")...)
+		role, err := iam.NewRole(ctx, f.name+"Role", &iam.RoleArgs{Description: indexDescription(true, f.name+"Role"), Tags: indexTags(true, f.name+"Role"), AssumeRolePolicy: pulumi.String(lambdaTrust)}, group.functionChild(f.operation, "role"))
 		if err != nil {
 			return err
 		}
-		logs, err := cloudwatch.NewLogGroup(ctx, f.name+"Logs", &cloudwatch.LogGroupArgs{Tags: indexTags(true, f.name+"Logs"), RetentionInDays: pulumi.Int(7)}, readAlias(f.operation, "logs")...)
+		logs, err := cloudwatch.NewLogGroup(ctx, f.name+"Logs", &cloudwatch.LogGroupArgs{Tags: indexTags(true, f.name+"Logs"), RetentionInDays: pulumi.Int(7)}, group.functionChild(f.operation, "logs"))
 		if err != nil {
 			return err
 		}
-		policy, err := iam.NewRolePolicy(ctx, f.name+"Policy", &iam.RolePolicyArgs{Role: role.Name, Policy: pulumi.Sprintf(`{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":[%q],"Resource":%q},{"Effect":"Allow","Action":["logs:CreateLogStream","logs:PutLogEvents"],"Resource":%q}]}`, f.action, table.Arn, pulumi.Sprintf("%s:*", logs.Arn))}, readAlias(f.operation, "policy")...)
+		policy, err := iam.NewRolePolicy(ctx, f.name+"Policy", &iam.RolePolicyArgs{Role: role.Name, Policy: pulumi.Sprintf(`{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":[%q],"Resource":%q},{"Effect":"Allow","Action":["logs:CreateLogStream","logs:PutLogEvents"],"Resource":%q}]}`, f.action, table.Arn, pulumi.Sprintf("%s:*", logs.Arn))}, group.functionChild(f.operation, "policy"))
 		if err != nil {
 			return err
 		}
-		options := append(readAlias(f.operation, "handler"), pulumi.DependsOn([]pulumi.Resource{policy}))
+		options := pulumi.Composite(group.functionChild(f.operation, "handler"), pulumi.DependsOn([]pulumi.Resource{policy}))
 		function, err := lambda.NewFunction(ctx, f.name, &lambda.FunctionArgs{
 			Description: indexDescription(true, f.name), Tags: indexTags(true, f.name), Code: pulumi.NewFileArchive(c.Require(f.operation + "Archive")), Role: role.Arn,
 			Handler: pulumi.String("bootstrap"), Runtime: pulumi.String("provided.al2023"), Architectures: pulumi.StringArray{pulumi.String("arm64")}, MemorySize: pulumi.Int(128), Timeout: pulumi.Int(10),
 			LoggingConfig: &lambda.FunctionLoggingConfigArgs{LogFormat: pulumi.String("Text"), LogGroup: logs.Name},
 			Environment:   &lambda.FunctionEnvironmentArgs{Variables: pulumi.StringMap{"DISCOVERY_TABLE": table.Name}},
-		}, options...)
+		}, options)
 		if err != nil {
 			return err
 		}
-		integration, err := apigatewayv2.NewIntegration(ctx, f.name+"Integration", &apigatewayv2.IntegrationArgs{Description: indexDescription(true, f.name+"Integration"), ApiId: api.ID(), IntegrationType: pulumi.String("AWS_PROXY"), IntegrationUri: function.Arn, IntegrationMethod: pulumi.String("POST"), PayloadFormatVersion: pulumi.String("2.0")}, readAlias(f.operation, "integration")...)
+		integration, err := apigatewayv2.NewIntegration(ctx, f.name+"Integration", &apigatewayv2.IntegrationArgs{Description: indexDescription(true, f.name+"Integration"), ApiId: api.ID(), IntegrationType: pulumi.String("AWS_PROXY"), IntegrationUri: function.Arn, IntegrationMethod: pulumi.String("POST"), PayloadFormatVersion: pulumi.String("2.0")}, group.functionChild(f.operation, "integration"))
 		if err != nil {
 			return err
 		}
-		if err := functionRoute(ctx, api, integration, function, f.operation, f.method, f.path, f.auth); err != nil {
+		if err := group.functionRoute(ctx, api, integration, function, f.operation, f.method, f.path, f.auth); err != nil {
 			return err
 		}
 		ctx.Export(f.operation+"LambdaLogGroup", logs.Name)

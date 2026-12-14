@@ -29,3 +29,17 @@ func TestGroupSharedStackKeepsChildrenAndSparseRouteAttachments(t *testing.T) {
 		t.Fatal("grouping lost a route attachment or changed the source report", links)
 	}
 }
+
+func TestGroupPreservesDeclaredIndexRoot(t *testing.T) {
+	for _, typ := range []string{"composer:discovery:SharedIndex", "example:custom:Directory"} {
+		r := reporting.Report{Scope: reporting.Scope{Environment: "shared-index", Project: "discovery", Stack: "shared"}, Artifacts: []reporting.Artifact{
+			{Key: "api", Parent: "index", Type: "aws:apigatewayv2/api:Api"},
+			{Key: "index", Name: "shared-index", Type: typ, Component: true},
+			{Key: "route", Parent: "index", Dependencies: []string{"api"}},
+		}}
+		got := Group(r)
+		if len(got.Artifacts) != 3 || got.Artifacts[1].Parent != "" || got.Artifacts[0].Parent != "index" || !reflect.DeepEqual(got, r) {
+			t.Fatalf("declared %s hierarchy changed: %+v", typ, got.Artifacts)
+		}
+	}
+}

@@ -19,6 +19,12 @@ Switching targets restores the camera for that workspace and deployment scope, i
 
 ## Define a deployment
 
+Every project must follow the [Pulumi component hierarchy](../adapters/pulumi/README.md#required-component-hierarchy).
+Check the artifact tree and topology for separate sibling groups for each
+feature and host application, including demos. In the shared stack, the
+standard index groups the directory, API, handlers and optional domain under
+`shared-index`. Custom discovery programs must supply their own index root.
+
 Place a `deploy.json` at the consumer repository root. The [email verification
 fixture](cmd/infra-deploy/testdata/email.json) shows required SES inputs and
 a Pulumi default. The [OCR fixture](cmd/infra-deploy/testdata/ocr.json) shows a

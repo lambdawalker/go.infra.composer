@@ -11,6 +11,33 @@ The adapter validates all kinds, declared output types, dependencies, and refere
 
 See `examples/local` for a complete provider-free Pulumi Go program. With the Pulumi CLI installed, run `pulumi preview` in that directory after selecting a stack and backend. An actual update writes state to the selected Pulumi backend; this repository does not perform one.
 
+## Required component hierarchy
+
+Every project must give each feature instance and each application its own
+stable, top-level Pulumi component. Demo and test hosts follow the same rule.
+For example, the environment stack can contain sibling components
+`email-verification` and `testhost.app`. The former owns the backend and
+verification runtime. The latter owns the demo API and host storage.
+The separate index stack has its own root component, `shared-index` in the
+standard implementation.
+
+1. Register each root once with `ctx.RegisterComponentResource`. Use a stable
+   type token and a name unique to the instance. Complete registration with
+   `ctx.RegisterResourceOutputs`.
+2. Pass `pulumi.Parent(group)` to each owned resource or intermediate component.
+   Keep the options supplied by the adapter, including dependencies and secret
+   handling. Pass the feature group to every factory creating feature resources,
+   even when a host factory initiates the work.
+3. Model cross-group references with outputs and dependencies. Tags and report
+   attachment hints cannot establish Pulumi ancestry.
+4. When reparenting existing resources, alias each previous identity. For a
+   former stack-root resource use `pulumi.Aliases([]pulumi.Alias{{NoParent: pulumi.Bool(true)}})`.
+   Preserve older rename aliases and protection flags. Preview against the
+   original stack and investigate any unexpected replacement or deletion.
+5. Test the registered parent links and inspect the preview and state report.
+   Every managed resource should trace back to its owning group. Pulumi's
+   internal stack and provider registrations are outside this rule.
+
 Run validation from this directory:
 
 ```sh
