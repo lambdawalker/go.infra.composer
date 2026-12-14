@@ -488,7 +488,7 @@
   function setDeployment(which) {state.deploymentView=which;const app=which==="application";$("application-view").hidden=!app;$("deployment-details-view").hidden=app;$("deployment-title").textContent=app?"Application & features":"Deployment details";$("stripe-application").classList.toggle("active",app);$("stripe-deployment-details").classList.toggle("active",!app);$("stripe-application").setAttribute("aria-pressed",String(app));$("stripe-deployment-details").setAttribute("aria-pressed",String(!app));}
   $("stripe-application").onclick=()=>setDeployment("application");$("stripe-deployment-details").onclick=()=>setDeployment("details");
   $("search").oninput=tree;$("filter").onchange=tree;
-  const tabs=[$("overview-tab"),$("history-tab"),$("actions-tab"),$("inputs-tab"),$("topology-tab"),$("console-tab"),$("issues-tab")], tablist=workspace.querySelector(".tabs");
+  const tabs=[$("overview-tab"),$("history-tab"),$("actions-tab"),$("inputs-tab"),$("folders-tab"),$("topology-tab"),$("console-tab"),$("issues-tab")], tablist=workspace.querySelector(".tabs");
   const defaultOrder = [...tablist.querySelectorAll(".tab")];
   const stackOrders = new Map();
   let orderScope;
@@ -619,6 +619,16 @@
     const modal=kind && kind!=="finish-deletion" && !choosingTarget && (kind!=="form" || view.prompt?.modal) ? (kind==="teardown" ? "teardown" : "prompt") :
       view.signIn ? "signIn" : null;
     setDialog(modal);
+    const settingsActive = !modal && kind === "form";
+    const bottom = $("settings-controls-bottom");
+    bottom.hidden = !settingsActive;
+    if (!settingsActive) $("settings-controls-top").hidden = true;
+    if (!modal) {
+      const controls = settingsActive ? bottom : $("overview-controls");
+      if (stop.parentNode !== controls) controls.append(stop);
+      if (promptActions.parentNode !== controls) controls.append(promptActions);
+      if (settingsActive && countdown.parentNode !== bottom) bottom.prepend(countdown);
+    }
     if(!modal && panel.parentNode!==target) target.prepend(panel);
     // A running stage is already represented by its progress substep. Keep
     // the center panel for forms, questions, outcomes, and diagnostics.

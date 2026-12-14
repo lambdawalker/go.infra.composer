@@ -125,7 +125,7 @@
       </aside>
       <div class="divider" role="separator" tabindex="0" aria-label="Resize context panel" aria-orientation="vertical" data-side="left"></div>
       <div class="panel main">
-        <div class="tabs" role="tablist" aria-label="Deployment panels"><button class="tab" id="actions-tab" type="button" role="tab" aria-controls="actions-panel" aria-selected="false" tabindex="-1">Actions</button><button class="tab" id="inputs-tab" type="button" role="tab" aria-controls="inputs-panel" aria-selected="true" tabindex="0">Settings</button><button class="tab" id="overview-tab" type="button" role="tab" aria-controls="overview-panel" aria-selected="false" tabindex="-1">Overview</button><button class="tab" id="history-tab" type="button" role="tab" aria-controls="history-panel" aria-selected="false" tabindex="-1">History &amp; drift</button><button class="tab" id="topology-tab" type="button" role="tab" aria-controls="topology-panel" aria-selected="false" tabindex="-1">Topology</button><button class="tab" id="console-tab" type="button" role="tab" aria-controls="console-panel" aria-selected="false" tabindex="-1">Process output</button><button class="tab" id="issues-tab" type="button" role="tab" aria-controls="issues-panel" aria-selected="false" tabindex="-1">Issues</button></div>
+        <div class="tabs" role="tablist" aria-label="Deployment panels"><button class="tab" id="actions-tab" type="button" role="tab" aria-controls="actions-panel" aria-selected="false" tabindex="-1">Actions</button><button class="tab" id="inputs-tab" type="button" role="tab" aria-controls="inputs-panel" aria-selected="true" tabindex="0">Settings</button><button class="tab" id="folders-tab" type="button" role="tab" aria-controls="folders-panel" aria-selected="false" tabindex="-1">Folders</button><button class="tab" id="overview-tab" type="button" role="tab" aria-controls="overview-panel" aria-selected="false" tabindex="-1">Overview</button><button class="tab" id="history-tab" type="button" role="tab" aria-controls="history-panel" aria-selected="false" tabindex="-1">History &amp; drift</button><button class="tab" id="topology-tab" type="button" role="tab" aria-controls="topology-panel" aria-selected="false" tabindex="-1">Topology</button><button class="tab" id="console-tab" type="button" role="tab" aria-controls="console-panel" aria-selected="false" tabindex="-1">Process output</button><button class="tab" id="issues-tab" type="button" role="tab" aria-controls="issues-panel" aria-selected="false" tabindex="-1">Issues</button></div>
         <span class="sr-only" id="tab-reorder-help">Drag tabs to reorder. Keyboard: Alt Shift Left or Right.</span>
         <section class="tab-panel overview" id="overview-panel" role="tabpanel" aria-labelledby="overview-tab" tabindex="0" hidden>
           <article class="deployment-history-entry overview-status" aria-labelledby="overview-status-title">
@@ -146,6 +146,7 @@
               </section>
             </div>
             <div id="overview-action-outcome"></div>
+            <div id="overview-controls" class="local-actions"></div>
           </article>
           <div id="preview-interaction-slot"></div>
           <div id="preview-summary">
@@ -165,13 +166,18 @@
         </section>
         <section class="tab-panel editor-panel" id="actions-panel" role="tabpanel" aria-labelledby="actions-tab" tabindex="0" hidden><div id="actions-slot"></div><div id="actions-standby" aria-label="Available deployment actions"></div></section>
         <section class="tab-panel editor-panel" id="inputs-panel" role="tabpanel" aria-labelledby="inputs-tab" tabindex="0">
-          <details class="deployment-directories" id="deployment-directories" hidden>
+          <div id="settings-controls-top" class="local-actions" hidden><button type="button" class="button outline" id="settings-stop-top">Stop wizard</button><button type="button" class="button primary" id="settings-continue-top">Continue</button></div>
+          <div id="inputs-slot"></div>
+          <div id="settings-controls-bottom" class="local-actions" hidden></div>
+          <div id="settings-standby" aria-label="Deployment settings"></div>
+        </section>
+        <section class="tab-panel editor-panel" id="folders-panel" role="tabpanel" aria-labelledby="folders-tab" tabindex="0" hidden>
+          <details open class="deployment-directories" id="deployment-directories" hidden>
             <summary>Deployment folders</summary>
             <ul id="deployment-directory-list"></ul>
             <p id="deployment-directory-status" role="status" hidden></p>
           </details>
-          <div id="inputs-slot"></div>
-          <div id="settings-standby" aria-label="Deployment settings"></div>
+          <p id="folders-empty">No deployment folders available for this target.</p>
         </section>
         {{template "topology.html" .}}
         <section class="tab-panel" id="issues-panel" role="tabpanel" aria-labelledby="issues-tab" tabindex="0" hidden>
