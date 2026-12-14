@@ -111,6 +111,9 @@ func TestLabelsPreserveArgsOptionsAndInventory(t *testing.T) {
 	}
 	fn := m.items["signup"]
 	tags := fn.Inputs["tags"].ObjectValue()
+	if owner := tags["ic:owner"]; !owner.IsString() || owner.StringValue() != meta().Owner {
+		t.Fatalf("ic:owner = %v, want %q", owner, meta().Owner)
+	}
 	if tags["ic:feature"].StringValue() != "verifyemail" || tags["team"].StringValue() != "auth" {
 		t.Fatal(tags)
 	}

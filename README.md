@@ -20,6 +20,8 @@ The [deployment CLI](deploycli/README.md), [standard shared index](standardindex
 
 The root module requires Go 1.25 or later. The four nested modules at this revision specify Go 1.27.3.
 
+See the [draft v0.1.0 release notes](docs/releases/v0.1.0.md) for module installation and release validation.
+
 ```sh
 go run ./cmd/infra-compose --scenario integrated --environment qa
 go run ./cmd/infra-compose --scenario auth --environment dev
@@ -144,3 +146,7 @@ See [implementation design](docs/design.md), [plan](docs/superpowers/plans/2026-
 ## Resource ownership
 
 `ownership.Metadata` validates the canonical tags and adds `ic:owner` when a repository identifier is supplied. The optional Pulumi adapter preserves the declared resource purpose in mutable descriptions and records tagging support for each registered resource. See the [adapter guide](adapters/pulumi/awslabels/README.md) and [ownership standard](https://github.com/lambdawalker/design.infra.composer/blob/main/docs/resource-ownership.md).
+
+## License
+
+Infra Composer is licensed under the [Apache License, Version 2.0](LICENSE). Bundled assets retain their [font and icon licenses](deploycli/internal/wizardweb/ui/licenses) and the [Three.js notice](internal/reportui/vendor/three-LICENSE.txt).

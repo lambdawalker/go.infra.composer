@@ -45,6 +45,16 @@ jobs:
       - run: go mod verify
       - run: go test -race ./...
       - run: go vet ./...
+      - name: Test the Pulumi adapter from an independent consumer
+        env:
+          GOWORK: 'off'
+        run: |
+          adapter_dir="$PWD"
+          cd "$(mktemp -d)"
+          go mod init example.com/composer-consumer
+          module=github.com/lambdawalker/go.infra.composer/adapters/pulumi
+          go mod edit -require="$module@v0.0.0" -replace="$module=$adapter_dir"
+          go test -mod=mod -count=1 "$module/awslabels"
 
   deploycli:
     strategy:
