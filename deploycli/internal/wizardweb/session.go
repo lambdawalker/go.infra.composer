@@ -115,8 +115,10 @@ type Substep struct {
 }
 
 type DeletionTarget struct {
-	Stack  string `json:"stack"`
-	Status string `json:"status"`
+	Progress float64 `json:"progress"`
+	Step     string  `json:"step,omitempty"`
+	Stack    string  `json:"stack"`
+	Status   string  `json:"status"`
 }
 
 type DeletionReport struct {

@@ -15,6 +15,14 @@ import (
 )
 
 type teardownBatchKey struct{}
+type teardownProgressKey struct{}
+
+// Each target contributes one equal share to resource removal.
+func teardownProgress(ctx context.Context, fraction float64, step string) {
+	if publish, ok := ctx.Value(teardownProgressKey{}).(func(float64, string)); ok {
+		publish(fraction, step)
+	}
+}
 
 type teardownBatch struct {
 	project         string
@@ -100,12 +108,15 @@ func (plan stackTeardown) withDNSCredentials(ctx context.Context, label string) 
 }
 
 // destroy runs only after confirmation and any required discovery retirement.
-func (plan stackTeardown) destroy(stack string, run func(...string) error) error {
-	for _, urn := range plan.protected {
+func (plan stackTeardown) destroy(ctx context.Context, stack string, run func(...string) error) error {
+	for i, urn := range plan.protected {
 		if err := run("state", "unprotect", urn, "--stack", stack, "--yes", "--non-interactive"); err != nil {
 			return fmt.Errorf("remove Pulumi protection for %s: %w", urn, err)
 		}
+		teardownProgress(ctx, 0.5+0.2*float64(i+1)/float64(len(plan.protected)),
+			fmt.Sprintf("Cleared protection on %d of %d resources", i+1, len(plan.protected)))
 	}
+	teardownProgress(ctx, 0.7, "Destroying Pulumi resources")
 	if err := run("destroy", "--stack", stack, "--yes", "--non-interactive"); err != nil {
 		return fmt.Errorf("destroy stack %s: %w", stack, err)
 	}
@@ -116,7 +127,10 @@ func (plan stackTeardown) destroy(stack string, run func(...string) error) error
 func (cli deployCLI) destroyWithReport(ctx context.Context, root, dir, stack, private, local string, settings Settings, plan stackTeardown, run func(...string) error) error {
 	attempt := cli.newFeatureReport(ctx, root, dir, stack, private, local, settings, "", "destroy")
 	attempt.applied = true
-	err := plan.destroy(stack, run)
+	err := plan.destroy(ctx, stack, run)
+	if err == nil {
+		teardownProgress(ctx, 0.9, "Saving teardown report")
+	}
 	attempt.applyCompleted = err == nil
 	driftErr := os.Remove(driftCachePath(private, attempt.report.Scope))
 	if errors.Is(driftErr, os.ErrNotExist) {
@@ -320,6 +334,10 @@ func (cli deployCLI) destroyAll(ctx context.Context, project, indexBackend, vaul
 	current := 0
 	update := func(status string) {
 		report.Targets[current].Status = status
+		if status == "Resources deleted" {
+			report.Targets[current].Progress = 1
+			report.Targets[current].Step = ""
+		}
 		if ui.browser != nil {
 			ui.browser.SetDeletionReport(report)
 		}
@@ -337,6 +355,15 @@ func (cli deployCLI) destroyAll(ctx context.Context, project, indexBackend, vaul
 		}
 		ui.browser.SetDeletionReport(report)
 	}()
+	if ui.browser != nil {
+		publish := func(fraction float64, step string) {
+			report.Targets[current].Progress = fraction
+			report.Targets[current].Step = step
+			ui.browser.SetDeletionReport(report)
+		}
+		ctx = context.WithValue(ctx, teardownProgressKey{}, publish)
+		indexCtx = context.WithValue(indexCtx, teardownProgressKey{}, publish)
+	}
 	update("Removing resources")
 	for _, environment := range environments {
 		ui.note("Removing environment " + environment)
@@ -358,6 +385,7 @@ func (cli deployCLI) destroyAll(ctx context.Context, project, indexBackend, vaul
 	if err := command(ctx, indexDir, "pulumi", "login", indexBackend, "--non-interactive"); err != nil {
 		return err
 	}
+	teardownProgress(indexCtx, 0.15, "Checking shared index stack")
 	raw, err = outputIn(ctx, indexDir, "pulumi", "stack", "ls", "--json", "--non-interactive")
 	if err != nil {
 		return err
@@ -365,10 +393,12 @@ func (cli deployCLI) destroyAll(ctx context.Context, project, indexBackend, vaul
 	if err := requireDiscoveryStack(raw, index); err != nil {
 		return err
 	}
+	teardownProgress(indexCtx, 0.3, "Inspecting shared index resources")
 	indexPlan, err = inspectStackTeardown(indexCtx, indexDir, index.PulumiProject, stack)
 	if err != nil {
 		return err
 	}
+	teardownProgress(indexCtx, 0.5, "Preparing resources for deletion")
 	ui.phase("apply", "Remove shared discovery index")
 	private := filepath.Join(central, "shared")
 	indexAccess.Environment, indexAccess.Backend = "shared-index", indexBackend

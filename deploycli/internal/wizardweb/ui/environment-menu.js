@@ -272,14 +272,14 @@
     const key = JSON.stringify([report.id,report.targets,report.error]);
     if (deletionKey !== key) {
       deletionKey = key;
-      const removed = report.targets.filter(target => ["Resources deleted","Removing stack","Stack removed"].includes(target.status)).length;
+      const progress = report.targets.reduce((sum, target) => sum + target.progress, 0);
       get("deletion-meter").max = report.targets.length;
-      get("deletion-meter").value = removed;
-      get("deletion-percent").textContent = Math.round(100 * removed / report.targets.length) + "%";
+      get("deletion-meter").value = progress;
+      get("deletion-percent").textContent = Math.floor(100 * progress / report.targets.length) + "%";
       const cards = report.targets.map(target => {
         const card = node("article");
         card.dataset.status = target.status;
-        card.append(node("strong", target.stack), node("span", " · " + target.status));
+        card.append(node("strong", target.stack), node("span", " · " + (target.step ? target.status + " · " + target.step : target.status)));
         if (target.status === "Resources deleted") {
           card.append(node("p", "The resources in this stack have been deleted. Pulumi still retains its history and configuration."),
             node("span", "To remove the stack completely, run "), node("code", "pulumi stack rm " + target.stack));
