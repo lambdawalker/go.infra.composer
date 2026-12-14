@@ -6,13 +6,19 @@ The root module implements the [portable composition contract](https://github.co
 
 ## Library version
 
-The **v0.1.0 release candidate** brings the ownership-aware core, the named-deployment wizard and the standard shared index together on `main`. The root module provides the planner, simulator, configuration contracts, approval policy, discovery protocol, reporting and teardown coordinator. Publication of the root Go tag is pending.
+The **v0.1.0 release candidate** is merge commit [`96d18fe01e17`](https://github.com/lambdawalker/go.infra.composer/commit/96d18fe01e175284ab060ed145916128b608ba91). It brings the ownership-aware core, named-deployment wizard and standard shared index together on `main`. The root Go tag is pending publication. Pin the candidate from a consumer module with this command.
 
-The [deployment CLI](deploycli/README.md), [standard shared index](standardindex/README.md), [Pulumi adapter](adapters/pulumi/README.md) and [AWS discovery adapter](adapters/awsdiscovery/README.md) are independently versioned Go modules. The [test project’s tool manifest](https://github.com/lambdawalker/go.apexfission.aws.test-feature/blob/87bd92833c52aec42201458e94e9b5ee02c046b5/tools/deploy/go.mod) records the revisions that project runs.
+```sh
+go get github.com/lambdawalker/go.infra.composer@96d18fe01e17
+```
+
+The root module includes the planner, simulator, configuration contracts, approval policy, discovery protocol, reporting and teardown coordinator. The [validation record](docs/validation.md#v010-release-candidate) covers this revision. The earlier [`ac36fd3` snapshot](https://github.com/lambdawalker/go.infra.composer/tree/ac36fd3f954b6a499f99e5fe63288e2d10d8c87a) documents the core before reconciliation.
+
+The [deployment CLI](deploycli/README.md), [standard shared index](standardindex/README.md), [Pulumi adapter](adapters/pulumi/README.md) and [AWS discovery adapter](adapters/awsdiscovery/README.md) are independently versioned Go modules. The [wizard’s module file](deploycli/go.mod) pins the root and standard index it uses. The [test project’s tool manifest](https://github.com/lambdawalker/go.apexfission.aws.test-feature/blob/87bd92833c52aec42201458e94e9b5ee02c046b5/tools/deploy/go.mod) records the revisions that project runs.
 
 ## Run locally
 
-Go 1.25+ for the core; Go 1.27.3+ for the pinned Pulumi adapter.
+The root module requires Go 1.25 or later. The four nested modules at this revision specify Go 1.27.3.
 
 ```sh
 go run ./cmd/infra-compose --scenario integrated --environment qa
