@@ -177,8 +177,11 @@
   }
 
   function renderTabs(state, available) {
-    const names = (state?.openEnvironments || []).map(name => ({name, index: false}));
-    if (state?.sharedIndex) names.unshift({name: "Shared index", index: true});
+    const names = [];
+    if (!state?.deletion || state.deletion.finished) {
+      if (state?.sharedIndex) names.push({name: "Shared index", index: true});
+      for (const name of state?.openEnvironments || []) names.push({name, index: false});
+    }
     const key = JSON.stringify([Boolean(state), names, state?.environment, state?.indexSelected, state?.sharedIndex, available]);
     if (key === tabsKey) return;
     tabsKey = key;
