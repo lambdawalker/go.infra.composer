@@ -6,7 +6,7 @@ Implements the first Go milestone of [design.infra.composer](https://github.com/
 
 ## Library version
 
-The core Go library baseline is **v0.1.0**. It includes the composition planner, simulator, configuration contracts, deployment approval policies, discovery protocol and teardown coordinator. To pin the released core in a consumer module, use `go get github.com/lambdawalker/go.infra.composer@v0.1.0`.
+The core Go library baseline is **v0.1.0**. It includes the composition planner, simulator, configuration contracts, deployment approval policies, discovery protocol and teardown coordinator. To pin this exact baseline in a consumer module, run `go get github.com/lambdawalker/go.infra.composer@ac36fd3f954b`. Once the `v0.1.0` Git tag is published, `go get github.com/lambdawalker/go.infra.composer@v0.1.0` selects the same revision.
 
 The deployment CLI and the Pulumi and AWS discovery adapters each have their own `go.mod` and version history. The core version applies to packages in the root module.
 
