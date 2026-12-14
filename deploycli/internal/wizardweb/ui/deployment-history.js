@@ -85,13 +85,15 @@
     if (key === rendered) return;
     window.recheckVisibleHistory();
     rendered = key;
-    history.replaceChildren(node("h2", "Deployment and teardown history"));
+    const heading = node("div", "", "section-title");
+    heading.append(node("h2", "Deployment and teardown history"));
+    history.replaceChildren(heading);
     if (records.length === 0) {
       history.append(node("p", environment ? "No deployment reports for this environment yet." :
         "Select an environment to view deployment history.", "muted"));
       return;
     }
-    const prune = button("Clear older history", "outline");
+    const prune = button("Clear older history", "clear-history");
     const keyRecord = records.find(record => record.pruneKey);
     prune.disabled = !keyRecord;
     const status = node("p");
@@ -109,7 +111,8 @@
         prune.disabled = false;
       }
     };
-    history.append(prune, status);
+    heading.append(prune);
+    history.append(status);
     const list = node("div", "", "deployment-history-list");
     list.append(...records.map(historyItem));
     history.append(list);
