@@ -148,8 +148,7 @@ environment. A green **Saved in vault** ribbon identifies saved credentials
 while the password field stays blank. Leave the field blank
 to keep the existing token or enter a new value to replace it. Saved tokens
 are used for the corresponding tool in preference to its environment token.
-Noninteractive runs continue to use their externally supplied credentials. With
-no `--action`, select an environment and action, then press **Continue**.
+Noninteractive runs continue to use their externally supplied credentials. Without `--action`, select a target and click its action card. The browser shows the action name, target and a 20-second confirmation.
 Use the main menu in the header to create a draft with **New
 Environment** or to select a recorded deployment or saved setup with **Open
 Environment**. The menu uses local records for this project. A recorded
@@ -174,36 +173,21 @@ a local desktop. You can also use **Open AWS sign-in** in the web wizard,
 including when it runs over SSH. Complete the sign-in in your browser to continue.
 
 The web wizard uses a resizable workspace throughout the run. The left pane
-tracks progress and deployment context. The editor has Actions, Settings,
-Overview, and Process output tabs; the right pane shows artifact details and a
+tracks progress and deployment context. The stack editor includes Actions, Overview, Settings, Folders, History & drift, Topology, Issues and Process output. The right pane shows artifact details and a
 searchable hierarchy. Settings is available from startup with the saved target
 summary, and the wizard places its editable configuration form there when needed.
 The workspace loads the last saved target and report
-before asking for credentials, when available. Those cached artifacts are
-marked unchecked until the selected stack is read. During Preview, recorded
+before asking for credentials, when available. On startup, cached artifacts are unchecked unless a matching saved drift report has applicable refresh evidence. Each observation retains its original timestamp. During Preview, recorded
 state remains visible while Pulumi prepares the plan, then proposed operations
 appear in Overview. Pulumi presence is recorded state, not a live AWS check.
 Vault passphrase and short confirmation prompts use a blocking dialog. An
 inactivity lock keeps the workspace visible behind the dialog.
 
-The fixed bottom bar aligns actions to the right. The primary button displays
-the remaining time and advances immediately when clicked. **Pause countdown**
-sits to its left. Routine browser defaults, including **Use this AWS account**,
-wait 15 seconds. A settings form with resolved, valid defaults waits 30 seconds.
-Editing, scrolling, or leaving the tab pauses the timer. The action menu stays
-open after returning from an operation. Passwords and deployment approvals
-require explicit input. In the browser, review any deletions or replacements
-and click **Apply saved plan** to approve them. Provider command diagnostics
-remain in the launching terminal. On a failed or stopped action,
-**Copy diagnostics** copies the action, stage, error, and recent output from
-supported failed commands. It redacts known secrets and common credential
-formats. It leaves out sign-in transcripts, command arguments, and raw
-configuration or state outputs.
+Routine browser confirmations such as **Use this AWS account** and **Apply saved plan** use a 15-second countdown. Plans that delete or replace resources require explicit approval. For a destructive shared-index plan, type the stack name. Teardown has its own explicit review and typed confirmation.
 
-After any action finishes, fails, or is stopped, review the result and choose
-**Back to main page** to open the action cards in the same tab. The wizard waits
-for the operation to exit and release its local locks before offering another
-action. The open web session reuses the vault passphrase across actions.
+A deployment settings form with valid saved defaults can continue after 20 seconds. Continue and Stop appear at the bottom of Settings. The top controls appear when the bottom row is below the visible area. Editing or scrolling pauses the settings timer. A background tab keeps its deadline and accepts the default on the next timer tick after expiry. A suspended browser can delay that tick. Passwords require input.
+
+During an operation, **Stop wizard** is in the Overview action card. During endpoint verification, **Stop checking** ends the probe and preserves the applied stack. After an action exits and releases its locks, the unlocked browser returns to Overview and makes the action cards available again. A startup failure before action selection offers **Return to actions**. For a failed or stopped action, **Copy diagnostics** includes the stage, error and available redacted process output.
 
 The action cards apply to the selected environment. **Remove this environment**
 retires it from the discovery index, clears Pulumi protection for resources
@@ -212,17 +196,18 @@ stack state, so teardown does not require a new artifact build. It uses the
 saved or supplied Cloudflare credential when the stack includes Cloudflare DNS.
 Pulumi keeps the empty stack and state backend available for a subsequent deploy.
 
-In the browser, open **Settings → Deployment folders** to find the project and
+In the browser, open the **Folders** tab to find the project and
 selected environment records, encrypted vault files, reports, build artifacts,
 and Pulumi configuration. **Open folder** launches the file manager on the
 machine running the wizard. The paths are also shown for use in headless sessions.
 For projects with a shared discovery index, choose **Tear Down All Environments
 and Index** from the main menu while at the Actions screen. This verifies the
 declared shared index and its existing S3 state URL first. In the browser,
-both removal flows ask for intent, acknowledgment of effects, and an exact
-typed name. Enter the stack name for one environment or the project name for
-the full list of stacks and the shared index. Closing the review cancels the
-operation. The terminal still asks for the project and individual stack names
+the project teardown panel opens during discovery and stays behind the
+confirmation dialogs. Environment and shared-index tabs are disabled while
+teardown runs. The dialogs ask for intent, acknowledgment of effects and an
+exact typed name. Enter the stack name for one environment or the project name for
+the full list of stacks and the shared index. Use **Cancel** to leave the review. The final dialog lets you copy the required text before entering it. On successful project teardown the wizard closes the teardown panel and displays the global report. The terminal still asks for the project and individual stack names
 for project-wide removal. Composer destroys the index after all saved environments
 succeed. If any teardown fails, the wizard stops for recovery and a retry.
 The shared index requires its own Pulumi passphrase. If the index uses
@@ -239,8 +224,7 @@ available to other deployments.
 
 After 20 minutes of inactivity, the browser wizard locks. Enter the vault
 passphrase to resume from the same step. Operations already running continue
-while the page is locked. Use **Close wizard** from the action menu or a result,
-or press Ctrl+C in the terminal to end the session. If you close the tab, reopen
+while the page is locked. Use **Close wizard** when idle or press Ctrl+C in the terminal to end the session. If you close the tab, reopen
 the URL printed in the terminal while the local process is still running.
 Browser mode is interactive and cannot be combined with `--non-interactive`.
 
@@ -517,19 +501,11 @@ remote stack, outputs, and discovery endpoint before environment preparation.
 A failed check sends the browser to the index workspace. **Check index status**
 verifies recovery and enables the environment actions again.
 
-After a successful index apply, verification retries transient DNS, connection,
-HTTP 404/429, and server failures for up to two minutes. Each request is bounded
-and cancellation stops the wait. Certificate failures, access denial, redirects,
-and invalid directory responses fail immediately. Diagnostics identify the
-endpoint and failure category; HTTP errors include their status and the API
-Gateway request ID when available. Response bodies and raw transport errors are
-not saved in the nonsecret registry.
+After a successful index apply, the wizard saves the validated stack outputs and applied timestamp before probing the discovery URL. Readiness requires HTTP 200 with a schema-version-1 directory and an environments array. DNS, connection and TLS errors, HTTP 404/429 and server errors are retried. Access denial, redirects and an invalid directory end that check. Individual requests have a 12-second timeout. The terminal retries for up to two minutes. The browser shows attempts and the last observation until the check finishes or the operator selects **Stop checking**.
 
-The applied timestamp and validated stack outputs are retained before endpoint
-verification, even if it fails. An unhealthy index still blocks environment
-deployment. Once the endpoint is healthy, **Check index status** restores
-readiness without another preview or apply. Changes to Lambda code or
-infrastructure require deploying the index before checking its status again.
+An applied index with unfinished endpoint verification records `inconclusive` and displays the check, endpoint and reason. The index still gates environment deployment. **Check index status** reads the existing stack and probes its endpoint. A failed standalone check records `failed`. A successful one restores `ready` and clears the error without running another preview or apply. See the [recovery test](cmd/infra-deploy/index_probe_test.go).
+
+For environment deployments, unfinished post-apply readiness is also reported as **Deployment complete with inconclusive checks**, with the expected result and any skipped discovery publication. The report records provider presence separately through a read-only Pulumi refresh. Partial or missing evidence leaves individual artifacts unchecked. A preview or apply failure is recorded at the stage that failed. See the [report writer](cmd/infra-deploy/reports.go) and [bootstrap and retry test](cmd/infra-deploy/flow_test.go).
 
 Index actions are also available as `--action deploy-index`, `preview-index`,
 `register-index`, `status-index`, `report-index`, and `destroy-index`.
@@ -584,6 +560,12 @@ variables, never these Pulumi config keys. Existing consumers without this opt-i
 retain their project-specific DNS configuration. CI uses the saved nonsecret domain
 record and the usual provider secrets; it never opens an interactive domain dialog.
 
+### Ownership on AWS resources
+
+The wizard sets AWS provider defaults for `ic:owner`, `ic:environment` and the configured base domain (`ic:domain`) one key at a time. The standard index uses environment `shared` and owner `github.com/lambdawalker/go.infra.composer`. Environment and custom-index stacks use the repository declared in the manifest. A wizard-managed state bucket uses `shared` and that manifest repository. Bootstrap merges its existing bucket tags and rejects conflicting ownership.
+
+Tag-capable resources using the default AWS provider receive these defaults on apply. Resources without a tag input can still have declared ownership in the artifact report. The report's `ownershipTagsRecorded` flag requires all three tags in the Pulumi output data. See the [ownership standard](https://github.com/lambdawalker/design.infra.composer/blob/main/docs/resource-ownership.md).
+
 ### Independent shared-index Lambda builds
 
 `DiscoveryStack.Builds` optionally maps Pulumi archive configuration keys to
@@ -632,4 +614,4 @@ Use `StandardIndex` to preserve existing project and stack names or replace indi
 }
 ```
 
-A custom executable can compose the Go middleware described in standardindex/README.md. Match the standardindex module version pinned in deploycli/go.mod. Specify the existing `DiscoveryStack` block instead for a completely custom Pulumi implementation.
+A custom executable can compose the Go middleware described in the [standard index guide](../standardindex/README.md). Match the standardindex module version pinned in [go.mod](go.mod). Specify the existing `DiscoveryStack` block instead for a completely custom Pulumi implementation.

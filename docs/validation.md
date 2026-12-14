@@ -1,8 +1,8 @@
 # Validation record
 
-The Go library follows [design.infra.composer](https://github.com/lambdawalker/design.infra.composer/tree/d31a00854fc6c48fe0266ec9af5c1b7b3206beed). It extends the local Python milestone into typed/secret-aware plans, static configuration contracts and an optional native Pulumi adapter.
+The [portable implementation contract](https://github.com/lambdawalker/design.infra.composer/blob/main/docs/implementation-contract.md) describes the composition behavior exercised here. This record covers the Go planner, simulator, static configuration contracts and native Pulumi adapter.
 
-## Executed checks
+## Original milestone checks
 
 On 2026-11-01, 37 top-level core/configuration/CLI/example tests (65 cases including subtests) and 4 native Pulumi tests passed:
 
@@ -30,7 +30,7 @@ An independent code review identified nested forwarding recursion, formatting an
 
 No AWS deployment, live permission/readiness check or production data operation was performed. Mocks do not prove provider behavior. Static configuration selection does not provision readers/writers or IAM. Local simulation has no durable job/state, encrypted credential store, release routing or recovery guarantee. Tests cover represented declarations and trusted factories; arbitrary code inside a Go feature/factory remains trusted code.
 
-CI independently checks core Go 1.25.x/1.27.x and the optional adapter's pinned toolchain. The standard's hosted admin/index, provider-specific live settings, bootstrap/readiness and persistent release/control-plane requirements remain explicit future milestones.
+CI checks the root and Pulumi modules independently. The [deployment CLI](../deploycli/README.md) implements local credential storage, bootstrap and readiness checks. Hosted configuration editing, durable distributed jobs and client release coordination belong to the broader design.
 
 ## Teardown lifecycle validation (2026-11-02)
 
@@ -47,3 +47,7 @@ New tests cover environment/shared ordering, partial discovery, scoped identitie
 Adapter tests use fake process runners. They exercise encrypted-state preservation, pending-operation refusal, component/custom-resource distinction, cross-region provider routing, foreign account/provider rejection, absence versus access denial, auxiliary log cleanup, versioned S3 deletion and recovery ownership. Backup tests include DynamoDB SYSTEM backups created after deletion and separate AWS Backup recovery-point listings; both block recovery while data remains.
 
 No live AWS/Pulumi deployment, teardown, DNS change or KMS scheduling was executed. Unsupported resource types and resources outside configured projects/backends are not certified absent. Distributed deployment coordination and application-specific resources outside Pulumi remain integration responsibilities.
+
+## Checking the current documentation
+
+The test project selects this wizard through its [pinned tool manifest](https://github.com/lambdawalker/go.apexfission.aws.test-feature/blob/87bd92833c52aec42201458e94e9b5ee02c046b5/tools/deploy/go.mod). At [`fe6bd147`](https://github.com/lambdawalker/go.infra.composer/tree/fe6bd1475bc465f93dd1a336009b08fafabdd1aa), run `go test -count=1 ./...` from `deploycli` and `node --test deploycli/internal/wizardweb/uitest/*.test.js` from the repository root. The [failed-preview test](../deploycli/cmd/infra-deploy/flow_test.go) exercises retained bootstrap evidence and retry. The [index test](../deploycli/cmd/infra-deploy/index_probe_test.go) exercises preserved outputs, inconclusive checks and recovery without reapplying. These tests use local fixtures.

@@ -15,7 +15,7 @@ if err != nil { return err }
 return inventory.Export(ctx, "resourceInventory")
 ```
 
-`Ensure` is for standalone native adapters: use an existing app scope or create a validated project/environment/origin scope. A non-nil returned tracker belongs to that caller and must be exported after construction. `Option` remains a no-op for old embedding callers that did not install a scope; framework entry points and maintained native adapters always install/ensure one.
+`Ensure` reuses an installed scope or creates one from standalone project, environment and origin defaults. Its optional final owner argument sets the repository identifier in the derived scope. Export a non-nil tracker after construction. `ForFeature` changes the feature and preserves its inherited owner. `Option` requires an installed scope to collect inventory and transform AWS resources.
 
 Tags are merged into the provider's actual tag-map input, discovered from the argument ElementType schema. Unrelated tags supplied in the resource declaration survive; changing reserved ownership values fails. Descriptions use an explicit mutable-property allowlist with service length limits. IAM managed-policy descriptions are excluded to avoid replacements. Names, parents, providers, protection and dependency options are preserved.
 
@@ -25,4 +25,4 @@ This is a resource-option API for typed provider argument structs. Untyped `pulu
 
 For tags created manually outside IaC, reconcile them into the desired resource configuration or configure the AWS provider's `ignoreTags` for agreed operator-owned keys/prefixes before rollout. This transformation does not make live AWS reads to discover out-of-band tags; a reviewed preview must catch any proposed removal. CLI bootstrap labeling separately reads and merges actual existing tags.
 
-Descriptions use `domain ENV | owner`, for example `index.attestrabond.com SHARED | go.attestra.aws`. Set `Metadata.Owner` to the creating repository; native features can pass their repository as the optional final argument to `Ensure`. This overrides the description owner in an inherited scope without changing canonical tags. Without an explicit owner the feature identifier is used. Resource purpose is omitted. Existing generated descriptions are replaced, not appended.
+A mutable description keeps its declared purpose. When that field is empty the adapter uses the Pulumi logical name. A purpose that exceeds the service limit fails validation. Domain and environment are tags. Set `Metadata.Owner` to a repository identifier such as `go.attestra.aws` to emit `ic:owner`. An empty owner omits that tag and leaves `ic:feature` independent.

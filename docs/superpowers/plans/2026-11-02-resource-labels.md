@@ -1,5 +1,7 @@
 # Resource ownership labels implementation plan
 
+This dated plan records the original label convention. Current tag and description behavior is documented in the [AWS ownership adapter guide](../../../adapters/pulumi/awslabels/README.md).
+
 Goal: apply the approved seven ownership tags, generated description prefix and metadata-only deployment inventory without renaming AWS resources.
 
 Architecture: SDK-independent ownership.Metadata validates identifiers and generates tags/descriptions. The optional Pulumi awslabels package provides a per-resource transformation, a context-scoped feature owner and a tracker that exports identifiers/parent references without resource inputs. Native feature constructors opt into this transformation; application and standalone entry points install the scope. Actual provider Tags fields determine supported tagging; unsupported objects are recorded explicitly. Only mutable description properties on an explicit allowlist are changed.
