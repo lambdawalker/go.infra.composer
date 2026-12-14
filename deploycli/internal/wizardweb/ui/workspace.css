@@ -148,10 +148,9 @@
 .preview-workspace .standby-action-grid {gap:7px}
 .preview-workspace .standby-action-grid .action-card {min-height:83px;padding:10px;gap:4px 8px;cursor:default;opacity:.78}
 .preview-workspace .standby-action-grid .action-card:hover {border-color:var(--outline-line)}
-.preview-workspace .standby-action-grid .action-card:has(input:checked) {background:var(--elevated);border-color:var(--line);box-shadow:none}
+.preview-workspace .standby-action-grid .action-card.current-action {background:var(--elevated);border-color:var(--line);box-shadow:none}
 .preview-workspace .standby-action-grid .action-title {font-size:12px}
 .preview-workspace .standby-action-grid .action-description {font-size:11px}
-.preview-workspace .standby-action-grid .action-card input {width:15px;height:15px;min-height:0}
 .preview-workspace #proposed-changes {display:flex;flex-direction:column;gap:10px}
 .preview-workspace .section-title {display:flex;align-items:flex-start;justify-content:space-between;gap:9px}
 .preview-workspace .section-title h2 {font-size:15px;font-weight:650}
@@ -516,7 +515,6 @@ body:has(#vault-lock:not([hidden])) .theme-control select { min-height:27px; bac
 .preview-workspace #panel .action-card { min-height:83px; padding:10px; border-radius:5px; gap:4px 8px; }
 .preview-workspace #panel .action-title { font-size:12px; }
 .preview-workspace #panel .action-description { font-size:11px; }
-.preview-workspace #panel .action-card input { width:15px; height:15px; min-height:0; }
 
 /* Native modal dialogs keep the editor and artifact panes visible, but inert. */
 .preview-workspace #workspace-dialog {width:min(640px,calc(100vw - 32px));max-width:none;max-height:calc(100dvh - 48px);overflow:auto;padding:0;background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:8px;box-shadow:0 20px 65px #0009}
