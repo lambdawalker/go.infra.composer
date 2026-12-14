@@ -309,7 +309,7 @@ func (cli deployCLI) destroyAll(ctx context.Context, project, indexBackend, vaul
 		}
 		targets = append(targets, "Shared index · "+index.PulumiProject+"/"+index.Stack)
 		if err := ui.browser.ConfirmTeardown(ctx, wizardweb.TeardownTarget{
-			Title: "Remove all environments and index", Name: name,
+			Scope: "project", Title: "Remove all environments and index", Name: name,
 			Targets: targets,
 			Effects: []string{
 				fmt.Sprintf("Composer will clear Pulumi protection and delete resources managed by the listed stacks in AWS account %s, region %s.", indexAccess.Account, indexAccess.Region),

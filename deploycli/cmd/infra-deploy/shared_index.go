@@ -336,7 +336,7 @@ func (cli deployCLI) configureSharedIndex(ctx context.Context, root, deployment,
 			return err
 		}
 		if ui.browser != nil {
-			if err := ui.browser.ConfirmTeardown(ctx, wizardweb.TeardownTarget{Title: "Remove shared index", Name: deployment, Targets: []string{record.Stack}, Effects: []string{"Remove the shared index resources from AWS."}, Intent: "I want to remove the shared index", Final: "Remove shared index", Type: record.Stack}); err != nil {
+			if err := ui.browser.ConfirmTeardown(ctx, wizardweb.TeardownTarget{Scope: "index", Title: "Remove shared index", Name: deployment, Targets: []string{record.Stack}, Effects: []string{"Remove the shared index resources from AWS."}, Intent: "I want to remove the shared index", Final: "Remove shared index", Type: record.Stack}); err != nil {
 				return err
 			}
 		} else if err := ui.deliberate("Type the shared stack name to remove its index", record.Stack); err != nil {

@@ -1350,7 +1350,7 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 		switch {
 		case ui.browser != nil && batch == nil:
 			target := wizardweb.TeardownTarget{
-				Title: "Remove environment " + *env, Name: projectName + " / " + *env,
+				Scope: "environment", Title: "Remove environment " + *env, Name: projectName + " / " + *env,
 				Targets: []string{fmt.Sprintf("%s · AWS %s · %s", stack, *account, *region)},
 				Effects: []string{"Composer will clear Pulumi protection and permanently delete resources managed by this stack."},
 				Intent:  "I want to remove this environment", Final: "Remove this environment", Type: stack,

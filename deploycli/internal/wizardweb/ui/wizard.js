@@ -480,14 +480,23 @@ function renderTeardown(container, prompt) {
   const cancel = button("Cancel", "outline");
   cancel.addEventListener("click", () => stopControl.click());
   promptActions.append(cancel);
-  const target = node("section", "", "teardown-target");
-  const icon = node("span", "◇", "teardown-target-icon");
+  const scopeText = {project:"all deployed environments and the shared discovery index for this project",
+    environment:"the stack-managed resources for this environment", index:"the shared discovery index resources"};
+  const warning = node("div", "", "teardown-warning");
+  const icon = node("span", "⚠");
   icon.setAttribute("aria-hidden", "true");
-  target.append(icon, node("p", review.name, "teardown-target-name"));
+  warning.append(icon, node("span", "This permanently deletes " + scopeText[review.scope] + ". This action cannot be undone."));
   const targets = node("ul", "", "teardown-target-list");
-  for (const name of review.targets) targets.append(node("li", name));
-  target.append(targets);
-  container.append(target);
+  for (const name of review.targets) {
+    const parts = name.split(" · ");
+    const shared = review.scope === "index" || (review.scope === "project" && parts[0] === "Shared index");
+    const row = node("li");
+    const title = shared ? "Shared index" : "Environment · " + (review.scope === "project" ? parts[0] : current.environment);
+    const symbol = outlineIcon(shared ? "M12 3l8 5-8 5-8-5z M4 12l8 5 8-5 M4 16l8 5 8-5" : "M3 4h18v6H3z M3 14h18v6H3z");
+    row.append(symbol, node("span", title), node("code", review.scope === "project" ? parts.slice(1).join(" · ") : name));
+    targets.append(row);
+  }
+  container.append(warning, targets);
 
   if (review.step === 2) {
     const warning = node("section", "", "teardown-effects");
@@ -509,16 +518,20 @@ function renderTeardown(container, prompt) {
   const form = node("form", "", "teardown-form");
   const label = node("label", "Type ");
   label.htmlFor = "teardown-target";
-  label.append(node("strong", review.type), document.createTextNode(" to confirm."));
+  label.className = "sr-only";
+  label.textContent = "Type " + review.type + " to confirm";
   const field = node("input");
   field.id = "teardown-target";
+  field.placeholder = review.type;
   field.type = "text";
   field.required = true;
   field.autocomplete = "off";
   field.spellcheck = false;
   const instruction = node("div", "", "teardown-instruction");
-  const copy = button("Copy", "outline");
-  copy.setAttribute("aria-label", "Copy required confirmation name");
+  const copy = button("", "outline teardown-copy");
+  copy.append(node("code", review.type), outlineIcon("M8 3h12v15H8z M5 6H4v15h12v-1"));
+  copy.title = "Copy required confirmation name";
+  copy.setAttribute("aria-label", "Copy required confirmation name: " + review.type);
   const feedback = node("span");
   feedback.setAttribute("role", "status");
   copy.onclick = async () => {
@@ -530,11 +543,12 @@ function renderTeardown(container, prompt) {
       feedback.textContent = "Copy unavailable. Select the name to copy it manually.";
     }
   };
-  instruction.append(label, copy, feedback);
+  instruction.append(label, document.createTextNode("Type "), copy, document.createTextNode(" to confirm"), feedback);
   form.append(instruction, field);
   addSubmit(form, review.final);
   const submit = get("wizard-continue");
   submit.classList.add("teardown-submit");
+  submit.prepend(outlineIcon("M3 6h18 M9 6V3h6v3 M6 6l1 15h10l1-15 M10 10v7 M14 10v7"));
   submit.disabled = true;
   field.addEventListener("input", () => { submit.disabled = field.value !== review.type; });
   form.addEventListener("submit", event => {
@@ -812,7 +826,7 @@ new IntersectionObserver(([entry]) => {
 
 let deploymentFoldersKey = "";
 
-function directoryIcon(pathData) {
+function outlineIcon(pathData) {
   const ns = "http://www.w3.org/2000/svg";
   const svg = document.createElementNS(ns, "svg");
   svg.setAttribute("viewBox", "0 0 24 24");
@@ -840,14 +854,14 @@ function renderDeploymentDirectories(view) {
     const row = node("li");
     const info = node("div");
     const title = node("strong", directory.label);
-    title.prepend(directoryIcon("M3 6h7l2 2h9v11H3z"));
+    title.prepend(outlineIcon("M3 6h7l2 2h9v11H3z"));
     const path = node("code", directory.path);
     info.append(title, node("small", directory.description), path);
     const tools = node("div", "", "directory-actions");
     const copy = button("", "outline small");
     copy.title = "Copy path";
     copy.setAttribute("aria-label", "Copy path for " + directory.label);
-    copy.append(directoryIcon("M8 3h12v15H8z M5 6H4v15h12v-1"));
+    copy.append(outlineIcon("M8 3h12v15H8z M5 6H4v15h12v-1"));
     copy.onclick = async () => {
       try {
         await navigator.clipboard.writeText(directory.path);
@@ -862,7 +876,7 @@ function renderDeploymentDirectories(view) {
       }
     };
     const open = button("Open folder", "outline small");
-    open.prepend(directoryIcon("M3 18V5h7l2 2h8v3 M3 18l3-8h16l-3 8z"));
+    open.prepend(outlineIcon("M3 18V5h7l2 2h8v3 M3 18l3-8h16l-3 8z"));
     open.setAttribute("aria-label", "Open " + directory.label);
     open.addEventListener("click", async () => {
       pauseCountdown();
