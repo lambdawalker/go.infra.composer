@@ -7,7 +7,7 @@ const test = require("node:test");
 const vm = require("node:vm");
 
 const script = fs.readFileSync(path.join(__dirname, "..", "ui", "workspace.js"), "utf8");
-const panels = ["actions", "inputs", "overview", "topology", "console", "issues"];
+const panels = ["actions", "inputs", "folders", "overview", "topology", "console", "issues"];
 const shared = {indexSelected: true};
 const dev = {environment: "dev"};
 const prompt = (kind, id) => ({prompt: {kind, id}});
@@ -246,4 +246,18 @@ test("removal review stays in the modal through repeated updates and all confirm
     assert.equal(ui.get("workspace-dialog").open, true);
     assert.equal(ui.get("panel").parentNode, ui.get("dialog-content"));
   }
+});
+
+test("settings and modal prompts return their controls to the current panel", () => {
+  const ui = workspace();
+  ui.update(dev, prompt("form", 1));
+  assert.equal(ui.get("prompt-actions").parentNode, ui.get("settings-controls-bottom"));
+  assert.equal(ui.get("stop").parentNode, ui.get("settings-controls-bottom"));
+  ui.select("folders");
+  ui.expect("folders");
+  ui.update(dev, prompt("confirm", 2));
+  assert.equal(ui.get("stop").parentNode, ui.get("dialog-actions"));
+  ui.update(dev, {action:"deploy"});
+  assert.equal(ui.get("stop").parentNode, ui.get("overview-controls"));
+  assert.equal(ui.get("settings-controls-bottom").hidden, true);
 });

@@ -155,6 +155,7 @@ function renderVaultLock(locked) {
   revealVaultPassphrase(false);
   get("vault-unlock-error").hidden = true;
   if (locked) {
+    if (get("manual-confirm").open) get("manual-confirm").close("cancel");
     resetCountdown();
     window.renderEnvironmentMenu?.(null);
     renderDeploymentDirectories({});
@@ -204,6 +205,7 @@ function resetCountdown() {
   clearInterval(countdownTick);
   countdownTick = undefined;
   const submit = get("wizard-continue");
+  delete get("settings-continue-top").dataset.countdown;
   if (submit) delete submit.dataset.countdown;
   get("countdown").append(get("pause-countdown"));
   get("countdown").hidden = true;
@@ -215,6 +217,7 @@ function pauseCountdown() {
   clearInterval(countdownTick);
   countdownTick = undefined;
   const pause = get("pause-countdown");
+  delete get("settings-continue-top").dataset.countdown;
   const wasFocused = document.activeElement === pause;
   const submit = get("wizard-continue");
   if (submit) delete submit.dataset.countdown;
@@ -234,6 +237,7 @@ function startCountdown(prompt) {
   const update = remaining => {
     get("countdown-text").textContent = label + " " + remaining + "s";
     submit.dataset.countdown = remaining + "s";
+    if (prompt.kind === "form") get("settings-continue-top").dataset.countdown = submit.dataset.countdown;
   };
   update(prompt.countdownSeconds);
   get("countdown").hidden = false;
@@ -262,7 +266,7 @@ function pauseOnInteraction(event) {
   // Keep controls in place while the user is activating one. Pausing on
   // pointerdown would move buttons before the browser can dispatch the click.
   const control = event.target.closest?.("button, a");
-  if (control && (footer.contains(control) || control.closest("#dialog-actions"))) return;
+  if (control && (footer.contains(control) || control.closest("#dialog-actions, .local-actions"))) return;
   if (event.type === "keydown" && event.key === "Enter" && event.target.form?.id === "wizard-form") return;
   pauseCountdown();
 }
@@ -310,7 +314,7 @@ async function answer(prompt, value, action) {
       const field = get("teardown-target");
       get("wizard-continue").disabled = field.value !== prompt.teardown.type;
     }
-    updateActionTarget(current);
+
   }
 }
 
@@ -548,7 +552,7 @@ function deploymentTarget(view, action = view.action) {
   return view.environment || "No environment selected";
 }
 
-function confirmTarget(target, title, detail) {
+function confirmTarget(target, title, detail, seconds = 0, applicable = () => true) {
   pauseCountdown();
   const dialog = get("manual-confirm");
   get("manual-confirm-target").textContent = target;
@@ -556,7 +560,24 @@ function confirmTarget(target, title, detail) {
   get("manual-confirm-detail").textContent = detail;
   dialog.returnValue = "";
   return new Promise(resolve => {
-    dialog.addEventListener("close", () => resolve(dialog.returnValue === "confirm"), {once:true});
+    const confirm = dialog.querySelector('[value="confirm"]');
+    let timer;
+    if (seconds) {
+      const deadline = Date.now() + seconds * 1000;
+      confirm.textContent = "Confirm (" + seconds + "s)";
+      timer = setInterval(() => {
+        if (!dialog.open) return;
+        if (!applicable()) { dialog.close("cancel"); return; }
+        const remaining = Math.ceil((deadline - Date.now()) / 1000);
+        if (remaining <= 0) dialog.close("confirm");
+        else confirm.textContent = "Confirm (" + remaining + "s)";
+      }, 200);
+    }
+    dialog.addEventListener("close", () => {
+      clearInterval(timer);
+      confirm.textContent = "Confirm";
+      resolve(dialog.returnValue === "confirm" && applicable());
+    }, {once:true});
     dialog.showModal();
   });
 }
@@ -600,6 +621,17 @@ function renderActions(container, prompt) {
     radio.required = true;
     radio.setAttribute("aria-labelledby", title.id);
     radio.setAttribute("aria-describedby", description.id);
+    radio.addEventListener("click", async () => {
+      const target = deploymentTarget(current, option.value);
+      const applicable = () => current?.prompt?.id === prompt.id && !vaultLocked &&
+        !closed && deploymentTarget(current, option.value) === target;
+      const needsTarget = !current.environment && !projectActions.has(option.value);
+      targetHint.hidden = !needsTarget;
+      if (needsTarget || get("manual-confirm").open) return;
+      if (await confirmTarget(target, "Start " + option.label + "?", option.description, 20, applicable)) {
+        await answer(prompt, option.value);
+      }
+    });
     card.append(radio, title, description);
     grid.append(card);
   });
@@ -607,24 +639,8 @@ function renderActions(container, prompt) {
   targetHint.id = "action-target-hint";
   targetHint.hidden = true;
   form.append(targetHint, grid);
-  addSubmit(form);
-  form.addEventListener("change", () => updateActionTarget(current));
-  form.addEventListener("submit", (event) => {
-    event.preventDefault();
-    const action = new FormData(form).get("action");
-    if (action && (current.environment || projectActions.has(action))) answer(prompt, action);
-  });
+  form.addEventListener("submit", event => event.preventDefault());
   container.append(form);
-}
-
-function updateActionTarget(view) {
-  if (view?.prompt?.kind !== "actions") return;
-  const submit = get("wizard-continue");
-  if (!submit) return;
-  const selection = submit.form?.querySelector('input[name="action"]:checked');
-  const needsTarget = Boolean(selection) && !view.environment && !projectActions.has(selection.value);
-  submit.disabled = needsTarget || !selection || answeringPrompt === view.prompt.id;
-  get("action-target-hint").hidden = !needsTarget;
 }
 
 function settingsLabel(field, id) {
@@ -789,6 +805,15 @@ function renderSettings(container, prompt) {
   if (hasErrors) form.querySelector('[aria-invalid="true"]')?.focus();
 }
 
+const settingsTop = get("settings-controls-top");
+const settingsBottom = get("settings-controls-bottom");
+get("settings-continue-top").onclick = () => get("wizard-continue")?.click();
+get("settings-stop-top").onclick = () => stopControl.click();
+new IntersectionObserver(([entry]) => {
+  settingsTop.hidden = settingsBottom.hidden || !entry.rootBounds ||
+    entry.boundingClientRect.bottom <= entry.rootBounds.bottom;
+}, {root:get("inputs-panel"), threshold:[0, 1]}).observe(settingsBottom);
+
 const deploymentFolders = get("deployment-directories");
 let deploymentFoldersKey = "";
 deploymentFolders.addEventListener("toggle", () => {
@@ -802,6 +827,7 @@ function renderDeploymentDirectories(view) {
   if (key === deploymentFoldersKey) return;
   deploymentFoldersKey = key;
   deploymentFolders.hidden = directories.length === 0;
+  get("folders-empty").hidden = directories.length > 0;
   const status = get("deployment-directory-status");
   status.hidden = true;
   status.textContent = "";
@@ -1253,7 +1279,7 @@ function render(view) {
     else step.removeAttribute("aria-current");
   });
   renderPrompt(view);
-  updateActionTarget(view);
+
   renderSignIn(view.signIn || "");
   renderPlan(view);
 

@@ -865,3 +865,7 @@ body.deletion-open :is(#preview-workspace,#wizard,#action-bar){display:none!impo
   :is(#overview-action-meter,#deletion-meter,progress).shader-ready:not([hidden]) {position:absolute;width:1px;height:1px;clip-path:inset(50%)}
   :is(#overview-action-meter,#deletion-meter,progress).shader-ready:not([hidden]) + canvas {display:block}
 }
+
+#action-bar {display:none}
+.local-actions {display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px;padding:10px 16px}
+.local-actions[hidden], .local-actions:empty {display:none}
