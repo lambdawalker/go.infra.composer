@@ -857,6 +857,8 @@ body.deletion-open :is(#preview-workspace,#wizard,#action-bar){display:none!impo
 .teardown-instruction {display:flex;align-items:center;flex-wrap:wrap;gap:8px}
 .teardown-instruction label {min-width:0}
 .preview-workspace #workspace-dialog[data-mode="teardown"] :is(.teardown-next,.teardown-submit):enabled,
+#stop.stop-wizard:enabled,
+#settings-stop-top:enabled,
 #deletion-report #deletion-confirm:enabled {background:light-dark(#ab2d40,#a73446);border-color:light-dark(#982537,#cf586a);color:white}
 
 .progress-shader {display:none;width:100%;height:40px}

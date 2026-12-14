@@ -1258,6 +1258,7 @@ function render(view) {
   get("action").textContent = actions[view.action] || "Deployment wizard";
   footer.hidden = false;
   stopControl.textContent = canClose(view) ? "Close wizard" : "Stop wizard";
+  stopControl.classList.toggle("stop-wizard", !canClose(view));
   stopControl.disabled = view.status === "stopping";
   const status = get("status");
   status.dataset.status = view.status;
