@@ -177,12 +177,10 @@
   }
 
   function renderTabs(state, available) {
-    const names = [];
-    if (!state?.deletion || state.deletion.finished) {
-      if (state?.sharedIndex) names.push({name: "Shared index", index: true});
-      for (const name of state?.openEnvironments || []) names.push({name, index: false});
-    }
-    const key = JSON.stringify([Boolean(state), names, state?.environment, state?.indexSelected, state?.sharedIndex, available]);
+    const deleting = Boolean(state?.deletion && !state.deletion.finished);
+    const names = (state?.openEnvironments || []).map(name => ({name, index: false}));
+    if (state?.sharedIndex) names.unshift({name: "Shared index", index: true});
+    const key = JSON.stringify([Boolean(state), names, state?.environment, state?.indexSelected, state?.sharedIndex, available, deleting]);
     if (key === tabsKey) return;
     tabsKey = key;
     const focused = tabs.contains(document.activeElement) ? document.activeElement.textContent : "";
@@ -196,7 +194,7 @@
       tab.dataset.index = String(index);
       const current = index ? state.indexSelected : !state.indexSelected && name === state.environment;
       if (current) tab.dataset.target = "current";
-      tab.disabled = !current && (!available || (index && state.prompt?.kind === "environment"));
+      tab.disabled = deleting || (!current && (!available || (index && state.prompt?.kind === "environment")));
       return tab;
     }));
     syncTabSelection();
@@ -327,6 +325,7 @@
   tabs.addEventListener("report-visibility", syncTabSelection);
   tabs.addEventListener("click", async event => {
     const tab = event.target.closest(".environment-tab");
+    if (tab?.disabled) return;
     if (tab === deletionTab) {
       window.closeGlobalReport?.();
       showDeletion(true);
