@@ -146,6 +146,9 @@ git checkout b0bbac921eb0</code></pre>
           <div><dt><code>ic:owner</code></dt><dd><code>github.com/lambdawalker/go.infra.composer</code> on the standard index and <code>github.com/lambdawalker/go.apexfission.aws.test-feature</code> on the greeting stack.</dd></div>
         </dl>
         <p>Children such as HTTP routes can carry declared ownership in the artifact report even when the provider exposes no tag input. The wizard-managed state bucket uses <code>shared</code> and the test feature repository as its owner.</p>
+        <h3>Check the Pulumi hierarchy</h3>
+        <p>Every project must give each feature instance and each application, including a demo, its own top-level Pulumi component. Open the environment’s artifact tree or 3D topology and check that the feature and application appear side by side. Each resource belongs under its owner, directly or through a subgroup.</p>
+        <p>Open the separate index stack. Its <code>shared-index</code> component groups the directory table, API, handlers and optional DNS and certificate resources. Custom indexes must also have a root component. See the <a href="https://github.com/lambdawalker/go.infra.composer/blob/main/adapters/pulumi/README.md#required-component-hierarchy">component and migration rules</a>.</p>
         <p class="reference"><a href="https://github.com/lambdawalker/design.infra.composer/blob/main/docs/resource-ownership.md">Resource ownership contract</a></p>
       </section>
       <section id="teardown">

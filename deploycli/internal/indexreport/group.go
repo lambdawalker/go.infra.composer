@@ -7,7 +7,7 @@ import (
 	"github.com/lambdawalker/go.infra.composer/reporting"
 )
 
-// Group includes the Pulumi stack container filtered out by inventory readers.
+// Group restores a display container for older, flat index inventories.
 // Use a copy so the group never becomes evidence for refresh or teardown.
 func Group(report reporting.Report) reporting.Report {
 	s := report.Scope
@@ -18,6 +18,11 @@ func Group(report reporting.Report) reporting.Report {
 	key := "urn:pulumi:" + s.Stack + "::" + s.Project + "::" + typ + "::" + s.Project + "-" + s.Stack
 	known := make(map[string]bool, len(report.Artifacts))
 	for _, a := range report.Artifacts {
+		// A declared root already represents the index in the tree and topology.
+		// Wrapping it again would introduce a second level only in the report.
+		if a.Component && a.Type != typ && (a.Parent == "" || a.Parent == key) {
+			return report
+		}
 		known[a.Key] = true
 	}
 	report.Artifacts = slices.Clone(report.Artifacts)
