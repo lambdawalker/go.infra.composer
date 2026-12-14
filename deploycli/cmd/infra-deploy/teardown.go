@@ -309,14 +309,14 @@ func (cli deployCLI) destroyAll(ctx context.Context, project, indexBackend, vaul
 		}
 		targets = append(targets, "Shared index · "+index.PulumiProject+"/"+index.Stack)
 		if err := ui.browser.ConfirmTeardown(ctx, wizardweb.TeardownTarget{
-			Scope: "project", Title: "Remove all environments and index", Name: name,
+			Scope: "project", Title: "Tear down all environments and index", Name: name,
 			Targets: targets,
 			Effects: []string{
-				fmt.Sprintf("Composer will clear Pulumi protection and delete resources managed by the listed stacks in AWS account %s, region %s.", indexAccess.Account, indexAccess.Region),
+				fmt.Sprintf("Composer will clear Pulumi protection and remove resources managed by the listed stacks in AWS account %s, region %s.", indexAccess.Account, indexAccess.Region),
 				"Composer will retire each environment from discovery and remove the shared index after every environment succeeds.",
 				"If an environment cannot be removed, teardown stops before removing the index.",
 			},
-			Intent: "I want to remove all environments and the index", Final: "Remove all environments and index", Type: name,
+			Intent: "I want to tear down all environments and the index", Final: "Tear down all environments and index", Type: name,
 		}); err != nil {
 			return err
 		}
@@ -340,7 +340,7 @@ func (cli deployCLI) destroyAll(ctx context.Context, project, indexBackend, vaul
 		if status == "Stack removed" {
 			report.Targets[current].AdvanceStep("")
 		}
-		if status == "Resources deleted" {
+		if status == "Resources removed" {
 			report.Targets[current].Progress = 1
 			report.Targets[current].AdvanceStep("")
 		}
@@ -355,7 +355,7 @@ func (cli deployCLI) destroyAll(ctx context.Context, project, indexBackend, vaul
 		report.Finished = true
 		if result != nil {
 			report.Error = result.Error()
-			if report.Targets[current].Status != "Resources deleted" && report.Targets[current].Status != "Stack removed" {
+			if report.Targets[current].Status != "Resources removed" && report.Targets[current].Status != "Stack removed" {
 				report.Targets[current].Status = "Stopped"
 			}
 		}
@@ -377,7 +377,7 @@ func (cli deployCLI) destroyAll(ctx context.Context, project, indexBackend, vaul
 		if err := cli.runWizard(ctx, []string{"--action", "destroy", "--project", name, "--environment", environment, "--terminal"}, false); err != nil {
 			return fmt.Errorf("environment %s: %w", environment, err)
 		}
-		update("Resources deleted")
+		update("Resources removed")
 		current++
 		update("Removing resources")
 	}
@@ -404,7 +404,7 @@ func (cli deployCLI) destroyAll(ctx context.Context, project, indexBackend, vaul
 	if err != nil {
 		return err
 	}
-	teardownProgress(indexCtx, 0.5, "Preparing resources for deletion")
+	teardownProgress(indexCtx, 0.5, "Preparing resources for teardown")
 	ui.phase("apply", "Remove shared discovery index")
 	private := filepath.Join(central, "shared")
 	indexAccess.Environment, indexAccess.Backend = "shared-index", indexBackend
@@ -413,7 +413,7 @@ func (cli deployCLI) destroyAll(ctx context.Context, project, indexBackend, vaul
 	}); err != nil {
 		return err
 	}
-	update("Resources deleted")
+	update("Resources removed")
 	if shared.Version != 0 {
 		shared.URL, shared.ExecutionARN, shared.AppliedAt = "", "", time.Time{}
 		shared.Status, shared.LastError = "removed", ""
@@ -435,7 +435,7 @@ func (cli deployCLI) destroyAll(ctx context.Context, project, indexBackend, vaul
 		return nil
 	}
 	if confirm != "remove "+name {
-		return errors.New("complete deletion was not confirmed")
+		return errors.New("complete teardown was not confirmed")
 	}
 	for i, target := range report.Targets {
 		current = i
