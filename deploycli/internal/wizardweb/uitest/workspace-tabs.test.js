@@ -274,3 +274,17 @@ test("a completed run returns to a usable action menu with Overview still select
   ui.select("actions");
   ui.expect("actions");
 });
+
+test("a new plan takes precedence over the prior teardown badge", () => {
+  for (const [target, action] of [[shared, "deploy-index"], [dev, "deploy"]]) {
+    const ui = workspace();
+    const inventory = {source:"teardown", artifacts:[]};
+    ui.update(target, {inventory}, prompt("actions", 1));
+    assert.equal(ui.get("plan-state").textContent, "Resources removed");
+    ui.update(target, {action, inventory, phase:"connect"});
+    assert.equal(ui.get("plan-state").textContent, "Preparing plan");
+    assert.match(ui.get("inventory-source").textContent, /previous teardown/);
+    ui.update(target, {action, inventory, reviewed:true});
+    assert.equal(ui.get("plan-state").textContent, "Plan ready");
+  }
+});
