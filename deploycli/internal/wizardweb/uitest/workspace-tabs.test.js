@@ -182,7 +182,7 @@ test("switching from a result keeps the selected tab when Actions becomes ready"
 
   ui.update(shared, {run: 3});
   ui.update(shared, {run: 3}, prompt("actions", 4));
-  ui.expect("actions");
+  ui.expect("topology");
 });
 
 test("domain setup stays in a dialog without resetting the selected stack tab", () => {
@@ -260,4 +260,17 @@ test("settings and modal prompts return their controls to the current panel", ()
   ui.update(dev, {action:"deploy"});
   assert.equal(ui.get("stop").parentNode, ui.get("overview-controls"));
   assert.equal(ui.get("settings-controls-bottom").hidden, true);
+});
+
+
+test("a completed run returns to a usable action menu with Overview still selected", () => {
+  const ui = workspace();
+  ui.update(dev, {action:"deploy", status:"complete"});
+  ui.update(dev, {run:2});
+  ui.update(dev, {run:2}, prompt("actions", 7));
+  ui.expect("overview");
+  assert.equal(ui.get("overview-status-title").textContent, "Action result");
+  assert.equal(ui.get("panel").parentNode, ui.get("actions-slot"));
+  ui.select("actions");
+  ui.expect("actions");
 });
