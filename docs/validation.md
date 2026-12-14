@@ -63,3 +63,5 @@ The [candidate’s CI run](https://github.com/lambdawalker/go.infra.composer/act
 The [greeting test feature](https://github.com/lambdawalker/go.apexfission.aws.test-feature/tree/b0bbac921eb0ba4bb8f7a399462661043177089e) builds its wizard and environment against the candidate. Its [CI run](https://github.com/lambdawalker/go.apexfission.aws.test-feature/actions/runs/49391546577) covers the app, Pulumi mock tests and the pinned launcher. The local smoke check also served the wizard on loopback and built the Linux ARM64 greeting Lambda.
 
 For release preparation, the Pulumi CI job also creates a temporary consumer module with `GOWORK=off`. It points only the adapter at the checkout, so Go resolves the core version from the adapter's published dependency pin. The [resource-label test](../adapters/pulumi/awslabels/labels_test.go) checks that the mock Lambda receives its original purpose description and the creating repository's `ic:owner` tag.
+
+The project maintainer confirmed that the live deployment and teardown tests passed. The automated checks above use local fixtures.

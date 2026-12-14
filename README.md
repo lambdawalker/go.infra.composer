@@ -4,7 +4,7 @@ Compose independent backend features in Go through contracts, provider injection
 
 The root module implements the [portable composition contract](https://github.com/lambdawalker/design.infra.composer/blob/main/docs/implementation-contract.md). The example CLI runs its local simulator. The [deployment wizard](deploycli/README.md) is a separate Go module that runs Pulumi.
 
-Open [the documentation site](docs/index.html) in a browser from your checkout for a local planning quickstart and a walkthrough of deployment, verification and teardown. The page works offline without a build step.
+Read the [documentation site](https://lambdawalker.github.io/go.infra.composer/) for a local planning quickstart and a walkthrough of deployment, verification and teardown. For offline use, open [docs/index.html](docs/index.html) in a browser from your checkout.
 
 ## Library version
 
