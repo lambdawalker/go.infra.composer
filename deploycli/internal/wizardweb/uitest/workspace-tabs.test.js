@@ -288,3 +288,16 @@ test("a new plan takes precedence over the prior teardown badge", () => {
     assert.equal(ui.get("plan-state").textContent, "Plan ready");
   }
 });
+
+test("verification exposes the check-specific stop control for both stack types", () => {
+  for (const [target, action] of [[shared, "deploy-index"], [dev, "deploy"]]) {
+    const ui = workspace();
+    ui.update(target, {action, readiness:{id:1, attempt:2, method:"GET", expected:200}});
+    assert.equal(ui.get("overview-controls").hidden, true);
+    assert.equal(ui.get("readiness-check").hidden, false);
+    assert.equal(typeof ui.get("stop-readiness").onclick, "function");
+    ui.update(target, {action});
+    assert.equal(ui.get("overview-controls").hidden, false);
+    assert.equal(ui.get("readiness-check").hidden, true);
+  }
+});
