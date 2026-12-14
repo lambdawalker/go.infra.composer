@@ -662,6 +662,7 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 			return err
 		}
 	}
+	teardownProgress(ctx, 0.05, "Checking target settings")
 	ui.detail("Project", projectName)
 	var projectFlags struct {
 		Version     int
@@ -1077,6 +1078,7 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 			return e
 		}
 	}
+	teardownProgress(ctx, 0.1, "Verify cloud access")
 	ui.phase("connect", "Verify cloud access")
 	restoreConnection, e := connectionEnv(*profile, *region, *ci)
 	if e != nil {
@@ -1127,6 +1129,7 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 		}
 		*backend = "s3://" + name + "/infra-composer/" + projectName
 	}
+	teardownProgress(ctx, 0.2, "Verify deployment state")
 	ui.phase("prepare", "Verify deployment state")
 	ui.heading("Deployment state")
 	ui.detail("S3 location", *backend)
@@ -1225,6 +1228,7 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 		return nil
 	}
 
+	teardownProgress(ctx, 0.3, "Prepare the Pulumi stack")
 	ui.phase("prepare", "Prepare the Pulumi stack")
 	if e = command(ctx, dir, "pulumi", "login", *backend, "--non-interactive"); e != nil {
 		return e
@@ -1362,6 +1366,7 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 				return err
 			}
 		}
+		teardownProgress(ctx, 0.4, "Destroy the confirmed stack")
 		ui.phase("apply", "Destroy the confirmed stack")
 		if index != nil {
 			revision, err := index.begin(ctx, private)
@@ -1372,6 +1377,7 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 				return fmt.Errorf("discovery retirement failed: %w", err)
 			}
 		}
+		teardownProgress(ctx, 0.5, "Preparing resources for deletion")
 		if err := cli.destroyWithReport(ctx, root, dir, stack, private, local, Settings{1, *env, *profile, *region, *account, *backend}, teardown, func(args ...string) error {
 			return command(ctx, dir, append([]string{"pulumi"}, args...)...)
 		}); err != nil {
