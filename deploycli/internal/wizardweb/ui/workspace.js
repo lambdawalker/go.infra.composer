@@ -619,6 +619,7 @@
     const kind=view.prompt?.kind;
     const choosingTarget=kind==="actions" || kind==="environment";
     const finished = !kind && ["complete","failed","cancelled"].includes(view.status);
+    $("overview-controls").hidden = Boolean(view.readiness) && !finished;
     $("overview-progress-content").hidden = finished;
     const target=finished ? $("overview-action-outcome") : choosingTarget?$("actions-slot"):kind==="form"?$("inputs-slot"):slot;
     const modal=kind && kind!=="finish-deletion" && !choosingTarget && (kind!=="form" || view.prompt?.modal) ? (kind==="teardown" ? "teardown" : "prompt") :
