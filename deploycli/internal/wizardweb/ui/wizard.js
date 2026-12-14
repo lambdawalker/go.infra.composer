@@ -609,19 +609,15 @@ function renderActions(container, prompt) {
   const grid = node("fieldset", "", "action-grid");
   grid.append(node("legend", prompt.label, "sr-only"));
   prompt.options.forEach((option, index) => {
-    const card = node("label", "", "action-card");
-    const radio = node("input");
+    const card = node("button", "", "action-card");
+    card.type = "button";
     const title = actionTitle(current, option);
     const description = node("span", option.description, "action-description");
     title.id = "action-title-" + index;
     description.id = "action-description-" + index;
-    radio.type = "radio";
-    radio.name = "action";
-    radio.value = option.value;
-    radio.required = true;
-    radio.setAttribute("aria-labelledby", title.id);
-    radio.setAttribute("aria-describedby", description.id);
-    radio.addEventListener("click", async () => {
+    card.setAttribute("aria-labelledby", title.id);
+    card.setAttribute("aria-describedby", description.id);
+    card.addEventListener("click", async () => {
       const target = deploymentTarget(current, option.value);
       const applicable = () => current?.prompt?.id === prompt.id && !vaultLocked &&
         !closed && deploymentTarget(current, option.value) === target;
@@ -632,7 +628,7 @@ function renderActions(container, prompt) {
         await answer(prompt, option.value);
       }
     });
-    card.append(radio, title, description);
+    card.append(title, description);
     grid.append(card);
   });
   const targetHint = node("p", "Use the main menu to create or open an environment first.", "standby-note");
@@ -969,15 +965,11 @@ function renderStandbyWorkspace(view) {
         const grid = node("fieldset", "", "action-grid standby-action-grid");
         grid.append(node("legend", "What would you like to run?", "sr-only"));
         for (const option of options) {
-          const card = node("label", "", "action-card");
-          card.setAttribute("aria-disabled", "true");
-          const radio = node("input");
-          radio.type = "radio";
-          radio.name = "standby-action";
-          radio.value = option.value;
-          radio.disabled = true;
-          radio.checked = option.value === (view.action || view.actionDefault);
-          card.append(radio, actionTitle(view, option),
+          const card = node("button", "", "action-card");
+          card.type = "button";
+          card.disabled = true;
+          card.classList.toggle("current-action", option.value === (view.action || view.actionDefault));
+          card.append(actionTitle(view, option),
             node("span", option.description, "action-description"));
           grid.append(card);
         }
