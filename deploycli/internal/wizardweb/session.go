@@ -115,10 +115,22 @@ type Substep struct {
 }
 
 type DeletionTarget struct {
-	Progress float64 `json:"progress"`
-	Step     string  `json:"step,omitempty"`
-	Stack    string  `json:"stack"`
-	Status   string  `json:"status"`
+	CompletedSteps []string `json:"completedSteps,omitempty"`
+	Progress       float64  `json:"progress"`
+	Step           string   `json:"step,omitempty"`
+	Stack          string   `json:"stack"`
+	Status         string   `json:"status"`
+}
+
+// AdvanceStep retains finished milestones even when browser polling skips an update.
+func (t *DeletionTarget) AdvanceStep(next string) {
+	if next == t.Step {
+		return
+	}
+	if t.Step != "" {
+		t.CompletedSteps = append(t.CompletedSteps, t.Step)
+	}
+	t.Step = next
 }
 
 type DeletionReport struct {
@@ -136,6 +148,9 @@ func (s *Session) SetDeletionReport(report DeletionReport) {
 		report.Output = old.Output
 	}
 	report.Targets = slices.Clone(report.Targets)
+	for i := range report.Targets {
+		report.Targets[i].CompletedSteps = slices.Clone(report.Targets[i].CompletedSteps)
+	}
 	report.Error = s.redact(report.Error)
 	s.view.Deletion = &report
 	s.view.Revision++

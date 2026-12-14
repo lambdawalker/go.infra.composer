@@ -279,7 +279,24 @@
       const cards = report.targets.map(target => {
         const card = node("article");
         card.dataset.status = target.status;
-        card.append(node("strong", target.stack), node("span", " · " + (target.step ? target.status + " · " + target.step : target.status)));
+        card.append(node("strong", target.stack), node("span", " · " + target.status));
+        const steps = node("ol");
+        steps.className = "deletion-substeps";
+        function addStep(label, state, mark) {
+          const row = node("li");
+          row.dataset.state = state;
+          const icon = node("span", mark);
+          icon.setAttribute("aria-hidden", "true");
+          row.append(icon, node("span", label));
+          row.setAttribute("aria-label", state + ": " + label);
+          steps.append(row);
+        }
+        for (const label of target.completedSteps || []) addStep(label, "Completed", "✓");
+        if (target.step) {
+          const stopped = target.status === "Stopped";
+          addStep(target.step, stopped ? "Stopped" : "In progress", stopped ? "×" : "●");
+        }
+        if (steps.childElementCount) card.append(steps);
         if (target.status === "Resources deleted") {
           card.append(node("p", "The resources in this stack have been deleted. Pulumi still retains its history and configuration."),
             node("span", "To remove the stack completely, run "), node("code", "pulumi stack rm " + target.stack));

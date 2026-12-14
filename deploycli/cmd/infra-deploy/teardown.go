@@ -334,9 +334,15 @@ func (cli deployCLI) destroyAll(ctx context.Context, project, indexBackend, vaul
 	current := 0
 	update := func(status string) {
 		report.Targets[current].Status = status
+		if status == "Removing stack" {
+			report.Targets[current].AdvanceStep("Removing retained Pulumi stack")
+		}
+		if status == "Stack removed" {
+			report.Targets[current].AdvanceStep("")
+		}
 		if status == "Resources deleted" {
 			report.Targets[current].Progress = 1
-			report.Targets[current].Step = ""
+			report.Targets[current].AdvanceStep("")
 		}
 		if ui.browser != nil {
 			ui.browser.SetDeletionReport(report)
@@ -358,7 +364,7 @@ func (cli deployCLI) destroyAll(ctx context.Context, project, indexBackend, vaul
 	if ui.browser != nil {
 		publish := func(fraction float64, step string) {
 			report.Targets[current].Progress = fraction
-			report.Targets[current].Step = step
+			report.Targets[current].AdvanceStep(step)
 			ui.browser.SetDeletionReport(report)
 		}
 		ctx = context.WithValue(ctx, teardownProgressKey{}, publish)
