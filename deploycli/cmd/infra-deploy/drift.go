@@ -149,6 +149,7 @@ func (cli deployCLI) checkStackDrift(ctx context.Context, root, private, project
 		if runErr != nil || unverified > 0 {
 			report.Metadata.Outcome = "incomplete"
 		}
+		applyDeclaredOwnership(&report, domainFrom(ctx).Domain)
 		report = reporting.Normalize(report)
 		if err := reporting.SaveCache(driftCachePath(private, scope), report); err != nil {
 			runErr = errors.Join(runErr, errors.New("could not save the drift check result"))

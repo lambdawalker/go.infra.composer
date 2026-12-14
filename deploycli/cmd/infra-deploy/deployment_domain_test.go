@@ -158,8 +158,7 @@ func TestIndexOwnershipEvidence(t *testing.T) {
 		t.Fatal(as, err)
 	}
 	report := reporting.Report{Scope: reporting.Scope{Environment: "shared-index"}, Artifacts: as}
-	r := featureReport{ownershipDomain: "example.com"}
-	r.applyDeclaredOwnership(&report)
+	applyDeclaredOwnership(&report, "example.com")
 	for _, a := range report.Artifacts {
 		if a.OwnershipEnvironment != "shared" || a.OwnershipDomain != "example.com" || a.OwnershipTagsRecorded != (a.Name == "api") {
 			t.Fatal(a)

@@ -203,7 +203,7 @@ func (r *featureReport) preview(ctx context.Context, plan []byte) error {
 	return nil
 }
 
-func (r *featureReport) applyDeclaredOwnership(report *reporting.Report) {
+func applyDeclaredOwnership(report *reporting.Report, domain string) {
 	for i := range report.Artifacts {
 		a := &report.Artifacts[i]
 		if a.OwnershipEnvironment == "" {
@@ -213,7 +213,7 @@ func (r *featureReport) applyDeclaredOwnership(report *reporting.Report) {
 			}
 		}
 		if a.OwnershipDomain == "" {
-			a.OwnershipDomain = r.ownershipDomain
+			a.OwnershipDomain = domain
 		}
 	}
 }
@@ -236,7 +236,7 @@ func (r *featureReport) publish(ctx context.Context) {
 			report.Artifacts = append(report.Artifacts, *r.bootstrap)
 		}
 	}
-	r.applyDeclaredOwnership(&report)
+	applyDeclaredOwnership(&report, r.ownershipDomain)
 	if r.drift != nil {
 		browser.InventoryWithSource(reporting.Normalize(report), "drift")
 		browser.SetDrift(*r.drift)
@@ -417,7 +417,7 @@ func (r *featureReport) finish(ctx context.Context, runErr error, refresh bool) 
 	if runErr != nil {
 		r.diagnostic(ctx, "deployment_"+r.report.Metadata.Outcome, "Deployment "+r.report.Metadata.Operation, runErr)
 	}
-	r.applyDeclaredOwnership(&r.report)
+	applyDeclaredOwnership(&r.report, r.ownershipDomain)
 	r.report = reporting.Normalize(r.report)
 	wizard(ctx).note("Writing HTML, JSON and Markdown artifact reports")
 	for _, warning := range r.report.Warnings {
