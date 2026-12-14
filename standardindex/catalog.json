@@ -10,6 +10,7 @@
   },
   "DiscoveryStack": {
     "ArtifactDescriptions": {
+      "shared-index": "Groups the shared environment directory, its API, Lambda handlers and domain resources for this deployment.",
       "directory": "Stores published environment IDs and revisions with their public API URLs for this deployment. Revision checks prevent stale updates. Clients read through the index API. Retirement removes a published entry.",
       "api": "Exposes the shared environment directory over HTTPS. Public GET lists environments. Separate IAM-authorized POST routes reserve revisions and publish or retire entries.",
       "apiLogs": "Keeps shared index API Gateway request IDs with routes and HTTP statuses plus integration errors for 7 days. Use request IDs to investigate failed Lambda invocations. Request and response bodies are excluded.",

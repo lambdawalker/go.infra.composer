@@ -104,6 +104,7 @@ func TestDomainsPreserveExistingResourcesAndUseOnlyChosenProvider(t *testing.T) 
 				if err := runFixture(t, index, provider, m); err != nil {
 					t.Fatal(err)
 				}
+				checkIndexGroup(t, m.resources)
 				checkResourceDescriptions(t, m.resources, index)
 				base := map[string]string{"role": "aws:iam/role:Role", "logs": "aws:cloudwatch/logGroup:LogGroup", "policy": "aws:iam/rolePolicy:RolePolicy", "handler": "aws:lambda/function:Function", "api": "aws:apigatewayv2/api:Api", "stage": "aws:apigatewayv2/stage:Stage", "integration": "aws:apigatewayv2/integration:Integration"}
 				routes := []string{"greeting", "health"}
@@ -204,6 +205,33 @@ func TestCloudflareDNSCommentsRespectFreePlanLimit(t *testing.T) {
 
 // Check the contract between the report catalog and native resource metadata,
 // including all resources in both DNS variants and the legacy AWS endpoint.
+const groupURN = "urn:pulumi:dev::fixture::composer:discovery:SharedIndex::shared-index"
+
+func checkIndexGroup(t *testing.T, resources map[string]pulumi.MockResourceArgs) {
+	t.Helper()
+	group := resources["shared-index"]
+	if group.TypeToken != "composer:discovery:SharedIndex" || group.RegisterRPC.GetCustom() || (group.RegisterRPC.GetParent() != "" && !strings.Contains(group.RegisterRPC.GetParent(), "::pulumi:pulumi:Stack::")) {
+		t.Fatal("missing logical shared-index root")
+	}
+	for name, r := range resources {
+		if name == "shared-index" || strings.HasPrefix(r.TypeToken, "pulumi:") {
+			continue
+		}
+		if r.RegisterRPC.GetParent() != groupURN {
+			t.Errorf("%s is outside shared-index: %s", name, r.RegisterRPC.GetParent())
+		}
+		found := false
+		for _, a := range r.RegisterRPC.GetAliases() {
+			if a.GetSpec().GetNoParent() && a.GetSpec().GetName() == "" {
+				found = true
+			}
+		}
+		if !found {
+			t.Errorf("%s lost its former stack-root identity", name)
+		}
+	}
+}
+
 func checkResourceDescriptions(t *testing.T, resources map[string]pulumi.MockResourceArgs, index bool) {
 	t.Helper()
 	raw, err := os.ReadFile("../catalog.json")
@@ -221,7 +249,11 @@ func checkResourceDescriptions(t *testing.T, resources map[string]pulumi.MockRes
 	// fields it receives in a Pulumi stack export.
 	var rows []map[string]any
 	for name, a := range resources {
-		urn := "urn:pulumi:dev::fixture::" + a.TypeToken + "::" + name
+		typ := a.TypeToken
+		if a.RegisterRPC.GetParent() == groupURN {
+			typ = indexType + "$" + typ
+		}
+		urn := "urn:pulumi:dev::fixture::" + typ + "::" + name
 		props := map[string][]string{}
 		for key, deps := range a.RegisterRPC.GetPropertyDependencies() {
 			props[key] = deps.GetUrns()
@@ -232,7 +264,7 @@ func checkResourceDescriptions(t *testing.T, resources map[string]pulumi.MockRes
 				inputs[string(key)] = val.Mappable()
 			}
 		}
-		rows = append(rows, map[string]any{"urn": urn, "custom": true, "type": a.TypeToken, "id": name + "-id", "inputs": inputs,
+		rows = append(rows, map[string]any{"urn": urn, "parent": a.RegisterRPC.GetParent(), "custom": a.RegisterRPC.GetCustom(), "type": a.TypeToken, "id": name + "-id", "inputs": inputs,
 			"outputs":      map[string]string{"name": name, "arn": "arn:aws:fixture:us-east-2:123456789012:" + name},
 			"dependencies": a.RegisterRPC.GetDependencies(), "propertyDependencies": props})
 	}
@@ -244,9 +276,19 @@ func checkResourceDescriptions(t *testing.T, resources map[string]pulumi.MockRes
 	if err != nil {
 		t.Fatal(err)
 	}
+	if len(items) != len(resources) {
+		t.Fatalf("report retained %d of %d resources and components", len(items), len(resources))
+	}
 	links := reporting.ResolveAttachments(items, manifest.ArtifactAttachments)
 	hosts := map[string]string{}
 	for _, a := range items {
+		if a.Key == groupURN {
+			if !a.Component || a.Parent != "" {
+				t.Errorf("bad index root: %+v", a)
+			}
+		} else if a.Parent != groupURN {
+			t.Errorf("lost report group for %s: %s", a.Name, a.Parent)
+		}
 		if key := links[a.Key]; key != "" {
 			parts := strings.Split(key, "::")
 			hosts[a.Name] = parts[len(parts)-1]
@@ -375,7 +417,7 @@ func checkIndexIsolation(t *testing.T, resources map[string]pulumi.MockResourceA
 		aliases := resources["listDeploymentEnvironments"+suffix].RegisterRPC.GetAliases()
 		found := false
 		for _, a := range aliases {
-			if a.GetSpec().GetName() == old || strings.HasSuffix(a.GetUrn(), "::"+old) {
+			if a.GetSpec().GetName() == old && a.GetSpec().GetNoParent() {
 				found = true
 			}
 		}
@@ -399,7 +441,7 @@ func checkReportHost(t *testing.T, a pulumi.MockResourceArgs, host string, resou
 	}
 	valid := false
 	switch a.TypeToken {
-	case "aws:lambda/function:Function", "aws:apigatewayv2/api:Api", "aws:dynamodb/table:Table", "aws:acm/certificate:Certificate", "aws:apigatewayv2/domainName:DomainName":
+	case indexType, "aws:lambda/function:Function", "aws:apigatewayv2/api:Api", "aws:dynamodb/table:Table", "aws:acm/certificate:Certificate", "aws:apigatewayv2/domainName:DomainName":
 		valid = host == ""
 	case "aws:apigatewayv2/route:Route", "aws:apigatewayv2/stage:Stage", "aws:apigatewayv2/integration:Integration":
 		valid = parent.TypeToken == "aws:apigatewayv2/api:Api" && input("apiId") == host+"-id"
