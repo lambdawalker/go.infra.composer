@@ -3,7 +3,7 @@ module github.com/lambdawalker/go.infra.composer/adapters/pulumi
 go 1.27.3
 
 require (
-	github.com/lambdawalker/go.infra.composer v0.0.0-20261124050211-12f6df24c8b7
+	github.com/lambdawalker/go.infra.composer v0.0.0-20261214190351-bcbadf098a8e
 	github.com/pulumi/pulumi/sdk/v3 v3.273.0
 )
 
