@@ -14,7 +14,7 @@ go get github.com/lambdawalker/go.infra.composer@96d18fe01e17
 
 The root module includes the planner, simulator, configuration contracts, approval policy, discovery protocol, reporting and teardown coordinator. The [validation record](docs/validation.md#v010-release-candidate) covers this revision. The earlier [`ac36fd3` snapshot](https://github.com/lambdawalker/go.infra.composer/tree/ac36fd3f954b6a499f99e5fe63288e2d10d8c87a) documents the core before reconciliation.
 
-The [deployment CLI](deploycli/README.md), [standard shared index](standardindex/README.md), [Pulumi adapter](adapters/pulumi/README.md) and [AWS discovery adapter](adapters/awsdiscovery/README.md) are independently versioned Go modules. The [wizard’s module file](deploycli/go.mod) pins the root and standard index it uses. The [test project’s tool manifest](https://github.com/lambdawalker/go.apexfission.aws.test-feature/blob/87bd92833c52aec42201458e94e9b5ee02c046b5/tools/deploy/go.mod) records the revisions that project runs.
+The [deployment CLI](deploycli/README.md), [standard shared index](standardindex/README.md), [Pulumi adapter](adapters/pulumi/README.md) and [AWS discovery adapter](adapters/awsdiscovery/README.md) are independently versioned Go modules. The [wizard’s module file](deploycli/go.mod) lists its core and standard index requirements. The test feature pins the CLI, root and standard index to the candidate in its [wizard manifest](https://github.com/lambdawalker/go.apexfission.aws.test-feature/blob/b0bbac921eb0ba4bb8f7a399462661043177089e/tools/deploy/go.mod). Its [Pulumi project](https://github.com/lambdawalker/go.apexfission.aws.test-feature/blob/b0bbac921eb0ba4bb8f7a399462661043177089e/infrastructure/go.mod) uses the same root and index.
 
 ## Run locally
 
