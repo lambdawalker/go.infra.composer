@@ -883,3 +883,9 @@ body.deletion-open :is(#preview-workspace,#wizard,#action-bar){display:none!impo
 #action-bar {display:none}
 .local-actions {display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px;padding:10px 16px}
 .local-actions[hidden], .local-actions:empty {display:none}
+
+.deletion-substeps {list-style:none;margin:8px 0 0 8px;padding:0 0 0 12px;border-left:1px solid var(--line)}
+.deletion-substeps li {display:flex;gap:8px;align-items:baseline;padding:3px 0;color:var(--muted)}
+.deletion-substeps li > :first-child {width:1em;flex:none;color:var(--mint)}
+.deletion-substeps li[data-state="In progress"],.deletion-substeps li[data-state="In progress"] > :first-child {color:var(--blue)}
+.deletion-substeps li[data-state="Stopped"] > :first-child {color:var(--rose)}
