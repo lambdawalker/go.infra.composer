@@ -816,6 +816,17 @@ deploymentFolders.addEventListener("toggle", () => {
   if (deploymentFolders.open) pauseCountdown();
 });
 
+function directoryIcon(pathData) {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("aria-hidden", "true");
+  const path = document.createElementNS(ns, "path");
+  path.setAttribute("d", pathData);
+  svg.append(path);
+  return svg;
+}
+
 function renderDeploymentDirectories(view) {
   const directories = view.deploymentDirectories || [];
   const environment = view.environment || "";
@@ -830,8 +841,30 @@ function renderDeploymentDirectories(view) {
   get("deployment-directory-list").replaceChildren(...directories.map(directory => {
     const row = node("li");
     const info = node("div");
-    info.append(node("strong", directory.label), node("code", directory.path), node("small", directory.description));
+    const title = node("strong", directory.label);
+    title.prepend(directoryIcon("M3 6h7l2 2h9v11H3z"));
+    const path = node("code", directory.path);
+    info.append(title, node("small", directory.description), path);
+    const tools = node("div", "", "directory-actions");
+    const copy = button("", "outline small");
+    copy.title = "Copy path";
+    copy.setAttribute("aria-label", "Copy path for " + directory.label);
+    copy.append(directoryIcon("M8 3h12v15H8z M5 6H4v15h12v-1"));
+    copy.onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(directory.path);
+      } catch {
+        const range = document.createRange();
+        range.selectNodeContents(path);
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        status.textContent = "Path selected. Press Ctrl+C or Command+C to copy.";
+        status.hidden = false;
+      }
+    };
     const open = button("Open folder", "outline small");
+    open.prepend(directoryIcon("M3 18V5h7l2 2h8v3 M3 18l3-8h16l-3 8z"));
     open.setAttribute("aria-label", "Open " + directory.label);
     open.addEventListener("click", async () => {
       pauseCountdown();
@@ -852,7 +885,8 @@ function renderDeploymentDirectories(view) {
         open.disabled = false;
       }
     });
-    row.append(info, open);
+    tools.append(copy, open);
+    row.append(info, tools);
     return row;
   }));
 }

@@ -129,12 +129,17 @@
 .preview-workspace #inputs-panel #panel .panel-body {padding-top:0}
 .preview-workspace .deployment-directories {margin:0 0 14px;border:1px solid var(--line);border-radius:6px;background:var(--elevated)}
 .preview-workspace .deployment-directories summary {padding:11px 12px;cursor:pointer;font-size:13px;font-weight:650}
-.preview-workspace .deployment-directories ul {margin:0;padding:0 12px;list-style:none}
-.preview-workspace .deployment-directories li {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;padding:9px 0;border-top:1px solid var(--line)}
-.preview-workspace .deployment-directories :is(strong,code,small) {display:block}
-.preview-workspace .deployment-directories strong {font-size:12px}
-.preview-workspace .deployment-directories code {margin:3px 0;overflow-wrap:anywhere;font-size:11px}
-.preview-workspace .deployment-directories small {color:var(--muted);font-size:11px}
+.preview-workspace .deployment-directories ul {margin:0;padding:0;list-style:none;container-type:inline-size}
+.preview-workspace .deployment-directories li {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:8px 16px;padding:14px 16px;border-top:1px solid var(--line);background:var(--editor)}
+.preview-workspace .deployment-directories strong,.directory-actions,.directory-actions button {display:flex;align-items:center;gap:7px}
+.preview-workspace .deployment-directories strong {font-size:13px}
+.preview-workspace .deployment-directories small {display:block;margin:4px 0 7px;color:var(--muted);font-size:12px}
+.preview-workspace .deployment-directories code {display:block;padding:5px 9px;border:1px solid var(--line);border-radius:4px;background:var(--surface);overflow-wrap:anywhere;font-size:12px}
+.deployment-directories svg {width:15px;height:15px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round}
+.directory-actions button:last-child svg {color:var(--blue)}
+@container (max-width: 450px) {
+  .preview-workspace .deployment-directories li {grid-template-columns:minmax(0,1fr)}
+}
 .preview-workspace .deployment-directories [role="status"] {margin:0 12px 10px;font-size:12px}
 .preview-workspace .standby-note {margin:0 0 12px;color:var(--muted);font-size:11px}
 .preview-workspace .standby-form {width:100%;gap:12px}
