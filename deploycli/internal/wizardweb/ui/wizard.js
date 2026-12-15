@@ -1398,4 +1398,6 @@ stopControl.addEventListener("click", async () => {
     showConnection(error.message);
   }
 });
-poll();
+// The first revision must reach the report and workspace renderers. Later
+// polls can return 204 until the user answers the first prompt.
+document.addEventListener("DOMContentLoaded", poll, {once: true});

@@ -445,9 +445,15 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 		}
 		return wizardweb.Serve(ctx, listener, cli.spec.Title, cli.spec.Repository, !*noOpen, reopen, register, func(ctx context.Context, session *wizardweb.Session, showActions bool) error {
 			if !showActions {
-				session.SetReportReader(func(ctx context.Context, live string) ([]wizardweb.StackStatus, error) {
-					return cli.globalReport(ctx, root, *project, live)
-				})
+				if !cli.spec.DeploymentRegistry {
+					home, err := os.UserHomeDir()
+					if err != nil {
+						return err
+					}
+					if name := cli.spec.registeredProject(root, filepath.Join(home, ".infra-composer"), *project); name != "" {
+						cli.bindGlobalReport(session, root, name)
+					}
+				}
 				session.LoadDeclarationSources(root, cli.owner())
 				if idx := cli.spec.DiscoveryStack; idx != nil && idx.standardBuilds != nil {
 					loadStandardSources(session, idx)
@@ -545,6 +551,7 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 		}
 		*project = name
 		if ui.browser != nil {
+			cli.bindGlobalReport(ui.browser, root, name)
 			options, err := cli.browserEnvironments(root, name)
 			if err != nil {
 				return err
@@ -688,6 +695,9 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 	projectName, local, central, e := cli.projectPaths(ctx, root, *project, *ci)
 	if e != nil {
 		return e
+	}
+	if ui.browser != nil && !cli.spec.DeploymentRegistry {
+		cli.bindGlobalReport(ui.browser, root, projectName)
 	}
 	// A reviewed browser batch holds the workspace lock across all its targets.
 	if batch == nil {
