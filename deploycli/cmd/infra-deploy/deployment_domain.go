@@ -37,10 +37,22 @@ func (d deploymentDomain) validate() error {
 		return errors.New("select Cloudflare or AWS Route 53")
 	}
 	if !validInput("domain", d.Domain) || !strings.Contains(d.Domain, ".") || len(d.Domain) > 190 {
-		return errors.New("enter a base domain such as demo.test.example.com, without a URL or wildcard")
+		return errors.New("enter a domain you control without a URL or wildcard")
 	}
 	if d.ZoneID != "" && ((d.Provider == "cloudflare" && !pattern(`^[a-fA-F0-9]{32}$`, d.ZoneID)) || (d.Provider == "route53" && !pattern(`^Z[A-Z0-9]+$`, d.ZoneID))) {
 		return errors.New("enter a valid DNS zone ID or leave it blank for automatic lookup")
+	}
+	return nil
+}
+
+// Keep older records readable so the operator can correct the domain without
+// losing the vault or blocking teardown.
+func (d deploymentDomain) checkPublicDomain() error {
+	name := strings.ToLower(strings.TrimSuffix(d.Domain, "."))
+	for _, zone := range []string{"example.com", "example.org", "example.net", "example", "invalid", "localhost", "test"} {
+		if name == zone || strings.HasSuffix(name, "."+zone) {
+			return fmt.Errorf("%s is a reserved example or test domain. Choose Configure domain and credentials and enter a domain in a public DNS zone you control", d.Domain)
+		}
 	}
 	return nil
 }
@@ -98,7 +110,7 @@ func (cli deployCLI) deploymentDomainSession(ctx context.Context, root, deployme
 	if err != nil {
 		return ctx, err
 	}
-	if configure && (domain.Version == 0 || force) {
+	if configure && (domain.Version == 0 || force || domain.checkPublicDomain() != nil) {
 		unlock, err := operationLock(filepath.Join(central, "workspace.lock"))
 		if err != nil {
 			return ctx, err
@@ -134,6 +146,12 @@ func (cli deployCLI) deploymentDomainSession(ctx context.Context, root, deployme
 func collectDeploymentDomain(ctx context.Context, current deploymentDomain, credentials providerCredentials) (deploymentDomain, providerCredentials, error) {
 	ui := wizard(ctx)
 	var message string
+	if err := current.checkPublicDomain(); err != nil {
+		message = err.Error()
+		if ui.browser == nil {
+			ui.note(message)
+		}
+	}
 	saved := credentials.savedFields()
 	for {
 		values := map[string]string{}
@@ -141,7 +159,7 @@ func collectDeploymentDomain(ctx context.Context, current deploymentDomain, cred
 			fields := []wizardweb.Field{
 				{Name: "dns-provider", Group: "Domain", Label: "Domain provider", Kind: "select", Value: current.Provider,
 					Options: []wizardweb.Option{{Value: "route53", Label: "AWS Route 53"}, {Value: "cloudflare", Label: "Cloudflare"}}},
-				{Name: "base-domain", Group: "Domain", Label: "Base domain", Value: current.Domain, Help: "Domain or subdomain, such as demo.test.example.com. The index and each environment get a separate hostname beneath it; its public DNS zone may be example.com."},
+				{Name: "base-domain", Group: "Domain", Label: "Base domain", Value: current.Domain, Help: "Enter a domain or subdomain in a public zone you control with the selected provider. The index and each environment get separate hostnames under it."},
 				{Name: "dns-zone-id", Group: "Domain", Label: "DNS zone ID (optional)", Value: current.ZoneID, Help: "Optional ID of the public DNS zone containing this domain. Leave blank to find the closest matching zone when deploying."},
 				{Name: "route53-auth", Group: "Domain", Label: "Route 53 authentication", Value: "Uses the stack’s AWS SSO profile.", ReadOnly: true, WhenField: "dns-provider", WhenValue: "route53"},
 			}
@@ -150,7 +168,7 @@ func collectDeploymentDomain(ctx context.Context, current deploymentDomain, cred
 				secretFields[i].Saved = saved[secretFields[i].Name]
 			}
 			secretFields[0].WhenField, secretFields[0].WhenValue = "dns-provider", "cloudflare"
-			secretFields[0].Help = "Token with Zone Read and DNS Edit access to the containing zone (for example, example.com). Leave blank to keep the saved token."
+			secretFields[0].Help = "Token with Zone Read and DNS Edit access to the containing public zone. Leave blank to keep the saved token."
 			secretFields[1].Help = "Optional shared GitHub token. Leave blank to keep the saved value."
 			fields = append(fields, secretFields...)
 			var err error
@@ -189,6 +207,9 @@ func collectDeploymentDomain(ctx context.Context, current deploymentDomain, cred
 			ui.browser.Protect(credentials.Cloudflare, credentials.GitHub)
 		}
 		err := current.validate()
+		if err == nil {
+			err = current.checkPublicDomain()
+		}
 		if err == nil && current.Provider == "cloudflare" && credentials.Cloudflare == "" {
 			err = errors.New("enter a Cloudflare API token")
 		}
@@ -231,6 +252,9 @@ func (cli deployCLI) domainConfig(ctx context.Context, deployment, environment s
 	domain := domainFrom(ctx)
 	if domain.Version == 0 {
 		return nil, fmt.Errorf("configure this deployment’s domain before preparing a stack")
+	}
+	if err := domain.checkPublicDomain(); err != nil {
+		return nil, err
 	}
 	return domain.config(deployment, environment), nil
 }

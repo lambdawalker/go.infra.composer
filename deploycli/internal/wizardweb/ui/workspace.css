@@ -883,7 +883,12 @@ body.deletion-open :is(#preview-workspace,#wizard,#action-bar){display:none!impo
 
 #action-bar {display:none}
 .local-actions {display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px;padding:10px 16px}
-.local-actions[hidden], .local-actions:empty {display:none}
+.local-actions[hidden], .local-actions:empty, #overview-controls:has(> #previous-run-diagnostics[hidden]:only-child) {display:none}
+/* Keep the result buttons aligned after the action menu reopens. */
+#previous-run-diagnostics:not([hidden]) {display:contents}
+#previous-run-diagnostics > button, #overview-controls > #prompt-actions:has([role="status"]) {order:-1;margin-inline-end:auto}
+#previous-run-diagnostics > :is(.muted,.diagnostics-text) {order:1;flex-basis:100%}
+#previous-run-diagnostics > .muted:empty {display:none}
 
 .deletion-substeps {list-style:none;margin:8px 0 0 8px;padding:0 0 0 12px;border-left:1px solid var(--line)}
 .deletion-substeps li {display:flex;gap:8px;align-items:baseline;padding:3px 0;color:var(--muted)}

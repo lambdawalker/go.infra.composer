@@ -675,3 +675,13 @@ func TestAppliedDeploymentWithUnconfirmedReadiness(t *testing.T) {
 		}
 	}
 }
+
+func TestPreviewMissingZoneShowsRemediation(t *testing.T) {
+	session := newSession("Fixture", func() {})
+	session.Action("deploy-index")
+	session.CommandFailure("pulumi preview", errors.New("failed"), "configure domain: no accessible public DNS zone contains demo.example.com", "")
+	session.finish(errors.New("exit status 1"))
+	if !strings.Contains(session.view.Error, "Configure domain and credentials") || !strings.Contains(session.view.Diagnostics, "demo.example.com") {
+		t.Fatal(session.view.Error)
+	}
+}

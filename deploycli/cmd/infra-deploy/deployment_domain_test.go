@@ -21,7 +21,7 @@ func TestDeploymentDomainValidationAndDistinctHostnames(t *testing.T) {
 			t.Fatalf("accepted %+v", bad)
 		}
 	}
-	domain := deploymentDomain{1, "route53", "example.com", "Z123456"}
+	domain := deploymentDomain{1, "route53", "myexample.com", "Z123456"}
 	if err := domain.validate(); err != nil {
 		t.Fatal(err)
 	}
@@ -29,7 +29,7 @@ func TestDeploymentDomainValidationAndDistinctHostnames(t *testing.T) {
 	for _, deployment := range []string{"test-lion", "test-fox"} {
 		for _, env := range []string{"", "dev", "qa", "index"} {
 			name := domain.hostname(deployment, env)
-			if names[name] || !strings.HasSuffix(name, ".example.com") || len(strings.Split(name, ".")[0]) > 63 {
+			if names[name] || !strings.HasSuffix(name, ".myexample.com") || len(strings.Split(name, ".")[0]) > 63 {
 				t.Fatal(name)
 			}
 			names[name] = true
@@ -165,6 +165,32 @@ func TestIndexOwnershipEvidence(t *testing.T) {
 		}
 		if a.Name == "route" && a.Parent != "urn:pulumi:s::p::aws:apigatewayv2/api:Api::api" {
 			t.Fatal(a)
+		}
+	}
+}
+
+func TestReservedDomainCanBeRepairedBeforePreview(t *testing.T) {
+	cli := fixture(t, "email")
+	cli.spec.DeploymentDomain = true
+	dir := t.TempDir()
+	for _, name := range []string{"demo.email-verification.example.com", "Example.ORG.", "example.net", "demo.test", "host.invalid", "demo.example", "demo.localhost"} {
+		d := deploymentDomain{1, "route53", name, ""}
+		if err := d.checkPublicDomain(); err == nil {
+			t.Errorf("allowed %s", name)
+		}
+	}
+	d := deploymentDomain{1, "cloudflare", "demo.email-verification.example.com", ""}
+	if err := saveDeploymentJSON(filepath.Join(dir, "domain.json"), d); err != nil {
+		t.Fatal(err)
+	}
+	saved, err := readDeploymentDomain(dir)
+	if err != nil || saved != d {
+		t.Fatalf("cannot reopen for correction: %v", err)
+	}
+	ctx := context.WithValue(t.Context(), deploymentDomainKey{}, saved)
+	for _, env := range []string{"", "dev"} {
+		if _, err := cli.domainConfig(ctx, "ibis", env); err == nil || !strings.Contains(err.Error(), "Configure domain and credentials") {
+			t.Fatalf("missing remediation: %v", err)
 		}
 	}
 }
