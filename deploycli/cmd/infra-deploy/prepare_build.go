@@ -32,7 +32,7 @@ func (m manifest) stackName(project, environment string) string {
 	return strings.ReplaceAll(m.StackPrefix, "{project}", project) + environment
 }
 func (m manifest) validEnvironment(environment string) bool {
-	return pattern(`^[a-z][a-z0-9-]{0,30}$`, environment) && (m.AllowProduction || (environment != "prod" && environment != "production"))
+	return (!m.EnvironmentHostnames || !strings.HasSuffix(environment, "-")) && pattern(`^[a-z][a-z0-9-]{0,30}$`, environment) && (m.AllowProduction || (environment != "prod" && environment != "production"))
 }
 func (m manifest) validateBuild() error {
 	if err := m.validateIndexBuilds(); err != nil {

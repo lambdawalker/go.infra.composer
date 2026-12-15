@@ -582,9 +582,7 @@ state location for recovery and redeployment.
 Named-deployment manifests with a `DiscoveryStack` can opt in to
 `"DeploymentDomain": true`. After creating or unlocking the local vault, the
 first interactive run opens a domain dialog before deployment actions. Select
-Cloudflare or AWS Route 53 and a base domain (for example,
-`demo.test.example.com`) within an existing public DNS zone (such as
-`example.com`). Cloudflare requires a token with Zone Read and DNS Edit access;
+Cloudflare or AWS Route 53 and a base domain within a public DNS zone you control. Cloudflare requires a token with Zone Read and DNS Edit access;
 Route 53 uses each stack's AWS profile. An optional zone ID selects the containing
 public DNS zone; otherwise the consumer finds the closest matching public zone.
 The zone must be accessible to every stack's selected credentials.
@@ -609,8 +607,32 @@ Consumer Pulumi programs must implement these reserved configuration keys:
 | `deploymentDomain` | Base domain or subdomain for stack hostnames |
 | `deploymentDNSZoneID` | Optional containing public zone ID; blank requests closest matching zone lookup |
 | `deploymentHostname` | `index-<deployment-slug>.<domain>` for shared; `env-<environment>-<deployment-slug>.<domain>` for environments |
+| `deploymentPrimaryHostname` | With `EnvironmentHostnames` enabled, the base domain for the selected primary environment and an empty value for all other environments. Omitted for the index. |
 
-The slug includes a hash of the full deployment name, isolating multiple named
+### Primary environment and short hostnames
+
+Set `"EnvironmentHostnames": true` alongside `"DeploymentDomain": true` in
+`deploy.json` only when the environment Pulumi program handles both hostnames.
+Use a unique base domain per named deployment. The environment hostname
+becomes `<environment>.<domain>` and the index keeps its slug. Review any
+DNS and certificate replacements when migrating existing stacks.
+
+Open **Configure domain and credentials** and choose **Primary environment**.
+The default is **None**. The wizard saves one optional `PrimaryEnvironment`
+in the shared domain record after you confirm the change. Choosing a primary
+does not authorize production. Projects must separately allow production.
+
+For a primary `prod`, map both `prod.<domain>` and `<domain>` to the same
+service with TLS and DNS for each. Keep the prefixed hostname for discovery.
+For composed fields use `{"Source":"environmentDomain"}` to obtain the bare
+domain for the primary and the prefixed hostname otherwise. The existing
+`deploymentDomain` source always returns the configured base domain.
+
+When transferring the base hostname, redeploy the previous primary to release
+it before deploying the new primary. Update CI copies of the domain record
+for every affected environment before running automation.
+
+Without this option, the slug includes a hash of the full deployment name, isolating multiple named
 deployments of the same repository. Tokens are supplied through process environment
 variables, never these Pulumi config keys. Existing consumers without this opt-in
 retain their project-specific DNS configuration. CI uses the saved nonsecret domain

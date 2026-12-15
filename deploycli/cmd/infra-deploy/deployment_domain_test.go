@@ -13,22 +13,22 @@ import (
 
 func TestDeploymentDomainValidationAndDistinctHostnames(t *testing.T) {
 	for _, bad := range []deploymentDomain{
-		{1, "unknown", "example.com", ""}, {1, "cloudflare", "https://example.com", ""},
-		{1, "route53", "*.example.com", ""}, {1, "route53", "localhost", ""},
-		{1, "route53", "example.com", "bad zone"}, {1, "cloudflare", "example.com", "not-a-zone-id"},
+		{Version: 1, Provider: "unknown", Domain: "example.com", ZoneID: ""}, {Version: 1, Provider: "cloudflare", Domain: "https://example.com", ZoneID: ""},
+		{Version: 1, Provider: "route53", Domain: "*.example.com", ZoneID: ""}, {Version: 1, Provider: "route53", Domain: "localhost", ZoneID: ""},
+		{Version: 1, Provider: "route53", Domain: "example.com", ZoneID: "bad zone"}, {Version: 1, Provider: "cloudflare", Domain: "example.com", ZoneID: "not-a-zone-id"},
 	} {
 		if bad.validate() == nil {
 			t.Fatalf("accepted %+v", bad)
 		}
 	}
-	domain := deploymentDomain{1, "route53", "myexample.com", "Z123456"}
+	domain := deploymentDomain{Version: 1, Provider: "route53", Domain: "myexample.com", ZoneID: "Z123456"}
 	if err := domain.validate(); err != nil {
 		t.Fatal(err)
 	}
 	names := map[string]bool{}
 	for _, deployment := range []string{"test-lion", "test-fox"} {
 		for _, env := range []string{"", "dev", "qa", "index"} {
-			name := domain.hostname(deployment, env)
+			name := domain.hostname(deployment, env, false)
 			if names[name] || !strings.HasSuffix(name, ".myexample.com") || len(strings.Split(name, ".")[0]) > 63 {
 				t.Fatal(name)
 			}
@@ -42,7 +42,7 @@ func TestDeploymentDomainValidationAndDistinctHostnames(t *testing.T) {
 	}
 	ctx := context.WithValue(t.Context(), deploymentDomainKey{}, domain)
 	config, err := cli.domainConfig(ctx, "test-lion", "dev")
-	if err != nil || len(config) != 4 || config[3][1] != domain.hostname("test-lion", "dev") {
+	if err != nil || len(config) != 4 || config[3][1] != domain.hostname("test-lion", "dev", false) {
 		t.Fatalf("%v %v", config, err)
 	}
 }
@@ -60,7 +60,7 @@ func TestDeploymentDomainAndSharedSecretsSurviveClone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	domain := deploymentDomain{1, "cloudflare", "example.com", ""}
+	domain := deploymentDomain{Version: 1, Provider: "cloudflare", Domain: "example.com", ZoneID: ""}
 	if err := saveDeploymentJSON(filepath.Join(central, "domain.json"), domain); err != nil {
 		t.Fatal(err)
 	}
@@ -85,7 +85,7 @@ func TestDeploymentDomainAndSharedSecretsSurviveClone(t *testing.T) {
 	found := false
 	for _, f := range fields {
 		if f.Name == "hostname" {
-			found = f.Value == domain.hostname(deployment, "dev")
+			found = f.Value == domain.hostname(deployment, "dev", false)
 		}
 	}
 	if !found {
@@ -174,12 +174,12 @@ func TestReservedDomainCanBeRepairedBeforePreview(t *testing.T) {
 	cli.spec.DeploymentDomain = true
 	dir := t.TempDir()
 	for _, name := range []string{"demo.email-verification.example.com", "Example.ORG.", "example.net", "demo.test", "host.invalid", "demo.example", "demo.localhost"} {
-		d := deploymentDomain{1, "route53", name, ""}
+		d := deploymentDomain{Version: 1, Provider: "route53", Domain: name}
 		if err := d.checkPublicDomain(); err == nil {
 			t.Errorf("allowed %s", name)
 		}
 	}
-	d := deploymentDomain{1, "cloudflare", "demo.email-verification.example.com", ""}
+	d := deploymentDomain{Version: 1, Provider: "cloudflare", Domain: "demo.email-verification.example.com", ZoneID: ""}
 	if err := saveDeploymentJSON(filepath.Join(dir, "domain.json"), d); err != nil {
 		t.Fatal(err)
 	}
@@ -192,5 +192,48 @@ func TestReservedDomainCanBeRepairedBeforePreview(t *testing.T) {
 		if _, err := cli.domainConfig(ctx, "ibis", env); err == nil || !strings.Contains(err.Error(), "Configure domain and credentials") {
 			t.Fatalf("missing remediation: %v", err)
 		}
+	}
+}
+
+func TestPrimaryEnvironmentHostnames(t *testing.T) {
+	cli := fixture(t, "email")
+	cli.spec.DeploymentDomain = true
+	cli.spec.EnvironmentHostnames = true
+	d := deploymentDomain{Version: 1, Provider: "cloudflare", Domain: "demo.email-verification.apexfission.com", PrimaryEnvironment: "prod"}
+	ctx := context.WithValue(t.Context(), deploymentDomainKey{}, d)
+	if _, err := cli.domainConfig(ctx, "demo-ibis", "dev"); err == nil {
+		t.Fatal("production gate bypassed")
+	}
+	cli.spec.AllowProduction = true
+	for _, env := range []string{"prod", "dev", ""} {
+		pairs, err := cli.domainConfig(ctx, "demo-ibis", env)
+		if err != nil {
+			t.Fatal(err)
+		}
+		values := map[string]string{}
+		for _, p := range pairs {
+			values[p[0]] = p[1]
+		}
+		if env == "" {
+			if len(pairs) != 4 || !strings.HasPrefix(values["deploymentHostname"], "index-") {
+				t.Fatal(values)
+			}
+			continue
+		}
+		want := ""
+		if env == "prod" {
+			want = d.Domain
+		}
+		if values["deploymentHostname"] != env+"."+d.Domain || values["deploymentPrimaryHostname"] != want || len(pairs) != 5 {
+			t.Fatal(values)
+		}
+	}
+	preview := primaryPreview(map[string]string{"base-domain": d.Domain, "primary-environment": "prod"})
+	if preview.Values["primary-environment"] != "prod."+d.Domain+" and "+d.Domain {
+		t.Fatal(preview)
+	}
+	d.PrimaryEnvironment = ""
+	if cfg := d.config("demo-ibis", "prod", true); cfg[4][1] != "" {
+		t.Fatal("stale primary")
 	}
 }

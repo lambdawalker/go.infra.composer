@@ -36,10 +36,11 @@ type composeFunction struct {
 }
 
 type plannedInput struct {
-	spec             inputSpec
-	function         composeFunction
-	userKind         string
-	deploymentDomain string
+	spec               inputSpec
+	function           composeFunction
+	userKind           string
+	deploymentDomain   string
+	primaryEnvironment string
 }
 
 func (p plannedInput) acceptsInput() bool {
@@ -96,7 +97,7 @@ func planInputs(inputs []inputSpec, custom map[string]functionSpec) ([]plannedIn
 					return nil, fmt.Errorf("input %s parameter %s needs %s but field %s is %s", spec.Name, name, kind, binding.Name, fieldKind)
 				}
 				deps[binding.Name] = true
-			case "environment", "deploymentDomain":
+			case "environment", "deploymentDomain", "environmentDomain":
 				if binding.Name != "" || binding.Value != nil || (kind != "text" && kind != "domain") {
 					return nil, fmt.Errorf("input %s parameter %s needs a %s binding of kind text or domain", spec.Name, name, binding.Source)
 				}
@@ -230,11 +231,19 @@ func (p plannedInput) resolve(raw, environment string, fields map[string]string)
 			args[name] = raw
 		case "field":
 			args[name] = fields[binding.Name]
-		case "deploymentDomain":
+		case "deploymentDomain", "environmentDomain":
 			if !validInput("domain", p.deploymentDomain) {
 				return "", fmt.Errorf("%s: configure the shared deployment domain first", p.spec.Label)
 			}
 			args[name] = p.deploymentDomain
+			if binding.Source == "environmentDomain" {
+				if environment == "" || !validInput("domain", environment) {
+					return "", fmt.Errorf("%s requires a valid environment", p.spec.Label)
+				}
+				if environment != p.primaryEnvironment {
+					args[name] = environment + "." + p.deploymentDomain
+				}
+			}
 		case "environment":
 			if !validInput(p.function.parameters[name], environment) {
 				return "", fmt.Errorf("%s: a valid deployment environment is required", p.spec.Label)

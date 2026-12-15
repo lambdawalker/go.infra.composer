@@ -24,6 +24,7 @@ type manifest struct {
 	DefaultProject       string
 	DeploymentRegistry   bool
 	DeploymentDomain     bool
+	EnvironmentHostnames bool
 	PulumiProject        string
 	PulumiDir            string
 	StackPrefix          string
@@ -134,6 +135,9 @@ func readManifest(root string) (manifest, error) {
 }
 
 func (m *manifest) validate() error {
+	if m.EnvironmentHostnames && !m.DeploymentDomain {
+		return fmt.Errorf("EnvironmentHostnames requires DeploymentDomain")
+	}
 	if m.DeploymentDomain && (!m.DeploymentRegistry || m.DiscoveryStack == nil) {
 		return fmt.Errorf("DeploymentDomain requires a named deployment and shared discovery stack")
 	}
@@ -187,7 +191,7 @@ func (m *manifest) validate() error {
 		name := strings.ToLower(input.Name)
 		// Reserve all built-in flags and the corresponding Pulumi configuration keys.
 		if !pattern(`^[A-Za-z][A-Za-z0-9]*$`, input.Name) || seenFlags[name] ||
-			strings.Contains("|environment|action|profile|region|account|backend|approve|project|workers|memory|archive|server|terminal|deploymentproject|deploymentenvironment|deploymentdnsprovider|deploymentdomain|deploymentdnszoneid|deploymenthostname|version|composeinputs|h|help|", "|"+name+"|") {
+			strings.Contains("|environment|action|profile|region|account|backend|approve|project|workers|memory|archive|server|terminal|deploymentproject|deploymentenvironment|deploymentdnsprovider|deploymentdomain|deploymentdnszoneid|deploymenthostname|deploymentprimaryhostname|version|composeinputs|h|help|", "|"+name+"|") {
 			return fmt.Errorf("invalid or duplicate feature flag %q", name)
 		}
 		if input.Label == "" || !inputKind(input.Kind) {
@@ -200,9 +204,12 @@ func (m *manifest) validate() error {
 		return err
 	}
 	for _, input := range plan {
-		if input.spec.Compose != nil && !m.DeploymentDomain {
+		if input.spec.Compose != nil {
 			for _, binding := range input.spec.Compose.Parameters {
-				if binding.Source == "deploymentDomain" {
+				if binding.Source == "environmentDomain" && !m.EnvironmentHostnames {
+					return fmt.Errorf("input %s requires EnvironmentHostnames", input.spec.Name)
+				}
+				if binding.Source == "deploymentDomain" && !m.DeploymentDomain {
 					return fmt.Errorf("input %s requires DeploymentDomain", input.spec.Name)
 				}
 			}
@@ -221,7 +228,7 @@ func (m *manifest) validate() error {
 	}
 	for k := range m.ConfigDefaults {
 		if !pattern(`^[A-Za-z][A-Za-z0-9]*$`, k) || seenFlags[strings.ToLower(k)] ||
-			strings.Contains("|archive|memory|deploymentproject|deploymentenvironment|deploymentdnsprovider|deploymentdomain|deploymentdnszoneid|deploymenthostname|", "|"+strings.ToLower(k)+"|") {
+			strings.Contains("|archive|memory|deploymentproject|deploymentenvironment|deploymentdnsprovider|deploymentdomain|deploymentdnszoneid|deploymenthostname|deploymentprimaryhostname|", "|"+strings.ToLower(k)+"|") {
 			return fmt.Errorf("invalid Pulumi configuration default %q", k)
 		}
 	}
