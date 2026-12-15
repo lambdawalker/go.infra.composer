@@ -23,18 +23,9 @@ func tagManagedStateBucket(ctx context.Context, bucket, account, project, enviro
 	for _, t := range existing.TagSet {
 		tags[t.Key] = t.Value
 	}
-	changed := mergeStateTags(tags, project, environment)
-	for key, value := range map[string]string{"ic:domain": domainFrom(ctx).Domain, "ic:environment": "shared", "ic:owner": owner} {
-		if value == "" {
-			continue
-		}
-		if old, ok := tags[key]; ok && old != value {
-			return fmt.Errorf("conflicting state bucket ownership tag %s", key)
-		}
-		if tags[key] != value {
-			tags[key] = value
-			changed = true
-		}
+	changed, err := reconcileStateTags(tags, project, environment, owner, domainFrom(ctx).Domain)
+	if err != nil {
+		return err
 	}
 	if !changed {
 		return nil
@@ -63,4 +54,33 @@ func mergeStateTags(tags map[string]string, project, environment string) bool {
 		}
 	}
 	return changed
+}
+
+// Both callers verify the bootstrap receipt against the bucket, account and
+// region. Check the original tags before merging defaults so missing evidence
+// cannot be manufactured during a domain change.
+func reconcileStateTags(tags map[string]string, project, environment, owner, domain string) (bool, error) {
+	previous, tagged := tags["ic:domain"]
+	changingDomain := tagged && domain != "" && previous != domain
+	for _, identity := range [][2]string{
+		{"ic:owner", owner}, {"ic:environment", "shared"}, {"Project", project},
+		{"Environment", environment}, {"ManagedBy", "infra-composer"}, {"Component", "deployment-state"},
+	} {
+		key, want := identity[0], identity[1]
+		old, ok := tags[key]
+		if ok && old != want {
+			return false, fmt.Errorf("conflicting state bucket ownership tag %s", key)
+		}
+		if changingDomain && (!ok || want == "") {
+			return false, fmt.Errorf("cannot update state bucket domain without a matching %s tag", key)
+		}
+	}
+	changed := mergeStateTags(tags, project, environment)
+	for key, value := range map[string]string{"ic:owner": owner, "ic:environment": "shared", "ic:domain": domain} {
+		if value != "" && tags[key] != value {
+			tags[key] = value
+			changed = true
+		}
+	}
+	return changed, nil
 }
