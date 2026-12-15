@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/lambdawalker/go.infra.composer/deploycli/internal/dnsprovider"
@@ -15,6 +16,7 @@ import (
 type deploymentDomain struct {
 	Version                  int
 	Provider, Domain, ZoneID string
+	PrimaryEnvironment       string `json:",omitempty"`
 }
 
 type deploymentDomainKey struct{}
@@ -57,23 +59,34 @@ func (d deploymentDomain) checkPublicDomain() error {
 	return nil
 }
 
-func (d deploymentDomain) hostname(deployment, environment string) string {
+func (d deploymentDomain) hostname(deployment, environment string, simple bool) string {
 	if d.Domain == "" {
 		return ""
 	}
 	if environment == "" {
 		environment = "index"
 	} else {
+		if simple {
+			return environment + "." + d.Domain
+		}
 		environment = "env-" + environment
 	}
 	return environment + "-" + deploymentSlug(deployment) + "." + d.Domain
 }
 
-func (d deploymentDomain) config(deployment, environment string) [][2]string {
+func (d deploymentDomain) config(deployment, environment string, simple bool) [][2]string {
 	if d.Version == 0 {
 		return nil
 	}
-	return [][2]string{{"deploymentDNSProvider", d.Provider}, {"deploymentDomain", d.Domain}, {"deploymentDNSZoneID", d.ZoneID}, {"deploymentHostname", d.hostname(deployment, environment)}}
+	values := [][2]string{{"deploymentDNSProvider", d.Provider}, {"deploymentDomain", d.Domain}, {"deploymentDNSZoneID", d.ZoneID}, {"deploymentHostname", d.hostname(deployment, environment, simple)}}
+	if simple && environment != "" {
+		alias := ""
+		if environment == d.PrimaryEnvironment {
+			alias = d.Domain
+		}
+		values = append(values, [2]string{"deploymentPrimaryHostname", alias})
+	}
+	return values
 }
 
 func domainFrom(ctx context.Context) deploymentDomain {
@@ -121,9 +134,24 @@ func (cli deployCLI) deploymentDomainSession(ctx context.Context, root, deployme
 		if err := verifyExistingDeploymentVault(central, pass); err != nil {
 			return ctx, err
 		}
-		domain, credentials, err = collectDeploymentDomain(ctx, domain, credentials)
+		prior := domain.PrimaryEnvironment
+		var choices []wizardweb.Option
+		if cli.spec.EnvironmentHostnames {
+			envs, e := cli.browserEnvironments(root, deployment)
+			if e != nil {
+				return ctx, e
+			}
+			choices = cli.spec.primaryChoices(envs, prior)
+		}
+		domain, credentials, err = collectDeploymentDomain(ctx, domain, credentials, choices)
 		if err != nil {
 			return ctx, err
+		}
+		if prior != domain.PrimaryEnvironment {
+			warning := fmt.Sprintf("Change primary environment from %s to %s for %s. This can change DNS, certificates and sender identities. Redeploy the former primary first to release the base domain, then deploy the new primary.", primaryLabel(prior), primaryLabel(domain.PrimaryEnvironment), domain.Domain)
+			if err := wizard(ctx).deliberate(warning, deployment); err != nil {
+				return ctx, err
+			}
 		}
 		if err := saveCredentials(filepath.Join(central, "credentials.bin"), pass, credentials); err != nil {
 			return ctx, err
@@ -143,7 +171,7 @@ func (cli deployCLI) deploymentDomainSession(ctx context.Context, root, deployme
 	return context.WithValue(ctx, credentialsKey{}, credentials), nil
 }
 
-func collectDeploymentDomain(ctx context.Context, current deploymentDomain, credentials providerCredentials) (deploymentDomain, providerCredentials, error) {
+func collectDeploymentDomain(ctx context.Context, current deploymentDomain, credentials providerCredentials, choices []wizardweb.Option) (deploymentDomain, providerCredentials, error) {
 	ui := wizard(ctx)
 	var message string
 	if err := current.checkPublicDomain(); err != nil {
@@ -172,7 +200,14 @@ func collectDeploymentDomain(ctx context.Context, current deploymentDomain, cred
 			secretFields[1].Help = "Optional shared GitHub token. Leave blank to keep the saved value."
 			fields = append(fields, secretFields...)
 			var err error
-			values, _, err = ui.browser.AskForm(ctx, wizardweb.Prompt{Label: "Configure deployment domain", Modal: true, Message: message, Fields: fields})
+			prompt := wizardweb.Prompt{Label: "Configure deployment domain", Modal: true, Message: message, Fields: fields}
+			if len(choices) > 0 {
+				field := wizardweb.Field{Name: "primary-environment", Group: "Domain", Label: "Primary environment", Kind: "select", Options: choices, Value: primaryValue(current.PrimaryEnvironment), Composed: true, Help: "Each environment keeps its own hostname. Only the primary also publishes the base domain. Use a unique base domain per deployment."}
+				prompt.Fields = append(prompt.Fields, field)
+				prompt.PreviewFields = []string{"base-domain", "primary-environment"}
+				prompt.Preview = primaryPreview
+			}
+			values, _, err = ui.browser.AskForm(ctx, prompt)
 			if err != nil {
 				return current, credentials, err
 			}
@@ -184,6 +219,17 @@ func collectDeploymentDomain(ctx context.Context, current deploymentDomain, cred
 				}
 				values[field.name] = value
 			}
+			if len(choices) > 0 {
+				names := []string{}
+				for _, o := range choices {
+					names = append(names, o.Value)
+				}
+				selected, e := ui.input("Primary environment ("+strings.Join(names, ", ")+"; - for none)", primaryValue(current.PrimaryEnvironment), primaryLabel(current.PrimaryEnvironment))
+				if e != nil {
+					return current, credentials, e
+				}
+				values["primary-environment"] = selected
+			}
 			if values["dns-provider"] == "cloudflare" && !credentials.configured(cloudflareField) {
 				value, err := ui.secret("Cloudflare API token")
 				if err != nil {
@@ -192,7 +238,18 @@ func collectDeploymentDomain(ctx context.Context, current deploymentDomain, cred
 				values[cloudflareField] = value
 			}
 		}
-		current = deploymentDomain{Version: 1, Provider: strings.TrimSpace(values["dns-provider"]), Domain: strings.ToLower(strings.TrimSuffix(strings.TrimSpace(values["base-domain"]), ".")), ZoneID: strings.TrimSpace(values["dns-zone-id"])}
+		primary := current.PrimaryEnvironment
+		if len(choices) > 0 {
+			selected := values["primary-environment"]
+			if !slices.ContainsFunc(choices, func(o wizardweb.Option) bool { return o.Value == selected }) {
+				return current, credentials, errors.New("choose a listed primary environment or None")
+			}
+			primary = selected
+			if primary == "-" {
+				primary = ""
+			}
+		}
+		current = deploymentDomain{Version: 1, PrimaryEnvironment: primary, Provider: strings.TrimSpace(values["dns-provider"]), Domain: strings.ToLower(strings.TrimSuffix(strings.TrimSpace(values["base-domain"]), ".")), ZoneID: strings.TrimSpace(values["dns-zone-id"])}
 		if provider, ok := dnsprovider.Lookup(current.Provider); ok {
 			current.Provider = provider.ID
 		}
@@ -228,20 +285,27 @@ func (cli deployCLI) domainFields(root, deployment, environment string) []wizard
 		return nil
 	}
 	domain, _ := readDeploymentDomain(cli.browserDataPath(root, deployment))
-	return domain.fields(deployment, environment)
+	return domain.fields(deployment, environment, cli.spec.EnvironmentHostnames)
 }
 
-func (domain deploymentDomain) fields(deployment, environment string) []wizardweb.Field {
+func (domain deploymentDomain) fields(deployment, environment string, simple bool) []wizardweb.Field {
 	provider := domain.Provider
 	if p, ok := dnsprovider.Lookup(provider); ok {
 		provider = p.Name
 	}
-	return []wizardweb.Field{
+	fields := []wizardweb.Field{
 		{Name: "dns-provider", Group: "Domain", Label: "Domain provider", Value: provider, ReadOnly: true},
 		{Name: "base-domain", Group: "Domain", Label: "Base domain", Value: domain.Domain, ReadOnly: true},
-		{Name: "hostname", Group: "Domain", Label: "Stack hostname", Value: domain.hostname(deployment, environment), ReadOnly: true},
+		{Name: "hostname", Group: "Domain", Label: "Stack hostname", Value: domain.hostname(deployment, environment, simple), ReadOnly: true},
 		{Name: "dns-zone-id", Group: "Domain", Label: "DNS zone ID", Value: domain.ZoneID, ReadOnly: true, Help: "Blank finds the closest public DNS zone containing the base domain."},
 	}
+	if simple {
+		fields = append(fields, wizardweb.Field{Name: "primary-environment", Group: "Domain", Label: "Primary environment", Value: primaryLabel(domain.PrimaryEnvironment), ReadOnly: true})
+		if environment != "" && environment == domain.PrimaryEnvironment {
+			fields = append(fields, wizardweb.Field{Name: "primary-hostname", Group: "Domain", Label: "Additional hostname", Value: domain.Domain, ReadOnly: true})
+		}
+	}
+	return fields
 }
 
 func pulumiPassphraseField(private string) wizardweb.Field {
@@ -260,7 +324,10 @@ func (cli deployCLI) domainConfig(ctx context.Context, deployment, environment s
 	if err := domain.checkPublicDomain(); err != nil {
 		return nil, err
 	}
-	return domain.config(deployment, environment), nil
+	if cli.spec.EnvironmentHostnames && domain.PrimaryEnvironment != "" && !cli.spec.validEnvironment(domain.PrimaryEnvironment) {
+		return nil, errors.New("primary environment is not allowed by this project")
+	}
+	return domain.config(deployment, environment, cli.spec.EnvironmentHostnames), nil
 }
 
 // Configure individual default tag keys so operator-defined provider tags survive.

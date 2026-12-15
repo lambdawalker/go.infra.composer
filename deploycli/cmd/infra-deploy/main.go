@@ -924,7 +924,7 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 		}
 	}
 
-	inputs.bindDomain(domainFrom(ctx).Domain)
+	inputs.bindDomain(domainFrom(ctx))
 	if batch != nil {
 		*profile, *region, *account, *backend = saved.Profile, saved.Region, saved.Account, saved.Backend
 		who, _, e = checkConnection(ctx, root, saved, false, *workers, true)

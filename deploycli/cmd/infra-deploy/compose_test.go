@@ -243,7 +243,7 @@ func TestSharedDomainInputPreviewAndCI(t *testing.T) {
 	if form.preview(values).Errors["feature.Sender"] == "" {
 		t.Fatal("accepted missing shared domain")
 	}
-	inputs.bindDomain("site.com")
+	inputs.bindDomain(deploymentDomain{Domain: "site.com"})
 	for raw, want := range map[string]string{"verify": "verify@dev.site.com", "alerts": "alerts@dev.site.com", "custom@elsewhere.org": "custom@elsewhere.org"} {
 		values["feature.Sender"] = raw
 		preview := form.preview(values)
@@ -263,5 +263,30 @@ func TestSharedDomainInputPreviewAndCI(t *testing.T) {
 	}
 	if m.inputPlan[0].deploymentDomain != "" {
 		t.Fatal("shared domain leaked into manifest")
+	}
+}
+
+func TestEnvironmentDomainSender(t *testing.T) {
+	m := composedFixture(t)
+	m.Inputs[0].Compose.Parameters["Domain"] = parameterBinding{Source: "environmentDomain"}
+	if err := m.validate(); err == nil {
+		t.Fatal("environmentDomain requires opt-in")
+	}
+	m.DeploymentRegistry = true
+	m.DeploymentDomain = true
+	m.EnvironmentHostnames = true
+	m.AllowProduction = true
+	m.DiscoveryStack = &discoveryStackSpec{PulumiDir: "infra/index", PulumiProject: "demo-index", Stack: "shared"}
+	if err := m.validate(); err != nil {
+		t.Fatal(err)
+	}
+	inputs := m.inputFlags(flag.NewFlagSet("primary", flag.ContinueOnError))
+	inputs.bindDomain(deploymentDomain{Domain: "demo.email-verification.apexfission.com", PrimaryEnvironment: "prod"})
+	for env, prefix := range map[string]string{"prod": "", "dev": "dev."} {
+		f := deploymentForm{inputs: inputs, target: Settings{Environment: env}}
+		preview := f.preview(map[string]string{"feature.Sender": "verify"})
+		if preview.Values["feature.Sender"] != "verify@"+prefix+"demo.email-verification.apexfission.com" {
+			t.Fatal(preview)
+		}
 	}
 }

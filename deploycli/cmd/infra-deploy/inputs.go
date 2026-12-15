@@ -39,9 +39,10 @@ func (m manifest) inputFlags(fs *flag.FlagSet) featureInputs {
 
 // Bind only the per-run copy. Browser requests cannot override the domain,
 // and switching deployments never changes the manifest's shared plan.
-func (inputs featureInputs) bindDomain(domain string) {
+func (inputs featureInputs) bindDomain(domain deploymentDomain) {
 	for i := range inputs {
-		inputs[i].deploymentDomain = domain
+		inputs[i].deploymentDomain = domain.Domain
+		inputs[i].primaryEnvironment = domain.PrimaryEnvironment
 	}
 }
 
