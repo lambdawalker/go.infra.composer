@@ -303,8 +303,11 @@ highlights the affected field. It saves settings once the target passes these ch
 A field's `Compose.Function` selects a built-in or project function.
 `Compose.Parameters` binds the function's named arguments. Each argument
 can come from `userInput` (at most one per field), a resolved `field` by
-exact name, the selected `environment` (a text or domain parameter), or a
-`literal` string. `DefaultInput` belongs to the prompt and
+exact name, the selected `environment`, the shared `deploymentDomain`, or a
+`literal` string. Both `environment` and `deploymentDomain` accept text or
+domain parameters. With `DeploymentDomain` enabled, use
+`{"Source":"deploymentDomain"}` to read the saved base domain in browser
+previews, terminal runs and CI without adding another editable field. `DefaultInput` belongs to the prompt and
 supplies raw input when the user accepts the displayed composed default.
 Omit it to require input on the first run.
 
