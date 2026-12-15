@@ -133,13 +133,50 @@ start the browser wizard directly. Both flags work with `infra-deploy`,
 without opening a browser. Build, cache cleanup, and settings export skip the
 interface question.
 
-The wizard binds to a random loopback port and uses a private session URL.
+### Browser ports
+
+The first browser launch reserves a port on `127.0.0.1` for the repository
+in `deploy.json`. All checkouts of that repository share the reservation.
+Composer stores it in `~/.infra-composer/.ports/index.yaml` and skips ports
+assigned to other repositories even when their wizards are offline.
+The registry is local to your user account. Other applications can still
+bind an idle port.
+
+```yaml
+version: 1
+firstPort: 18400
+lastPort: 18999
+repositories:
+    example/email-verification: 18400
+    example/card-designer: 18401
+```
+
+To customize automatic allocation, edit `firstPort` and `lastPort` while the
+wizards are stopped. Existing assignments survive range changes. Simultaneous
+launches share a file lock and keep their sockets bound during allocation.
+
+Repeat a default browser launch (including plain `--server`) from the same
+checkout to reopen that session. Other checkouts and launches with additional
+options such as `--no-open` start independent sessions. If the reserved port
+is busy, Composer prints a warning and chooses a temporary port for that
+session. The next launch tries the original reservation again.
+
+| Arguments | Effect |
+| --- | --- |
+| `--server --wizard-port 18510` | Use this port once. `--port` is an alias unless the feature defines a Port input. |
+| `--server --reserve-port 18510` | Save this port for the repository after binding it successfully. |
+| `--release-port` | Remove the current repository's idle reservation and exit. |
+
+Explicit ports must be available, between 1024 and 65535, and free of other
+repositories' reservations. Each new session has a fresh private URL.
+
+### Running wizards
+
 Each running browser wizard writes a JSON entry under
 `~/.infra-composer/_wizards/` with its repository, port, process ID, start
 time and instance ID. The project name is included when its identity has
 been verified. A first-run entry gains the project name after project setup.
-Multiple checkouts can run wizards concurrently. Each start gets an available
-port, and normal shutdown removes that instance's entry.
+Normal shutdown removes only the running instance's entry. The port reservation persists.
 
 After a forced exit an entry can be stale. To verify an entry, send a local
 `HEAD` request to `http://127.0.0.1:<port>/` and compare the

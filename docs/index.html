@@ -119,6 +119,7 @@ git checkout b0bbac921eb0</code></pre>
           <div><strong>Windows PowerShell</strong><pre><code>.\deploy.bat --server</code></pre></div>
           <div><strong>macOS or Linux</strong><pre><code>./deploy.sh --server</code></pre></div>
         </div>
+        <p>The wizard reuses a loopback port per repository. Composer keeps offline reservations in <code>~/.infra-composer/.ports/index.yaml</code>. If another process occupies the port, the wizard uses a temporary one for that session. Use <code>--server --reserve-port 18510</code> to change the saved port.</p>
         <ol>
           <li><strong>Set up the target.</strong> Choose the deployment name and create or unlock its local vault. Select Cloudflare or Route 53 and enter a base domain within your public zone. The vault password unlocks local credentials. The Pulumi passphrase belongs to the stack.</li>
           <li><strong>Deploy the shared index.</strong> Choose <b>Shared index → Actions → Preview and deploy shared index</b>. Review the AWS account, region, state backend and saved plan. Routine plan approval counts down from 15 seconds. A plan that deletes or replaces index resources asks you to type the stack name.</li>

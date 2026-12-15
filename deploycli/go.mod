@@ -7,6 +7,7 @@ require (
 	github.com/aws/aws-sdk-go-v2/config v1.29.9
 	github.com/aws/aws-sdk-go-v2/credentials v1.17.62
 	github.com/charmbracelet/x/term v0.2.2
+	github.com/gofrs/flock v0.12.1
 	github.com/lambdawalker/go.infra.composer v0.0.0-20261214190357-0fe7e60b27a8
 	github.com/lambdawalker/go.infra.composer/standardindex v0.0.0-20261214221635-0d7d05b2f520
 	golang.org/x/sys v0.49.0
@@ -24,4 +25,5 @@ require (
 	github.com/aws/aws-sdk-go-v2/service/ssooidc v1.29.1 // indirect
 	github.com/aws/aws-sdk-go-v2/service/sts v1.33.17 // indirect
 	github.com/aws/smithy-go v1.22.2 // indirect
+	github.com/kr/text v0.2.0 // indirect
 )
