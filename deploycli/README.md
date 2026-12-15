@@ -608,7 +608,7 @@ record and the usual provider secrets; it never opens an interactive domain dial
 
 ### Ownership on AWS resources
 
-The wizard sets AWS provider defaults for `ic:owner`, `ic:environment` and the configured base domain (`ic:domain`) one key at a time. The standard index uses environment `shared` and owner `github.com/lambdawalker/go.infra.composer`. Environment and custom-index stacks use the repository declared in the manifest. A wizard-managed state bucket uses `shared` and that manifest repository. Bootstrap merges its existing bucket tags and rejects conflicting ownership.
+The wizard sets AWS provider defaults for `ic:owner`, `ic:environment` and the configured base domain (`ic:domain`) one key at a time. The standard index uses environment `shared` and owner `github.com/lambdawalker/go.infra.composer`. Environment and custom-index stacks use the repository declared in the manifest. A wizard-managed state bucket uses `shared` and that manifest repository. Bootstrap merges its existing bucket tags and rejects conflicting ownership. After a base domain correction, retry the same deployment. The wizard updates the managed state bucket’s `ic:domain` when its bootstrap receipt matches the bucket, account and region and its existing repository, project, environment and management tags match. This preserves other tags and all state objects.
 
 Tag-capable resources using the default AWS provider receive these defaults on apply. Resources without a tag input can still have declared ownership in the artifact report. The report's `ownershipTagsRecorded` flag requires all three tags in the Pulumi output data. See the [ownership standard](https://github.com/lambdawalker/design.infra.composer/blob/main/docs/resource-ownership.md).
 

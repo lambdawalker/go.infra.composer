@@ -877,6 +877,12 @@ func (s *Session) finish(err error) <-chan struct{} {
 	case err != nil:
 		s.view.Status = "failed"
 		s.view.Error = s.sanitizeDiagnostic(err.Error())
+		if n := len(s.commandFailures); n > 0 && strings.HasPrefix(s.view.Error, "exit status ") {
+			last := s.commandFailures[n-1]
+			if strings.HasPrefix(last, "pulumi preview (") && strings.Contains(last, "no accessible public DNS zone contains ") {
+				s.view.Error = "No accessible public DNS zone contains the base domain. In Configure domain and credentials, check the domain, provider and access to the parent zone. You can also specify its public zone ID."
+			}
+		}
 	}
 	if n := len(s.view.Substeps); n > 0 {
 		s.view.Substeps[n-1].Status = s.view.Status
