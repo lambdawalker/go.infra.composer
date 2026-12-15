@@ -200,6 +200,13 @@ func (m *manifest) validate() error {
 		return err
 	}
 	for _, input := range plan {
+		if input.spec.Compose != nil && !m.DeploymentDomain {
+			for _, binding := range input.spec.Compose.Parameters {
+				if binding.Source == "deploymentDomain" {
+					return fmt.Errorf("input %s requires DeploymentDomain", input.spec.Name)
+				}
+			}
+		}
 		variable := input.spec.GitHubVariable
 		if !input.acceptsInput() {
 			if variable != "" {

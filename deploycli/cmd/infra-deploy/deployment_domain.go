@@ -228,6 +228,10 @@ func (cli deployCLI) domainFields(root, deployment, environment string) []wizard
 		return nil
 	}
 	domain, _ := readDeploymentDomain(cli.browserDataPath(root, deployment))
+	return domain.fields(deployment, environment)
+}
+
+func (domain deploymentDomain) fields(deployment, environment string) []wizardweb.Field {
 	provider := domain.Provider
 	if p, ok := dnsprovider.Lookup(provider); ok {
 		provider = p.Name

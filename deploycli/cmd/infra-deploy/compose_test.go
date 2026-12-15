@@ -217,3 +217,51 @@ func TestComposedEnvironmentUsesDeploymentScope(t *testing.T) {
 		t.Fatalf("invalid environment binding accepted: %v", err)
 	}
 }
+
+func TestSharedDomainInputPreviewAndCI(t *testing.T) {
+	m := fixture(t, "email").spec
+	m.Inputs = m.Inputs[:2]
+	m.Functions = map[string]functionSpec{"sender": {
+		Parameters: map[string]string{"Address": "text", "Environment": "domain", "Domain": "domain"}, Result: "email",
+		Template: `{{if contains .Address "@"}}{{.Address}}{{else}}{{.Address}}@{{.Environment}}.{{.Domain}}{{end}}`,
+	}}
+	m.Inputs[0].Compose = &composeSpec{Function: "sender", DefaultInput: "verify", UseLegacyValueAsInput: true,
+		Parameters: map[string]parameterBinding{"Address": {Source: "userInput"}, "Environment": {Source: "environment"}, "Domain": {Source: "deploymentDomain"}}}
+	if err := m.validate(); err == nil || !strings.Contains(err.Error(), "DeploymentDomain") {
+		t.Fatalf("missing domain feature: %v", err)
+	}
+	m.DeploymentDomain = true
+	m.DeploymentRegistry = true
+	m.DiscoveryStack = &discoveryStackSpec{PulumiDir: "infrastructure/cmd/index", PulumiProject: "email-index", Stack: "shared"}
+	if err := m.validate(); err != nil {
+		t.Fatal(err)
+	}
+	fs := flag.NewFlagSet("shared", flag.ContinueOnError)
+	inputs := m.inputFlags(fs)
+	form := deploymentForm{inputs: inputs, target: Settings{Environment: "dev"}}
+	values := map[string]string{"feature.Sender": "verify", "base-domain": "untrusted.com", "feature.Recipient": "test@other.com"}
+	if form.preview(values).Errors["feature.Sender"] == "" {
+		t.Fatal("accepted missing shared domain")
+	}
+	inputs.bindDomain("site.com")
+	for raw, want := range map[string]string{"verify": "verify@dev.site.com", "alerts": "alerts@dev.site.com", "custom@elsewhere.org": "custom@elsewhere.org"} {
+		values["feature.Sender"] = raw
+		preview := form.preview(values)
+		draft, _ := form.validate(values)
+		if preview.Values["feature.Sender"] != want || draft.inputs[0].value != want || draft.inputs[0].raw != raw {
+			t.Fatal(raw, preview, draft.inputs[0].value)
+		}
+	}
+	if err := fs.Parse([]string{"--sender=alerts", "--recipient=test@other.com"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := inputs.collect(t.Context(), m.InputsFile, t.TempDir(), "qa", true, false, nil); err != nil {
+		t.Fatal(err)
+	}
+	if inputs[0].value != "alerts@qa.site.com" || inputs.githubVariables()["BENCH_SENDER"] != "alerts" {
+		t.Fatal(inputs[0].value)
+	}
+	if m.inputPlan[0].deploymentDomain != "" {
+		t.Fatal("shared domain leaked into manifest")
+	}
+}
