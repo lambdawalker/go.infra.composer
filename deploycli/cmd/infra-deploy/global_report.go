@@ -29,6 +29,7 @@ func addRecordedStatus(row *wizardweb.StackStatus, dir, private string, scope re
 		e := entry.DeploymentHistoryEntry
 		if row.Attempt == nil || e.FinishedAt.After(row.Attempt.FinishedAt) {
 			row.Attempt = &e
+			row.AttemptDir = filepath.Join(dir, "reports", scope.Environment)
 			row.AttemptPublication = ""
 			for _, w := range entry.Report.Warnings {
 				switch w {
@@ -79,170 +80,172 @@ func showRemoved(row *wizardweb.StackStatus, applied time.Time, indexRemoved boo
 	return true
 }
 
+// Keep a running wizard on its verified deployment even if another launch
+// changes the checkout pointer. Revalidate the registration on each read.
+func (cli deployCLI) bindGlobalReport(session *wizardweb.Session, root, name string) {
+	session.SetReportReader(name, func(ctx context.Context, live string) ([]wizardweb.StackStatus, error) {
+		return cli.globalReport(ctx, root, name, live)
+	})
+}
+
 func (cli deployCLI) globalReport(ctx context.Context, root, project, live string) ([]wizardweb.StackStatus, error) {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return nil, err
 	}
 	base := filepath.Join(home, ".infra-composer")
-	entries, err := os.ReadDir(filepath.Join(base, "_deployments"))
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return nil, err
-	}
 	current := cli.spec.registeredProject(root, base, project)
 	rows := []wizardweb.StackStatus{}
-	for _, e := range entries {
-		if !e.Type().IsRegular() || !strings.HasSuffix(e.Name(), ".json") {
-			continue
-		}
-		d, err := readDeploymentRecord(filepath.Join(base, "_deployments", e.Name()))
-		if err != nil || d.Name+".json" != e.Name() {
-			continue
-		}
-		if live != "" && live != d.Name {
-			continue
-		}
-		row := wizardweb.StackStatus{Repository: d.Repository, Deployment: d.Name, Current: d.Name == current, Apply: "No apply receipt", Health: "Unchecked", Publication: "Unchecked"}
-		dir := filepath.Join(base, d.Name)
-		var idx sharedIndexRecord
-		published := map[string]int64{}
-		checked := false
-		directoryAt := ""
-		if d.IndexProject != "" {
-			r := row
-			r.Name = "Shared index"
-			r.Stack = d.IndexProject
-			if readDeploymentJSON(filepath.Join(dir, "shared", "index.json"), &idx) == nil && idx.Deployment == d.Name {
-				r.Stack = idx.Stack
-				r.Region = idx.Region
-				if (discoveryTarget{URL: idx.URL, Region: idx.Region}).validate() == nil {
-					r.EndpointURL = idx.URL
+	if current == "" || (live != "" && live != current) {
+		return rows, nil
+	}
+	// Resolve only this deployment. The refresh parameter may request live
+	// checks for it, but never selects another entry from the user's registry.
+	d := cli.spec.deploymentRecord(current)
+	row := wizardweb.StackStatus{Repository: d.Repository, Deployment: current, Current: true, Apply: "No apply receipt", Health: "Unchecked", Publication: "Unchecked"}
+	dir := filepath.Join(base, current)
+	local := dir
+	if !cli.spec.DeploymentRegistry {
+		local = filepath.Join(root, ".deploy")
+	}
+
+	published := map[string]int64{}
+	checked := false
+	directoryAt := ""
+	if cli.hasSharedIndex() {
+		r := row
+		r.Name = "Shared index"
+		r.Stack = cli.spec.sharedIndexSpec(current).Stack
+		if idx, err := cli.savedSharedIndex(dir, current); err == nil {
+			r.Stack = idx.Stack
+			r.Region = idx.Region
+			if (discoveryTarget{URL: idx.URL, Region: idx.Region}).validate() == nil {
+				r.EndpointURL = idx.URL
+			}
+			addRecordedStatus(&r, filepath.Join(dir, "shared"), filepath.Join(dir, "shared"), reporting.Scope{Repository: cli.owner(), Project: idx.PulumiProject, Environment: "shared-index", Account: idx.Account, Region: idx.Region, Backend: idx.Backend, Stack: idx.Stack})
+			if !showRemoved(&r, idx.AppliedAt, idx.Status == "removed") {
+				if !idx.AppliedAt.IsZero() {
+					r.Apply = "Applied"
 				}
-				addRecordedStatus(&r, filepath.Join(dir, "shared"), filepath.Join(dir, "shared"), reporting.Scope{Repository: "github.com/" + d.Repository, Project: idx.PulumiProject, Environment: "shared-index", Account: idx.Account, Region: idx.Region, Backend: idx.Backend, Stack: idx.Stack})
-				if !showRemoved(&r, idx.AppliedAt, idx.Status == "removed") {
-					if !idx.AppliedAt.IsZero() {
-						r.Apply = "Applied"
+				if !idx.CheckedAt.IsZero() {
+					r.Health = idx.Status
+					r.Checked = idx.CheckedAt.Format(time.RFC3339)
+					r.EndpointChecked = r.Checked
+					r.Attention = r.Attention || idx.Status == "failed"
+				}
+				if live != "" && (discoveryTarget{URL: idx.URL, Region: idx.Region}).validate() == nil {
+					directory, err := reportDirectory(ctx, idx.URL)
+					r.Checked = time.Now().UTC().Format(time.RFC3339)
+					directoryAt = r.Checked
+					r.EndpointChecked = r.Checked
+					r.DiscoveryChecked = r.Checked
+					if err != nil {
+						r.Health = "Unable to verify directory"
+						r.Attention = true
+					} else {
+						checked = true
+						r.Health = "Directory valid"
+						r.Attention = r.Attempt != nil && r.Attempt.Outcome == "failed"
+						r.Publication = fmt.Sprintf("%d environments", len(directory.Environments))
+						if len(directory.Environments) == 1 {
+							r.Publication = "1 environment"
+						}
+						for _, env := range directory.Environments {
+							published[env.ID] = env.Revision
+						}
 					}
-					if !idx.CheckedAt.IsZero() {
-						r.Health = idx.Status
-						r.Checked = idx.CheckedAt.Format(time.RFC3339)
-						r.EndpointChecked = r.Checked
-						r.Attention = r.Attention || idx.Status == "failed"
+				}
+			}
+		}
+		rows = append(rows, r)
+	}
+	envs, _ := os.ReadDir(filepath.Join(dir, "environments"))
+	for _, env := range envs {
+		if !env.IsDir() || !discovery.ValidEnvironment(env.Name()) {
+			continue
+		}
+		r := row
+		r.Name = env.Name()
+		private := filepath.Join(dir, "environments", r.Name)
+		var receipt deploymentReceipt
+		if readDeploymentJSON(filepath.Join(private, "applied.json"), &receipt) == nil && receipt.Version == 1 && receipt.Environment == r.Name && receipt.Project == current && receipt.Stack == cli.spec.stackName(current, r.Name) && !receipt.AppliedAt.IsZero() {
+			r.Apply = "Applied"
+			r.Stack = receipt.Stack
+			r.Region = receipt.Region
+			addRecordedStatus(&r, local, private, reporting.Scope{Repository: cli.owner(), Project: d.PulumiProject, Environment: r.Name, Account: receipt.Account, Region: receipt.Region, Backend: receipt.Backend, Stack: receipt.Stack})
+		} else {
+			var target Settings
+			if readDeploymentJSON(filepath.Join(private, "settings.json"), &target) == nil && target.Version == 1 && target.Environment == r.Name {
+				r.Region = target.Region
+				r.Stack = cli.spec.stackName(current, r.Name)
+				addRecordedStatus(&r, local, private, reporting.Scope{Repository: cli.owner(), Project: d.PulumiProject, Environment: r.Name, Account: target.Account, Region: target.Region, Backend: target.Backend, Stack: r.Stack})
+			}
+		}
+		if showRemoved(&r, receipt.AppliedAt, false) {
+			rows = append(rows, r)
+			continue
+		}
+		var publication struct {
+			Revision int64
+			At       time.Time
+		}
+		if readDeploymentJSON(filepath.Join(private, "published-revision.json"), &publication) == nil && publication.Revision > 0 {
+			r.Publication = fmt.Sprintf("Published · revision %d", publication.Revision)
+			if r.Apply != "Applied" {
+				r.Publication = fmt.Sprintf("Last recorded publication · revision %d", publication.Revision)
+			}
+			r.DiscoveryChecked = publication.At.UTC().Format(time.RFC3339)
+		}
+		if directoryAt != "" && !checked {
+			r.Attention = true
+		}
+		if checked {
+			if rev, ok := published[r.Name]; ok {
+				r.Publication = fmt.Sprintf("Published · revision %d", rev)
+			} else {
+				r.Publication = "Unpublished"
+				r.Attention = r.Attention || r.Apply == "Applied"
+			}
+			r.Checked = directoryAt
+			r.DiscoveryChecked = directoryAt
+		}
+		probe := cli.spec.Discovery
+		if probe == nil {
+			probe = cli.spec.HealthCheck
+		}
+		if probe != nil && probe.ProbeMethod == http.MethodGet {
+			if raw, err := os.ReadFile(filepath.Join(private, "outputs.json")); err == nil {
+				if conf, err := probe.fromOutputs(raw); err == nil {
+					r.Probe = "GET " + probe.ProbePath + fmt.Sprintf(" · expected HTTP %d", probe.ProbeStatus)
+					r.EndpointURL = strings.TrimRight(conf.APIURL, "/") + probe.ProbePath
+					var observation healthObservation
+					if readDeploymentJSON(filepath.Join(private, "endpoint-check.json"), &observation) == nil && observation.URL == r.EndpointURL && observation.Method == probe.ProbeMethod && observation.Expected == probe.ProbeStatus && !observation.At.IsZero() {
+						r.EndpointChecked = observation.At.UTC().Format(time.RFC3339)
+						if observation.Passed {
+							r.Health = fmt.Sprintf("HTTP %d", probe.ProbeStatus)
+						} else {
+							r.Health = "Readiness failed"
+							if live == "" {
+								r.Attention = true
+							}
+						}
 					}
-					if live != "" && (discoveryTarget{URL: idx.URL, Region: idx.Region}).validate() == nil {
-						directory, err := reportDirectory(ctx, idx.URL)
+					if live != "" {
+						code, err := reportGet(ctx, r.EndpointURL, nil)
 						r.Checked = time.Now().UTC().Format(time.RFC3339)
-						directoryAt = r.Checked
 						r.EndpointChecked = r.Checked
-						r.DiscoveryChecked = r.Checked
 						if err != nil {
-							r.Health = "Unable to verify directory"
+							r.Health = "Unable to check"
 							r.Attention = true
 						} else {
-							checked = true
-							r.Health = "Directory valid"
-							r.Attention = r.Attempt != nil && r.Attempt.Outcome == "failed"
-							r.Publication = fmt.Sprintf("%d environments", len(directory.Environments))
-							if len(directory.Environments) == 1 {
-								r.Publication = "1 environment"
-							}
-							for _, env := range directory.Environments {
-								published[env.ID] = env.Revision
-							}
+							r.Health = fmt.Sprintf("HTTP %d", code)
+							r.Attention = r.Attention || code != probe.ProbeStatus
 						}
 					}
 				}
 			}
-			rows = append(rows, r)
 		}
-		envs, _ := os.ReadDir(filepath.Join(dir, "environments"))
-		for _, env := range envs {
-			if !env.IsDir() || !discovery.ValidEnvironment(env.Name()) {
-				continue
-			}
-			r := row
-			r.Name = env.Name()
-			private := filepath.Join(dir, "environments", r.Name)
-			var receipt deploymentReceipt
-			if readDeploymentJSON(filepath.Join(private, "applied.json"), &receipt) == nil && receipt.Version == 1 && receipt.Environment == r.Name && receipt.Project == d.Name && !receipt.AppliedAt.IsZero() {
-				r.Apply = "Applied"
-				r.Stack = receipt.Stack
-				r.Region = receipt.Region
-				addRecordedStatus(&r, dir, private, reporting.Scope{Repository: "github.com/" + d.Repository, Project: d.PulumiProject, Environment: r.Name, Account: receipt.Account, Region: receipt.Region, Backend: receipt.Backend, Stack: receipt.Stack})
-			} else {
-				var target Settings
-				if readDeploymentJSON(filepath.Join(private, "settings.json"), &target) == nil && target.Version == 1 && target.Environment == r.Name {
-					r.Region = target.Region
-					r.Stack = deploymentSlug(d.Name) + "-" + r.Name
-					addRecordedStatus(&r, dir, private, reporting.Scope{Repository: "github.com/" + d.Repository, Project: d.PulumiProject, Environment: r.Name, Account: target.Account, Region: target.Region, Backend: target.Backend, Stack: r.Stack})
-				}
-			}
-			if showRemoved(&r, receipt.AppliedAt, false) {
-				rows = append(rows, r)
-				continue
-			}
-			var publication struct {
-				Revision int64
-				At       time.Time
-			}
-			if readDeploymentJSON(filepath.Join(private, "published-revision.json"), &publication) == nil && publication.Revision > 0 {
-				r.Publication = fmt.Sprintf("Published · revision %d", publication.Revision)
-				if r.Apply != "Applied" {
-					r.Publication = fmt.Sprintf("Last recorded publication · revision %d", publication.Revision)
-				}
-				r.DiscoveryChecked = publication.At.UTC().Format(time.RFC3339)
-			}
-			if directoryAt != "" && !checked {
-				r.Attention = true
-			}
-			if checked {
-				if rev, ok := published[r.Name]; ok {
-					r.Publication = fmt.Sprintf("Published · revision %d", rev)
-				} else {
-					r.Publication = "Unpublished"
-					r.Attention = r.Attention || r.Apply == "Applied"
-				}
-				r.Checked = directoryAt
-				r.DiscoveryChecked = directoryAt
-			}
-			probe := cli.spec.Discovery
-			if probe == nil {
-				probe = cli.spec.HealthCheck
-			}
-			if probe != nil && d.Repository == strings.ToLower(cli.spec.Repository) && probe.ProbeMethod == http.MethodGet {
-				if raw, err := os.ReadFile(filepath.Join(private, "outputs.json")); err == nil {
-					if conf, err := probe.fromOutputs(raw); err == nil {
-						r.Probe = "GET " + probe.ProbePath + fmt.Sprintf(" · expected HTTP %d", probe.ProbeStatus)
-						r.EndpointURL = strings.TrimRight(conf.APIURL, "/") + probe.ProbePath
-						var observation healthObservation
-						if readDeploymentJSON(filepath.Join(private, "endpoint-check.json"), &observation) == nil && observation.URL == r.EndpointURL && observation.Method == probe.ProbeMethod && observation.Expected == probe.ProbeStatus && !observation.At.IsZero() {
-							r.EndpointChecked = observation.At.UTC().Format(time.RFC3339)
-							if observation.Passed {
-								r.Health = fmt.Sprintf("HTTP %d", probe.ProbeStatus)
-							} else {
-								r.Health = "Readiness failed"
-								if live == "" {
-									r.Attention = true
-								}
-							}
-						}
-						if live != "" {
-							code, err := reportGet(ctx, r.EndpointURL, nil)
-							r.Checked = time.Now().UTC().Format(time.RFC3339)
-							r.EndpointChecked = r.Checked
-							if err != nil {
-								r.Health = "Unable to check"
-								r.Attention = true
-							} else {
-								r.Health = fmt.Sprintf("HTTP %d", code)
-								r.Attention = r.Attention || code != probe.ProbeStatus
-							}
-						}
-					}
-				}
-			}
-			rows = append(rows, r)
-		}
+		rows = append(rows, r)
 	}
 	return rows, nil
 }

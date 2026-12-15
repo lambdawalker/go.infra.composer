@@ -235,6 +235,7 @@ func PendingVerification(err error) *VerificationError {
 }
 
 type view struct {
+	ReportDeployment    string                   `json:"reportDeployment,omitempty"`
 	PendingVerification string                   `json:"pendingVerification,omitempty"`
 	Readiness           *Readiness               `json:"readiness,omitempty"`
 	Deletion            *DeletionReport          `json:"deletion,omitempty"`
@@ -917,7 +918,8 @@ func (s *Session) returnToActions(revision uint64) bool {
 func (s *Session) resetForActions() {
 	s.history = nil
 	s.view = view{
-		Deletion: s.view.Deletion, Run: s.view.Run + 1, Revision: s.view.Revision + 1, Title: s.view.Title,
+		ReportDeployment: s.view.ReportDeployment,
+		Deletion:         s.view.Deletion, Run: s.view.Run + 1, Revision: s.view.Revision + 1, Title: s.view.Title,
 		Phase: "settings", PhaseTitle: "Getting ready", Status: "running",
 		SettingsFields: s.view.SettingsFields, ActionOptions: s.view.ActionOptions, ActionDefault: s.view.ActionDefault,
 		Folders:     s.view.Folders,

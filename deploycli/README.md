@@ -521,6 +521,13 @@ and `reports/` holds deployment reports. GitHub setup records stay with the
 environment. AWS credentials come from the saved AWS profile and the wizard
 still requires the operator's vault unlock password.
 
+**Global report** shows the active deployment’s shared index and environments.
+The name above the stacks identifies the deployment. **Needs attention**,
+automatic and manual status checks, and HTML downloads use that same scope.
+Other deployments stay separate even when they share a repository or both
+have an environment named `dev`. An unbound checkout shows no stacks until
+you select or create a deployment.
+
 The **Shared index** tab appears first, including on a new deployment. Its
 **Actions**, **Settings**, **Topology**, and process output belong to the index
 stack. Use **Preview and deploy shared index** or **Register existing shared

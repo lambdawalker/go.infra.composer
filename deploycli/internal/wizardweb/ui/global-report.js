@@ -1,7 +1,7 @@
 "use strict";
 (() => {
   const get = id => document.getElementById(id);
-  const panel = get("global-report"), scope = get("global-scope"), content = get("global-content");
+  const panel = get("global-report"), content = get("global-content");
   const attention = get("report-attention"), stacks = get("report-stacks"), divider = get("report-divider");
   const widthPreference = layoutPreferences("global-report","attention-width");
   let widthEdited = false;
@@ -96,15 +96,25 @@
   }
   window.closeGlobalReport = close;
   window.updateGlobalReport = view => {
+    const changed = view?.reportDeployment !== state?.reportDeployment;
     state = view;
     get("global-tab").hidden = !view;
-    if (!view) {
+    get("global-deployment").textContent = view?.reportDeployment || "None selected";
+    get("global-refresh").disabled = !view?.reportDeployment;
+    if (!view?.reportDeployment || changed) {
       clearInterval(refreshTimer);
       refreshTimer = null;
       generation++;
       loading = false;
-      close(); rows = []; attention.replaceChildren(); stacks.replaceChildren(); scope.replaceChildren();
-    } else if (refreshTimer === null) {
+      rows = [];
+      selected = "";
+      get("global-download").disabled = true;
+      get("global-time").textContent = "";
+      attention.replaceChildren();
+      stacks.replaceChildren();
+      if (!view) close();
+    }
+    if (view?.reportDeployment && refreshTimer === null) {
       refreshTimer = setInterval(() => load(true), 60_000);
       load(true);
     }
@@ -115,34 +125,28 @@
     return response.json();
   }
   async function load(live) {
-    if (loading || !state) return;
+    const deployment = state?.reportDeployment;
+    if (loading || !deployment) return;
     loading = true;
     const id = ++generation;
     get("global-time").textContent = live ? "Checking stack status…" : "Reading saved status…";
     try {
       const saved = await request("");
       if (id !== generation) return;
-      rows = saved;
-      const previous = scope.value;
-      scope.replaceChildren(new Option("All registered deployments", ""));
-      for (const name of new Set(rows.map(row => row.Deployment))) scope.add(new Option(name, name));
-      scope.value = previous;
+      rows = saved.filter(row => row.Deployment === deployment);
       render();
-      if (live) {
-        const names = [...new Set(visible().map(row => row.Deployment))];
-        for (const name of names) {
-          try {
-            const fresh = await request(name);
-            if (id !== generation) return;
-            rows = rows.filter(row => row.Deployment !== name).concat(fresh);
-          } catch {
-            if (id !== generation) return;
-            for (const row of rows.filter(row => row.Deployment === name)) {
-              row.Health = "Unable to refresh"; row.Attention = true;
-            }
+      if (live && rows.length) {
+        try {
+          const fresh = await request(deployment);
+          if (id !== generation) return;
+          rows = fresh.filter(row => row.Deployment === deployment);
+        } catch {
+          if (id !== generation) return;
+          for (const row of rows) {
+            row.Health = "Unable to refresh"; row.Attention = true;
           }
-          render();
         }
+        render();
       }
       get("global-time").textContent = (live ? "Last refreshed " : "Saved status loaded ") + new Date().toLocaleTimeString();
     } catch (err) { if (id === generation) get("global-time").textContent = err.message; }
@@ -153,16 +157,16 @@
     panel.hidden = false;
     document.body.classList.add("global-report-open");
     get("environment-tabs").dispatchEvent(new Event("report-visibility"));
-    if (live || !rows.length) load(live); else render();
+    if (state.reportDeployment && (live || !rows.length)) load(live); else render();
   }
   window.openGlobalReportAfterDeletion = () => {
     // An in-flight refresh may have read the registry before teardown finished.
     loading = false;
     open(true);
   };
-  function visible() {return rows.filter(row => !scope.value || scope.value === row.Deployment);}
   function render() {
-    const list = visible(), issues = list.filter(row => row.Attention);
+    const list = rows, issues = list.filter(row => row.Attention);
+    get("global-download").disabled = !list.length;
     attention.replaceChildren();
     stacks.replaceChildren();
     const heading = element("h2","Needs attention");
@@ -186,27 +190,22 @@
     stacksTitle.prepend(icon("layers"));
     stacksTitle.append(element("small",list.length + (list.length === 1 ? " stack" : " stacks")));
     stacks.append(stacksTitle);
-    if (!list.length) stacks.append(element("p","No registered stacks in this scope."));
-    const groups = new Map();
-    for (const r of list) {
-      const title = r.Repository + " / " + r.Deployment;
-      if (!groups.has(title)) groups.set(title,[]);
-      groups.get(title).push(r);
-    }
-    for (const title of [...groups.keys()].sort()) {
+    if (!list.length) {
+      stacks.append(element("p",state.reportDeployment ? "No stacks recorded for this deployment." : "Choose a deployment to see its stacks."));
+    } else {
       const section = element("details","");
       section.open = true;
       section.className = "stack-cards";
-      const {Repository, Deployment} = groups.get(title)[0];
+      const {Repository, Deployment} = list[0];
       const repo = Repository.split("/").pop();
       const name = Deployment.startsWith(repo + "-") ? Deployment.slice(repo.length + 1) : Deployment;
       const heading = element("h3",repo + " / " + name);
-      heading.title = title;
+      heading.title = Repository + " / " + Deployment;
       const groupLabel = element("summary","");
       groupLabel.append(icon("expand_more"),icon("folder_open"),heading);
       section.append(groupLabel);
       stacks.append(section);
-      for (const r of groups.get(title)) {
+      for (const r of list) {
         const card = element("article","");
         card.className = "stack-card";
         card.classList.toggle("report-selected", selected === key(r));
@@ -318,8 +317,8 @@
   get("global-tab").onclick = () => open(false);
   get("generate-global").onclick = () => { get("main-menu-toggle").click(); open(true); };
   get("global-refresh").onclick = () => load(true);
-  scope.onchange = render;
   get("global-download").onclick = () => {
+    if (!state?.reportDeployment || !rows.length) return;
     const copy = content.cloneNode(true);
     copy.querySelector(".attention-stripe").remove();
     copy.querySelector("#report-attention").hidden = false;
@@ -327,7 +326,7 @@
     copy.querySelectorAll(".report-details").forEach(actions => actions.remove());
     for (const b of copy.querySelectorAll("button")) b.replaceWith(document.createTextNode(b.textContent === "Open stack" ? "" : b.textContent));
     const doc = document.implementation.createHTMLDocument("Global report");
-    doc.body.append(element("h1","Global report"),element("p",(scope.value || "All registered deployments") + " · " + new Date().toLocaleString()),copy);
+    doc.body.append(element("h1","Global report"),element("p",state.reportDeployment + " · " + new Date().toLocaleString()),copy);
     const style = element("style","body{font:16px system-ui;margin:2rem}#global-content{display:grid;grid-template-columns:minmax(12rem,1fr) minmax(0,3fr);gap:1rem}.report-attention,.report-stacks{min-width:0}.report-attention h2 small{margin-left:1em;font-size:.7em}@media(max-width:850px){#global-content{grid-template-columns:1fr}}.stack-card{border:1px solid #aaa;border-radius:6px;padding:1rem;margin:.7rem 0;break-inside:avoid}.stack-summary{display:grid;grid-template-columns:repeat(4,1fr);gap:1rem;overflow-wrap:anywhere}.stack-summary small{display:block;color:#555}.stack-identity,.stack-history,.stacks-title{display:flex;align-items:center;gap:1rem;flex-wrap:wrap}.stack-identity h4{margin:0}.stack-history{margin-top:1rem}.stacks-title small{margin-left:auto;font-size:.8rem}@media(max-width:700px){.stack-summary{grid-template-columns:1fr 1fr}}");
     doc.head.append(style);
     const url = URL.createObjectURL(new Blob(["<!doctype html>",doc.documentElement.outerHTML],{type:"text/html"}));
