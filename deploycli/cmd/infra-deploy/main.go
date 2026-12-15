@@ -303,6 +303,10 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 	backend := fs.String("backend", "", "s3://bucket/dedicated-prefix")
 	indexBackend := fs.String("index-backend", "", "S3 state URL for the shared discovery index")
 	ci := fs.Bool("non-interactive", false, "complete explicit inputs required")
+	var ports portOptions
+	fs.IntVar(&ports.temporary, "wizard-port", 0, "one-time browser port (requires --server)")
+	fs.IntVar(&ports.reserve, "reserve-port", 0, "save and use this repository's browser port (requires --server)")
+	fs.BoolVar(&ports.release, "release-port", false, "release this repository's unused browser port and exit")
 	server := fs.Bool("server", false, "open the interactive wizard in a local web browser")
 	terminal := fs.Bool("terminal", false, "use the terminal wizard without asking which interface to open")
 	noOpen := fs.Bool("no-open", false, "print the browser URL without opening it (requires --server)")
@@ -321,6 +325,11 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 		memory = fs.Int("memory", cli.spec.Memory, "Lambda memory MB")
 	}
 	inputs := cli.spec.inputFlags(fs)
+	// Keep existing feature inputs named Port backward compatible.
+	portAlias := fs.Lookup("port") == nil
+	if portAlias {
+		fs.IntVar(&ports.temporary, "port", 0, "alias for --wizard-port")
+	}
 	githubRole := fs.String("github-role", "", "compatible OIDC role ARN; omitted derives a project/environment role")
 	githubPolicy := fs.String("github-policy", "", "reviewed least-privilege IAM policy JSON, required to create a role")
 	githubSecretVersion := fs.String("github-secret-version", "", "nonsecret rotation identifier; change to redeliver secrets")
@@ -336,6 +345,22 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 	}
 	if fs.NArg() != 0 {
 		return errors.New("unexpected positional argument")
+	}
+	if ports.release {
+		if fs.NFlag() != 1 || *ci {
+			return errors.New("use --release-port alone in an interactive checkout")
+		}
+		_, err := wizardListener(ctx, cli.spec.Repository, ports)
+		return err
+	}
+	var portFlags int
+	fs.Visit(func(f *flag.Flag) {
+		if (portAlias && f.Name == "port") || f.Name == "wizard-port" || f.Name == "reserve-port" {
+			portFlags++
+		}
+	})
+	if portFlags > 0 && (!*server || portFlags != 1 || !validPort(max(ports.temporary, ports.reserve))) {
+		return errors.New("use --server with either --wizard-port or --reserve-port and a port from 1024 to 65535")
 	}
 	if *server && *terminal {
 		return errors.New("--server and --terminal cannot be combined")
@@ -401,7 +426,24 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 			}
 			return registration.remove, nil
 		}
-		return wizardweb.Serve(ctx, cli.spec.Title, cli.spec.Repository, !*noOpen, register, func(ctx context.Context, session *wizardweb.Session, showActions bool) error {
+		var reopen string
+		if len(args) == 0 || (len(args) == 1 && (args[0] == "--server" || args[0] == "-server")) {
+			var release func()
+			reopen, release, err = claimWizard(root, cli.spec.Repository)
+			if err != nil {
+				return err
+			}
+			if reopen == "" {
+				fmt.Println("Asked the running wizard in this checkout to reopen its browser.")
+				return nil
+			}
+			defer release()
+		}
+		listener, err := wizardListener(ctx, cli.spec.Repository, ports)
+		if err != nil {
+			return err
+		}
+		return wizardweb.Serve(ctx, listener, cli.spec.Title, cli.spec.Repository, !*noOpen, reopen, register, func(ctx context.Context, session *wizardweb.Session, showActions bool) error {
 			if !showActions {
 				session.SetReportReader(func(ctx context.Context, live string) ([]wizardweb.StackStatus, error) {
 					return cli.globalReport(ctx, root, *project, live)

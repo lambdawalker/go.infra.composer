@@ -29,11 +29,8 @@ var assets embed.FS
 
 var indexPage = template.Must(template.Must(template.ParseFS(assets, "ui/index.html")).ParseFS(reportui.UI, "topology.html"))
 
-func Serve(ctx context.Context, title, repository string, open bool, register func(int, string) (func() error, error), run func(context.Context, *Session, bool) error) (result error) {
-	listener, err := net.Listen("tcp4", "127.0.0.1:0")
-	if err != nil {
-		return err
-	}
+// Serve takes ownership of the already-bound loopback listener.
+func Serve(ctx context.Context, listener net.Listener, title, repository string, open bool, reopen string, register func(int, string) (func() error, error), run func(context.Context, *Session, bool) error) (result error) {
 	defer listener.Close()
 	instanceID := rand.Text()
 	unregister, err := register(listener.Addr().(*net.TCPAddr).Port, instanceID)
@@ -64,6 +61,9 @@ func Serve(ctx context.Context, title, repository string, open bool, register fu
 	fmt.Fprintf(os.Stdout, "Deployment wizard: %s\nPress Ctrl+C to close the wizard.\n", url)
 	if open {
 		go openBrowser(lifetime, url)
+		if reopen != "" {
+			go watchReopen(lifetime, reopen, func() { go openBrowser(lifetime, url) })
+		}
 	}
 	finished := make(chan error, 1)
 	go func() { finished <- runSession(lifetime, session, run) }()
@@ -85,6 +85,21 @@ func Serve(ctx context.Context, title, repository string, open bool, register fu
 		runErr = nil
 	}
 	return errors.Join(err, runErr)
+}
+
+func watchReopen(ctx context.Context, path string, open func()) {
+	tick := time.NewTicker(500 * time.Millisecond)
+	defer tick.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+			if os.Remove(path) == nil {
+				open()
+			}
+		}
+	}
 }
 
 func runSession(ctx context.Context, session *Session, run func(context.Context, *Session, bool) error) error {
