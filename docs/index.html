@@ -89,7 +89,7 @@
     </nav>
     <main id="main" tabindex="-1">
       <section id="start">
-        <p class="release">v0.1.0 release candidate · 96d18fe01e17</p>
+        <p class="release">Core v0.1.0 release candidate · 96d18fe01e17</p>
         <h1>Infra Composer guide</h1>
         <p class="lead">Compose backend features in Go, inspect the resource plan, and deploy a named environment with Pulumi.</p>
         <div class="paths">
@@ -112,21 +112,21 @@ go run ./cmd/infra-compose --scenario integrated --environment qa --plan-only --
       <section id="deploy">
         <h2>Deploy the test feature</h2>
         <p>Use Go 1.27.3 or later, AWS CLI v2, Pulumi CLI v3, an AWS SSO profile and a public DNS zone you can manage. For this walkthrough, choose a new disposable deployment name.</p>
-        <pre><code>git clone https://github.com/lambdawalker/go.apexfission.aws.test-feature.git
-cd go.apexfission.aws.test-feature
-git checkout b0bbac921eb0</code></pre>
+        <p>Use the test feature’s <code>main</code> branch. Both launchers use the wizard version in <a href="https://github.com/lambdawalker/go.apexfission.aws.test-feature/blob/main/tools/deploy/go.mod">tools/deploy/go.mod</a>.</p>
+        <pre><code>git clone --branch main https://github.com/lambdawalker/go.apexfission.aws.test-feature.git
+cd go.apexfission.aws.test-feature</code></pre>
         <div class="commands">
           <div><strong>Windows PowerShell</strong><pre><code>.\deploy.bat --server</code></pre></div>
           <div><strong>macOS or Linux</strong><pre><code>./deploy.sh --server</code></pre></div>
         </div>
-        <p>The wizard reuses a loopback port per repository. Composer keeps offline reservations in <code>~/.infra-composer/.ports/index.yaml</code>. If another process occupies the port, the wizard uses a temporary one for that session. Use <code>--server --reserve-port 18510</code> to change the saved port.</p>
+        <p>The wizard saves one loopback port per repository in <code>~/.infra-composer/.ports/index.yaml</code>. If the port is busy, the wizard uses a temporary port for that session and retries the saved port next time. To change the reservation, run the launcher with <code>--server --reserve-port 18510</code>.</p>
         <ol>
           <li><strong>Set up the target.</strong> Choose the deployment name and create or unlock its local vault. Select Cloudflare or Route 53 and enter a base domain within your public zone. The vault password unlocks local credentials. The Pulumi passphrase belongs to the stack.</li>
           <li><strong>Deploy the shared index.</strong> Choose <b>Shared index → Actions → Preview and deploy shared index</b>. Review the AWS account, region, state backend and saved plan. Routine plan approval counts down from 15 seconds. A plan that deletes or replaces index resources asks you to type the stack name.</li>
           <li><strong>Wait for discovery.</strong> The index must serve a valid environment directory before environment deployment becomes available. On a new deployment the directory can be empty.</li>
           <li><strong>Deploy the app.</strong> Open <b>New Environment</b>, create <code>dev</code>, then choose <b>Preview and deploy</b>. After apply, the wizard checks the app and publishes the environment URL when readiness succeeds.</li>
         </ol>
-        <p class="reference"><a href="https://github.com/lambdawalker/go.apexfission.aws.test-feature/blob/b0bbac921eb0ba4bb8f7a399462661043177089e/README.md">Test feature setup</a> · <a href="https://github.com/lambdawalker/go.infra.composer/blob/96d18fe01e175284ab060ed145916128b608ba91/deploycli/README.md#run-the-browser-wizard">Wizard reference</a></p>
+        <p class="reference"><a href="https://github.com/lambdawalker/go.apexfission.aws.test-feature/blob/main/README.md">Test feature setup</a> · <a href="https://github.com/lambdawalker/go.infra.composer/blob/main/deploycli/README.md#browser-ports">Browser port options</a></p>
       </section>
       <section id="verify">
         <h2>Read the results</h2>
@@ -169,7 +169,7 @@ git checkout b0bbac921eb0</code></pre>
           <li><a href="https://github.com/lambdawalker/go.infra.composer/tree/96d18fe01e175284ab060ed145916128b608ba91/adapters/pulumi">Pulumi adapter</a> — register native resources and apply ownership metadata.</li>
           <li><a href="https://github.com/lambdawalker/go.infra.composer/tree/96d18fe01e175284ab060ed145916128b608ba91/adapters/awsdiscovery">AWS discovery adapter</a> — read and publish environment directory entries.</li>
           <li><a href="https://github.com/lambdawalker/go.infra.composer/tree/96d18fe01e175284ab060ed145916128b608ba91/standardindex">Standard shared index</a> — the directory program and its Lambda handlers.</li>
-          <li><a href="https://github.com/lambdawalker/go.infra.composer/tree/96d18fe01e175284ab060ed145916128b608ba91/deploycli">Deployment CLI</a> — manifests, launchers, browser wizard and stack operations.</li>
+          <li><a href="https://github.com/lambdawalker/go.infra.composer/tree/main/deploycli">Deployment CLI</a> — manifests, launchers, browser wizard and stack operations.</li>
         </ul>
         <p class="reference"><a href="https://github.com/lambdawalker/go.infra.composer/blob/main/docs/releases/v0.1.0.md">Draft release notes</a> · <a href="https://github.com/lambdawalker/go.infra.composer/blob/main/docs/validation.md">Validation record</a> · <a href="https://github.com/lambdawalker/design.infra.composer">Design documentation</a></p>
       </section>
