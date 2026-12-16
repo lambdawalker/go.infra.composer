@@ -301,15 +301,19 @@ Continue. If a check fails, the wizard reopens the form with your entries and
 highlights the affected field. It saves settings once the target passes these checks.
 
 A field's `Compose.Function` selects a built-in or project function.
-`Compose.Parameters` binds the function's named arguments. Each argument
-can come from `userInput` (at most one per field), a resolved `field` by
-exact name, the selected `environment`, the shared `deploymentDomain`, or a
-`literal` string. Both `environment` and `deploymentDomain` accept text or
-domain parameters. With `DeploymentDomain` enabled, use
-`{"Source":"deploymentDomain"}` to read the saved base domain in browser
-previews, terminal runs and CI without adding another editable field. `DefaultInput` belongs to the prompt and
-supplies raw input when the user accepts the displayed composed default.
-Omit it to require input on the first run.
+`Compose.Parameters` binds the function's named arguments. Use `userInput`
+at most once per field, a resolved `field` by exact name, a `literal` string,
+or a value from the selected deployment. The following sources work with
+`text` and `domain` parameters in browser previews, terminal runs and CI.
+
+| Source | Value | Required manifest option |
+| --- | --- | --- |
+| `{"Source":"environment"}` | Selected environment name | None |
+| `{"Source":"deploymentDomain"}` | Saved base domain for every environment | `DeploymentDomain` |
+| `{"Source":"environmentDomain"}` | Base domain for the [primary environment](#primary-environment-and-short-hostnames), otherwise `<environment>.<domain>` | `EnvironmentHostnames` |
+
+`DefaultInput` supplies the raw input when the user accepts the displayed
+composed default. Omit it to require input on the first run.
 
 This fragment uses the built-in `emailOnDomain` for the SES sender and
 declares a project function for deriving a hostname. Put these entries
@@ -579,12 +583,13 @@ state location for recovery and redeployment.
 
 ### Deployment domain and shared credentials
 
-Named-deployment manifests with a `DiscoveryStack` can opt in to
+Named deployments with a standard or custom shared index can opt in to
 `"DeploymentDomain": true`. After creating or unlocking the local vault, the
 first interactive run opens a domain dialog before deployment actions. Select
-Cloudflare or AWS Route 53 and a base domain within a public DNS zone you control. Cloudflare requires a token with Zone Read and DNS Edit access;
-Route 53 uses each stack's AWS profile. An optional zone ID selects the containing
-public DNS zone; otherwise the consumer finds the closest matching public zone.
+Cloudflare or AWS Route 53 and a base domain within a public DNS zone you control.
+Cloudflare requires a token with Zone Read and DNS Edit access. Route 53 uses
+each stack's AWS profile. An optional zone ID selects the containing public DNS
+zone. Otherwise the consumer finds the closest matching public zone.
 The zone must be accessible to every stack's selected credentials.
 
 The wizard saves nonsecret domain settings in
@@ -606,21 +611,23 @@ Consumer Pulumi programs must implement these reserved configuration keys:
 | `deploymentDNSProvider` | `cloudflare` or `route53` |
 | `deploymentDomain` | Base domain or subdomain for stack hostnames |
 | `deploymentDNSZoneID` | Optional containing public zone ID; blank requests closest matching zone lookup |
-| `deploymentHostname` | `index-<deployment-slug>.<domain>` for shared; `env-<environment>-<deployment-slug>.<domain>` for environments |
-| `deploymentPrimaryHostname` | With `EnvironmentHostnames` enabled, the base domain for the selected primary environment and an empty value for all other environments. Omitted for the index. |
+| `deploymentHostname` | The index always uses `index-<deployment-slug>.<domain>`. Environments use `env-<environment>-<deployment-slug>.<domain>` by default and `<environment>.<domain>` with `EnvironmentHostnames` enabled. |
+| `deploymentPrimaryHostname` | The base domain for the primary and an empty string for every other environment. Omitted for the index and when `EnvironmentHostnames` is disabled. |
 
 ### Primary environment and short hostnames
 
 Set `"EnvironmentHostnames": true` alongside `"DeploymentDomain": true` in
 `deploy.json` only when the environment Pulumi program handles both hostnames.
 Use a unique base domain per named deployment. The environment hostname
-becomes `<environment>.<domain>` and the index keeps its slug. Review any
-DNS and certificate replacements when migrating existing stacks.
+becomes `<environment>.<domain>` and the index keeps its slug. In this
+mode, environment names cannot end in a hyphen. Review DNS and certificate
+replacements when migrating existing stacks.
 
-Open **Configure domain and credentials** and choose **Primary environment**.
-The default is **None**. The wizard saves one optional `PrimaryEnvironment`
-in the shared domain record after you confirm the change. Choosing a primary
-does not authorize production. Projects must separately allow production.
+Open **Actions → Configure domain and credentials** and choose **Primary
+environment**. The default is **None**. To change or clear the selection,
+type the deployment name. The wizard saves one optional `PrimaryEnvironment`
+in the shared domain record. Projects must enable `AllowProduction` separately
+to select `prod` or `production`.
 
 For a primary `prod`, map both `prod.<domain>` and `<domain>` to the same
 service with TLS and DNS for each. Keep the prefixed hostname for discovery.
@@ -628,15 +635,19 @@ For composed fields use `{"Source":"environmentDomain"}` to obtain the bare
 domain for the primary and the prefixed hostname otherwise. The existing
 `deploymentDomain` source always returns the configured base domain.
 
-When transferring the base hostname, redeploy the previous primary to release
-it before deploying the new primary. Update CI copies of the domain record
-for every affected environment before running automation.
+After saving the change, update CI copies of the domain record for every
+affected environment. Redeploy the previous primary first. Its Pulumi program
+must release the base hostname when `deploymentPrimaryHostname` is empty.
+Then deploy the new primary, if any, and verify both HTTPS endpoints.
 
-Without this option, the slug includes a hash of the full deployment name, isolating multiple named
-deployments of the same repository. Tokens are supplied through process environment
-variables, never these Pulumi config keys. Existing consumers without this opt-in
-retain their project-specific DNS configuration. CI uses the saved nonsecret domain
-record and the usual provider secrets; it never opens an interactive domain dialog.
+[Preview the hostnames and sender addresses](https://lambdawalker.github.io/go.infra.composer/#domains)
+or see the [deployment design](https://github.com/lambdawalker/design.infra.composer/blob/main/docs/architecture.md#primary-environment-and-short-hostnames).
+
+Without `EnvironmentHostnames`, the slug in each hostname includes a hash of
+the full deployment name, isolating multiple deployments of the same repository.
+Projects without `DeploymentDomain` retain their own DNS configuration. CI
+reads the saved nonsecret domain record without an interactive dialog. Provider
+tokens go through process environment variables and stay out of Pulumi config.
 
 ### Ownership on AWS resources
 

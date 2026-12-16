@@ -55,6 +55,18 @@
     dl div { padding: .75rem 0; border-top: 1px solid var(--line); }
     dt { font-weight: 700; }
     dd { color: var(--muted); margin: .2rem 0 0; }
+    .domain-preview { min-width: 0; margin: 1rem 0; padding: .25rem 1rem; background: var(--surface); border: 1px solid var(--line); border-radius: .45rem; }
+    .domain-preview legend { padding: 0 .4rem; font-weight: 700; }
+    .domain-preview input { margin: 0; accent-color: var(--accent); }
+    .domain-preview label { display: inline-block; padding: .4rem .85rem .4rem .25rem; cursor: pointer; }
+    .domain-preview input:checked + label { color: var(--accent); }
+    .domain-preview dl { margin: .4rem 0 0; }
+    .domain-preview dl div { display: grid; grid-template-columns: 7rem minmax(0, 1fr); gap: .25rem 1rem; }
+    .domain-preview dd { margin: 0; }
+    .domain-preview .alias { display: none; color: var(--accent); font-size: .9rem; }
+    #primary-none:checked ~ dl .unassigned { display: block; color: var(--muted); }
+    #primary-dev:checked ~ dl .to-dev, #primary-prod:checked ~ dl .to-prod { display: block; }
+    #primary-dev:checked ~ dl .dev .prefix, #primary-prod:checked ~ dl .prod .prefix { display: none; }
     .reference { font-size: .92rem; margin-top: 1rem; }
     footer { color: var(--muted); padding-block: 1.25rem; font-size: .9rem; }
     @media (max-width: 48rem) {
@@ -63,7 +75,10 @@
       nav h2 { margin-bottom: .35rem; }
       nav a { display: inline-block; margin-right: .9rem; font-size: .94rem; }
     }
-    @media (max-width: 35rem) { .paths, .commands { grid-template-columns: 1fr; } }
+    @media (max-width: 35rem) {
+      .paths, .commands, .domain-preview dl div { grid-template-columns: 1fr; }
+      .domain-preview dd + dt { margin-top: .45rem; }
+    }
     @media print {
       :root { color-scheme: light; --page: white; --surface: white; --text: black; --muted: #333; --line: #aaa; --link: #163b65; --accent: #6b3410; }
       .layout { display: block; } nav, .paths, .skip { display: none; } section { padding-block: .8rem; }
@@ -85,6 +100,7 @@
       <a href="#verify">Read the results</a>
       <a href="#ownership">Check AWS ownership</a>
       <a href="#teardown">Tear down and redeploy</a>
+      <a href="#domains">Primary environment</a>
       <a href="#modules">Module reference</a>
     </nav>
     <main id="main" tabindex="-1">
@@ -126,7 +142,7 @@ cd go.apexfission.aws.test-feature</code></pre>
           <li><strong>Wait for discovery.</strong> The index must serve a valid environment directory before environment deployment becomes available. On a new deployment the directory can be empty.</li>
           <li><strong>Deploy the app.</strong> Open <b>New Environment</b>, create <code>dev</code>, then choose <b>Preview and deploy</b>. After apply, the wizard checks the app and publishes the environment URL when readiness succeeds.</li>
         </ol>
-        <p class="reference"><a href="https://github.com/lambdawalker/go.apexfission.aws.test-feature/blob/main/README.md">Test feature setup</a> · <a href="https://github.com/lambdawalker/go.infra.composer/blob/main/deploycli/README.md#browser-ports">Browser port options</a></p>
+        <p class="reference"><a href="https://github.com/lambdawalker/go.apexfission.aws.test-feature/blob/main/README.md">Test feature setup</a> · <a href="https://github.com/lambdawalker/go.infra.composer/blob/main/deploycli/README.md#browser-ports">Browser port options</a> · <a href="#domains">Compare hostname options</a></p>
       </section>
       <section id="verify">
         <h2>Read the results</h2>
@@ -161,6 +177,45 @@ cd go.apexfission.aws.test-feature</code></pre>
           <li>Inspect the result in the Global report. The wizard retains the S3 state backend for redeployment. Reopen the same deployment, deploy its shared index first, then redeploy <code>dev</code> and recheck the directory and health endpoint.</li>
         </ol>
         <p>To remove just the app stack, use <b>Remove this environment</b> in its Actions tab.</p>
+      </section>
+      <section id="domains">
+        <h2>Choose a primary environment</h2>
+        <p>With short hostnames enabled, each environment keeps its own address for discovery. One environment can also serve the base domain. For example, if <code>prod</code> is primary, both <code>prod.&lt;domain&gt;</code> and <code>&lt;domain&gt;</code> reach the same API.</p>
+        <p>Switch the primary below to preview the routing and sender addresses. This example uses the mailbox name <code>verify</code> and assumes the project allows production.</p>
+        <fieldset class="domain-preview">
+          <legend>Primary environment</legend>
+          <input type="radio" name="primary" id="primary-none" checked><label for="primary-none">None</label>
+          <input type="radio" name="primary" id="primary-dev"><label for="primary-dev">dev</label>
+          <input type="radio" name="primary" id="primary-prod"><label for="primary-prod">prod</label>
+          <dl aria-live="polite" aria-atomic="true">
+            <div>
+              <dt>Base domain</dt>
+              <dd><code>demo.email-verification.apexfission.com</code>
+                <span class="alias unassigned">Unassigned</span>
+                <span class="alias to-dev">Routes to the dev API</span>
+                <span class="alias to-prod">Routes to the prod API</span>
+              </dd>
+            </div>
+            <div class="dev">
+              <dt>dev API</dt><dd><code>dev.demo.email-verification.apexfission.com</code></dd>
+              <dt>dev sender</dt><dd><code>verify@<span class="prefix">dev.</span>demo.email-verification.apexfission.com</code></dd>
+            </div>
+            <div class="prod">
+              <dt>prod API</dt><dd><code>prod.demo.email-verification.apexfission.com</code></dd>
+              <dt>prod sender</dt><dd><code>verify@<span class="prefix">prod.</span>demo.email-verification.apexfission.com</code></dd>
+            </div>
+          </dl>
+        </fieldset>
+        <p>The <a href="https://github.com/lambdawalker/go.apexfission.aws.email-verification/blob/6ae170a9295fc2dfa0ebd111e18e2946a00c0cd1/docs/design/deployment-wizard.md#android-demo-endpoint">email verification test host</a> uses this sender rule for non-production environments. Its template uses <code>environmentDomain</code> for a mailbox name and keeps a full address as entered. Use <code>deploymentDomain</code> when a field should always use the base domain.</p>
+        <h3>Enable short hostnames</h3>
+        <p>The greeting app uses the default naming scheme. To opt in to short hostnames, give each named deployment a unique base domain and configure your Pulumi program to handle DNS and TLS for both names on the same service.</p>
+        <p>In <code>deploy.json</code>, set <code>DeploymentDomain</code> and <code>EnvironmentHostnames</code> to <code>true</code>. The shared index keeps its deployment-specific hostname. The separate <code>AllowProduction</code> option controls whether the wizard offers <code>prod</code>.</p>
+        <ol>
+          <li>Open <b>Actions → Configure domain and credentials</b>. Choose <b>Primary environment</b> or leave it at <b>None</b>. Type the deployment name to confirm a change. Saving updates the shared settings. DNS changes on deployment.</li>
+          <li>Refresh the domain record in each affected CI environment. Check the plan for DNS and certificate replacements, especially when migrating from older hostnames.</li>
+          <li>When switching or clearing the primary, redeploy the former primary first to release the base domain. Then deploy the new primary, if any. Check both HTTPS names and confirm discovery still lists the prefixed URL.</li>
+        </ol>
+        <p class="reference"><a href="https://github.com/lambdawalker/go.infra.composer/blob/main/deploycli/README.md#primary-environment-and-short-hostnames">Wizard configuration</a> · <a href="https://github.com/lambdawalker/design.infra.composer/blob/main/docs/architecture.md#primary-environment-and-short-hostnames">Hostname contract</a></p>
       </section>
       <section id="modules">
         <h2>Module reference</h2>
