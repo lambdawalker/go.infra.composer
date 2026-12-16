@@ -157,7 +157,7 @@ func (s *Session) handler(host, key string) http.Handler {
 		Repository string
 	}{Title: "Deployment wizard"}
 	if _, name, ok := strings.Cut(s.repository, "/"); ok {
-		page.Title = "Deploy: " + name
+		page.Title = name
 		page.Repository = s.repository
 	}
 	var index bytes.Buffer

@@ -238,7 +238,7 @@ func TestLoopbackWizardProtectsStateAndReplies(t *testing.T) {
 		t.Fatal("topology tab missing from local UI")
 	}
 	for _, markup := range []string{
-		`<title>Deploy: go.apexfission.aws.email-verification</title>`,
+		`<title>go.apexfission.aws.email-verification</title>`,
 		`href="https://github.com/lambdawalker/go.apexfission.aws.email-verification"`,
 		`>/lambdawalker/go.apexfission.aws.email-verification</a>`,
 		`<link rel="icon" type="image/svg+xml" href="/favicon.svg">`,
