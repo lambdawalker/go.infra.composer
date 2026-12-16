@@ -763,12 +763,11 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 	if e = privateDirectory(private); e != nil {
 		return e
 	}
-	lock, e := os.OpenFile(filepath.Join(private, "operation.lock"), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+	unlockEnvironment, e := operationLock(filepath.Join(private, "operation.lock"))
 	if e != nil {
-		return errors.New("operation lock exists; verify no active process before manually removing it")
+		return e
 	}
-	lock.Close()
-	defer os.Remove(lock.Name())
+	defer unlockEnvironment()
 	if cli.spec.Memory != 0 && *action != wizardweb.DriftAction {
 		var deploymentFlags struct{ Version, Memory int }
 		memoryExplicit := false

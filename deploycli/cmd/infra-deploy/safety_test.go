@@ -119,6 +119,43 @@ func TestConcurrentWriters(t *testing.T) {
 	}
 	release()
 }
+
+func TestWizardReportsBlockedEnvironmentLock(t *testing.T) {
+	cli := fixture(t, "email")
+	cli.spec.DeploymentRegistry = true
+	home, root := t.TempDir(), t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	t.Setenv("AWS_PROFILE", "")
+	t.Setenv("AWS_DEFAULT_PROFILE", "")
+	t.Chdir(root)
+	if err := os.WriteFile(filepath.Join(root, "go.mod"), []byte("module example.test/fixture\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	const project = "example-sparrow"
+	_, _, central, err := cli.projectPaths(t.Context(), root, project, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	private := filepath.Join(central, "environments", "dev")
+	if err := os.MkdirAll(private, 0700); err != nil {
+		t.Fatal(err)
+	}
+	lock := filepath.Join(private, "operation.lock")
+	// Older CLI versions left an empty marker. It must remain exclusive.
+	if err := os.WriteFile(lock, nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	err = cli.runWizard(t.Context(), []string{"--non-interactive", "--action", "status", "--project", project,
+		"--environment", "dev", "--export-settings", filepath.Join(root, "settings.json")}, false)
+	if !errors.Is(err, os.ErrExist) || !strings.Contains(err.Error(), lock) {
+		t.Fatalf("expected the blocked environment lock path %s, got %v", lock, err)
+	}
+	if _, err := os.Stat(lock); err != nil {
+		t.Fatalf("existing environment lock was modified: %v", err)
+	}
+}
+
 func TestExpiredSSOAndCI(t *testing.T) {
 	for _, ci := range []bool{true, false} {
 		reads, logins := 0, 0
