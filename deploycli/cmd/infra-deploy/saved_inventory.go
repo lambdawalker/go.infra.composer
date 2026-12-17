@@ -241,9 +241,9 @@ func (cli deployCLI) startupSettingsFields(root, requestedProject, requestedEnv 
 	}
 	form.pulumiProject, form.stack = cli.spec.PulumiProject, cli.spec.stackName(form.project, environment)
 	form.private = filepath.Join(cli.browserDataPath(root, form.project), "environments", environment)
-	if cli.spec.DeploymentDomain {
+	if cli.spec.DeploymentRegistry {
 		domain, _ := readDeploymentDomain(cli.browserDataPath(root, form.project))
-		form.domainFields = domain.fields(form.project, environment, cli.spec.EnvironmentHostnames)
+		form.domainFields = cli.domainFields(root, form.project, environment, true)
 		form.inputs.bindDomain(domain)
 	}
 	fields := form.fields()

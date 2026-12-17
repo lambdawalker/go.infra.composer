@@ -583,9 +583,11 @@ state location for recovery and redeployment.
 
 ### Deployment domain and shared credentials
 
-Named deployments with a standard or custom shared index can opt in to
-`"DeploymentDomain": true`. After creating or unlocking the local vault, the
-first interactive run opens a domain dialog before deployment actions. Select
+Named deployments have a **Domain** section in the Settings of the shared
+index and every environment. Open **Edit domain settings** there or choose
+**Configure domain and credentials** in Actions. **Enable custom domain**
+applies to the entire named deployment and starts off for optional domains.
+Select
 Cloudflare or AWS Route 53 and a base domain within a public DNS zone you control.
 Cloudflare requires a token with Zone Read and DNS Edit access. Route 53 uses
 each stack's AWS profile. An optional zone ID selects the containing public DNS
@@ -600,9 +602,12 @@ in their own encrypted vaults. Blank token fields keep saved credentials.
 Actions. Changes take effect when each stack is next deployed; updating a setting
 does not itself change DNS or infrastructure.
 
-Both Settings pages group Deployment, AWS SSO, Pulumi, Domain, and Credentials
-and vault separately. The domain panel shows the base domain and the stack's
-hostname. Saved credentials have a green ribbon without revealing their values.
+The domain panel shows the base domain and the selected stack's hostname.
+Turn off **Enable custom domain** to clear Composer's domain configuration on
+the next preview and apply for each stack. The wizard keeps the saved domain
+and credentials for re-enabling or removing existing DNS records. Manifests
+with `"DeploymentDomain": true` require a domain for their deployment inputs
+and open the domain form on first setup.
 
 Consumer Pulumi programs must implement these reserved configuration keys:
 
@@ -645,8 +650,9 @@ or see the [deployment design](https://github.com/lambdawalker/design.infra.comp
 
 Without `EnvironmentHostnames`, the slug in each hostname includes a hash of
 the full deployment name, isolating multiple deployments of the same repository.
-Projects without `DeploymentDomain` retain their own DNS configuration. CI
-reads the saved nonsecret domain record without an interactive dialog. Provider
+Environment programs can consume the reserved configuration keys to provision
+their hostname. The built-in index provisions its custom domain from those keys.
+CI reads the saved nonsecret domain record without an interactive dialog. Provider
 tokens go through process environment variables and stay out of Pulumi config.
 
 ### Ownership on AWS resources

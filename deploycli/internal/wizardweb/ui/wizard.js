@@ -668,6 +668,7 @@ function renderSettings(container, prompt) {
   const groups = new Map();
   const previews = new Map();
   const feedback = new Map();
+  const controls = new Map();
   const conditions = [];
   prompt.fields.forEach((field, index) => {
     if (!groups.has(field.group)) {
@@ -687,6 +688,13 @@ function renderSettings(container, prompt) {
       for (const option of field.options || []) {
         control.append(new Option(option.label, option.value, false, option.value === field.value));
       }
+    } else if (field.kind === "checkbox") {
+      control = node("input");
+      control.type = "checkbox";
+      control.value = "true";
+      control.checked = field.value === "true";
+      control.disabled = Boolean(field.readOnly);
+      row.classList.add("settings-checkbox");
     } else {
       control = node("input");
       const password = field.kind === "password";
@@ -700,6 +708,7 @@ function renderSettings(container, prompt) {
       if (field.kind === "number") control.inputMode = "numeric";
     }
     control.id = id;
+    controls.set(field.name, control);
     if (field.readOnly) {
       control.readOnly = true;
     } else {
@@ -754,7 +763,9 @@ function renderSettings(container, prompt) {
   });
   const updateConditions = () => {
     for (const {row, field} of conditions) {
-      row.hidden = form.elements.namedItem(field.whenField)?.value !== field.whenValue;
+      const source = controls.get(field.whenField);
+      const value = source?.type === "checkbox" && !source.checked ? "" : source?.value;
+      row.hidden = value !== field.whenValue || Boolean(source?.closest(".settings-field")?.hidden);
     }
     for (const group of groups.values()) {
       group.hidden = [...group.querySelectorAll(".settings-field")].every(row => row.hidden);
@@ -918,7 +929,8 @@ function renderStandbyWorkspace(view) {
 
   if (!editing) {
     const fields = view.settingsFields || [];
-    const key = JSON.stringify([view.indexSelected, fields]);
+    const options = choosing ? view.prompt.options || [] : [];
+    const key = JSON.stringify([view.indexSelected, fields, options]);
     if (key !== standbySettingsKey) {
       standbySettingsKey = key;
       settings.replaceChildren();
@@ -949,6 +961,11 @@ function renderStandbyWorkspace(view) {
               control.append(new Option(field.value, field.value));
             }
             control.value = field.value || "";
+          } else if (field.kind === "checkbox") {
+            control = node("input");
+            control.type = "checkbox";
+            control.checked = field.value === "true";
+            row.classList.add("settings-checkbox");
           } else {
             control = node("input");
             control.type = field.kind === "password" ? "password" : "text";
@@ -989,7 +1006,14 @@ function renderStandbyWorkspace(view) {
           if (field.help) row.append(node("div", field.help, "field-help"));
           if (field.action) {
             const action = button(field.action.label, "outline small");
-            action.disabled = true;
+            action.type = "button";
+            action.disabled = !options.some(option => option.value === field.action.value);
+            action.addEventListener("click", () => {
+              const prompt = current?.prompt;
+              if (prompt?.kind === "actions" && prompt.options?.some(option => option.value === field.action.value)) {
+                answer(prompt, field.action.value);
+              }
+            });
             row.append(action);
           }
           groups.get(field.group).append(row);

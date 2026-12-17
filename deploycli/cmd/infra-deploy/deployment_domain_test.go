@@ -47,6 +47,55 @@ func TestDeploymentDomainValidationAndDistinctHostnames(t *testing.T) {
 	}
 }
 
+func TestOptionalDomainSettingsForIndexAndEnvironment(t *testing.T) {
+	cli := fixture(t, "email")
+	cli.spec.DeploymentRegistry = true
+	root := t.TempDir()
+	for _, env := range []string{"", "dev"} {
+		fields := cli.domainFields(root, "site-ibis", env, true)
+		if len(fields) != 1 || fields[0].Kind != "checkbox" || fields[0].Value != "false" ||
+			fields[0].Action == nil || fields[0].Action.Value != "configure-domain" {
+			t.Fatalf("missing optional Domain settings for %q: %+v", env, fields)
+		}
+		if cfg, err := cli.domainConfig(t.Context(), "site-ibis", env); err != nil || len(cfg) != 0 {
+			t.Fatalf("fresh stack should keep its generated endpoint: %v %v", cfg, err)
+		}
+	}
+	domain := deploymentDomain{Version: 1, Provider: "cloudflare", Domain: "cards.apexfission.com"}
+	ctx := context.WithValue(t.Context(), deploymentDomainKey{}, domain)
+	for _, env := range []string{"", "dev"} {
+		cfg, err := cli.domainConfig(ctx, "site-ibis", env)
+		if err != nil || len(cfg) != 4 || cfg[3][1] != domain.hostname("site-ibis", env, false) {
+			t.Fatalf("custom domain config for %q: %v %v", env, cfg, err)
+		}
+	}
+	domain.Disabled = true
+	ctx = context.WithValue(t.Context(), deploymentDomainKey{}, domain)
+	cfg, err := cli.domainConfig(ctx, "site-ibis", "dev")
+	if err != nil || len(cfg) != 5 {
+		t.Fatalf("disabling must clear prior domain config: %v %v", cfg, err)
+	}
+	for _, pair := range cfg {
+		if pair[1] != "" {
+			t.Fatalf("retained old domain configuration: %v", pair)
+		}
+	}
+	dir := t.TempDir()
+	if err := saveDeploymentJSON(filepath.Join(dir, "domain.json"), domain); err != nil {
+		t.Fatal(err)
+	}
+	if !cli.sharedDomainCredentials(dir) {
+		t.Fatal("disabled stack still needs DNS credentials to remove its records")
+	}
+	saved, err := readDeploymentDomain(dir)
+	if err != nil || saved != domain || customDomainField(saved, false).Value != "false" {
+		t.Fatalf("disabled settings did not preserve the previous domain: %+v %v", saved, err)
+	}
+	if required := customDomainField(saved, true); required.Value != "true" || !required.ReadOnly {
+		t.Fatal("manifest-required domain must remain enabled")
+	}
+}
+
 func TestDeploymentDomainAndSharedSecretsSurviveClone(t *testing.T) {
 	home, root, clone := t.TempDir(), t.TempDir(), t.TempDir()
 	t.Setenv("HOME", home)

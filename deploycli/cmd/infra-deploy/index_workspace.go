@@ -147,7 +147,7 @@ func (cli deployCLI) indexWorkspace(root, deployment string) wizardweb.Environme
 	if record.LastError != "" {
 		fields = append(fields, field("last-error", "Last error", record.LastError))
 	}
-	fields = append(fields, cli.domainFields(root, deployment, "")...)
+	fields = append(fields, cli.domainFields(root, deployment, "", true)...)
 	fields = append(fields, (providerCredentials{}).fields()...)
 	fields = append(fields, pulumiPassphraseField(private))
 	scope := reporting.Scope{Repository: cli.owner(), Project: record.PulumiProject, Environment: "shared-index", Account: record.Account, Region: record.Region, Backend: record.Backend, Stack: record.Stack}
@@ -173,9 +173,7 @@ func (cli deployCLI) indexWorkspace(root, deployment string) wizardweb.Environme
 	if err != nil || record.Version == 0 || !validBackend(record.Backend) {
 		actions = actions[:3]
 	}
-	if cli.spec.DeploymentDomain {
-		actions = append(actions, domainAction())
-	}
+	actions = append(actions, domainAction())
 	drift, _ := reporting.LoadCache(driftCachePath(private, scope), scope)
 	if source == "teardown" {
 		drift = reporting.Report{}

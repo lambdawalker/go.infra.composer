@@ -82,6 +82,7 @@ func (cli deployCLI) configureSharedIndex(ctx context.Context, root, deployment,
 	ui := wizard(ctx)
 	spec := cli.spec.sharedIndexSpec(deployment)
 	private := filepath.Join(central, "shared")
+	sharedCredentials := cli.sharedDomainCredentials(central)
 	if err := privateDirectory(private); err != nil {
 		return err
 	}
@@ -104,7 +105,7 @@ func (cli deployCLI) configureSharedIndex(ctx context.Context, root, deployment,
 		}
 		defer restore()
 		var credentials providerCredentials
-		if cli.spec.DeploymentDomain {
+		if sharedCredentials {
 			credentials, err = readDeploymentCredentials(central, private, passphrase)
 		} else {
 			credentials, err = readCredentials(filepath.Join(private, "credentials.bin"), passphrase)
@@ -256,11 +257,11 @@ func (cli deployCLI) configureSharedIndex(ctx context.Context, root, deployment,
 	}
 	defer reset()
 	credentialPath := filepath.Join(private, "credentials.bin")
-	if cli.spec.DeploymentDomain {
+	if sharedCredentials {
 		credentialPath = filepath.Join(central, "credentials.bin")
 	}
 	var credentials providerCredentials
-	if cli.spec.DeploymentDomain {
+	if sharedCredentials {
 		credentials, err = readDeploymentCredentials(central, private, passphrase)
 	} else {
 		credentials, err = readCredentials(credentialPath, passphrase)

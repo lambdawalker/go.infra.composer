@@ -119,12 +119,13 @@ func (cli deployCLI) collectIndexSettings(ctx context.Context, root, private, pa
 		record.Backend = "new"
 	}
 	credentialPath := filepath.Join(private, "credentials.bin")
-	if cli.spec.DeploymentDomain {
+	sharedCredentials := cli.sharedDomainCredentials(filepath.Dir(private))
+	if sharedCredentials {
 		credentialPath = filepath.Join(filepath.Dir(private), "credentials.bin")
 	}
 	var storedCredentials providerCredentials
 	var err error
-	if cli.spec.DeploymentDomain {
+	if sharedCredentials {
 		storedCredentials, err = readDeploymentCredentials(filepath.Dir(private), private, passphrase)
 	} else {
 		storedCredentials, err = readCredentials(credentialPath, passphrase)
@@ -143,7 +144,7 @@ func (cli deployCLI) collectIndexSettings(ctx context.Context, root, private, pa
 			{Name: "pulumi-project", Group: "Pulumi", Label: "Pulumi project", Value: record.PulumiProject, ReadOnly: true},
 			{Name: "stack", Group: "Pulumi", Label: "Pulumi stack", Value: record.Stack, ReadOnly: true},
 		}
-		fields = append(fields, cli.domainFields(root, record.Deployment, "")...)
+		fields = append(fields, cli.domainFields(root, record.Deployment, "", false)...)
 		fields = append(fields, credentials.fields()...)
 		fields = append(fields, pulumiPassphraseField(private))
 		values, _, err := ui.browser.AskForm(ctx, wizardweb.Prompt{Label: "Shared index settings", Fields: fields})
@@ -160,7 +161,7 @@ func (cli deployCLI) collectIndexSettings(ctx context.Context, root, private, pa
 		if err := saveCredentials(credentialPath, passphrase, credentials); err != nil {
 			return err
 		}
-		if cli.spec.DeploymentDomain {
+		if sharedCredentials {
 			ui.browser.SetCommonPasswordSaved(credentials.savedFields())
 		} else {
 			ui.browser.SetPasswordSaved(credentials.savedFields())

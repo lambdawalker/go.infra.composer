@@ -384,7 +384,7 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 		return errors.New("--refresh-report requires --action report")
 	}
 	allowedActions := map[string]bool{"setup": true, "build": true, "clean-cache": true, "preview": true, "deploy": true, "status": true, "destroy": true, "destroy-all": true, "github-setup": true, "github-teardown": true, "report": true, wizardweb.DriftAction: true}
-	if cli.spec.DeploymentDomain {
+	if cli.spec.DeploymentRegistry {
 		allowedActions["configure-domain"] = true
 	}
 	if cli.spec.DeploymentRegistry && cli.spec.DiscoveryStack != nil {
@@ -610,14 +610,14 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 			}
 		}
 	}
-	if cli.spec.DeploymentDomain && *ci {
+	if cli.spec.DeploymentRegistry && *ci {
 		domain, err := readDeploymentDomain(cli.browserDataPath(root, *project))
 		if err != nil && !errors.Is(err, os.ErrNotExist) {
 			return fmt.Errorf("load deployment domain: %w", err)
 		}
 		ctx = context.WithValue(ctx, deploymentDomainKey{}, domain)
 	}
-	if cli.spec.DeploymentDomain && !*ci && *exportPath == "" && batch == nil {
+	if cli.spec.DeploymentRegistry && !*ci && *exportPath == "" && batch == nil && *action != "configure-domain" {
 		configure := (!actionExplicit && !showActions) || requiresIndex(*action) || *action == "deploy-index" || *action == "preview-index"
 		vaultPassphrase, e = retryVaultUnlock(ctx, vaultPassphrase, func(pass string) error {
 			var err error
@@ -826,6 +826,7 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 	}
 	var credentials, submittedCredentials providerCredentials
 	credentialPath := filepath.Join(localEnv, "credentials.bin")
+	sharedCredentials := cli.spec.DeploymentDomain
 	if !*ci {
 		vaultPath := filepath.Join(localEnv, "vault.bin")
 		if *action == wizardweb.DriftAction {
@@ -839,7 +840,7 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 		}
 		pass, err := loadProjectVault(ctx, vaultPath, legacyVault, vaultPassphrase)
 		if err == nil {
-			if cli.spec.DeploymentDomain {
+			if sharedCredentials {
 				credentials, err = readDeploymentCredentials(central, localEnv, vaultPassphrase)
 			} else {
 				credentials, err = readCredentials(credentialPath, vaultPassphrase)
@@ -851,9 +852,15 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 			}
 			return err
 		}
-		credentials = mergeCredentials(credentials, credentialsFrom(ctx))
+		if sharedCredentials {
+			credentials = mergeCredentials(credentials, credentialsFrom(ctx))
+		} else {
+			// Optional domains supply defaults. An environment can still use
+			// its existing credential for a project-specific hostname.
+			credentials = mergeCredentials(credentialsFrom(ctx), credentials)
+		}
 		submittedCredentials = credentials
-		if cli.spec.DeploymentDomain {
+		if sharedCredentials {
 			credentialPath = filepath.Join(central, "credentials.bin")
 		}
 		restorePassphrase, err := setRunEnv("PULUMI_CONFIG_PASSPHRASE", pass)
@@ -937,7 +944,7 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 			canCreateBucket: canCreateBucket, memory: *memory, hasMemory: cli.spec.Memory != 0,
 			credentials: credentials, vaultCredentials: credentials,
 			pulumiProject: cli.spec.PulumiProject, stack: cli.spec.stackName(projectName, *env), private: private,
-			domainFields: cli.domainFields(root, projectName, *env),
+			domainFields: cli.domainFields(root, projectName, *env, false),
 		}
 		if form.target.Profile == "" {
 			form.target.Profile = profileDefault
@@ -1164,7 +1171,7 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 		}
 		if ui.browser != nil {
 			ui.browser.SetPasswordSaved(submittedCredentials.savedFields())
-			if cli.spec.DeploymentDomain {
+			if sharedCredentials {
 				ui.browser.SetCommonPasswordSaved(submittedCredentials.savedFields())
 			}
 		}
