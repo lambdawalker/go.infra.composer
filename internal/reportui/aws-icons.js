@@ -24,6 +24,9 @@
     if (service === "apigatewayv2" && /^domainName$/i.test(resource)) return "/icons/aws/api-gateway-domain-name.svg";
     if (service === "apigatewayv2" && /^apiMapping$/i.test(resource)) return "/icons/aws/api-gateway-mapping.svg";
     if (service === "apigatewayv2" && /^stage$/i.test(resource)) return "/icons/aws/api-gateway-stage.svg";
+    if (service === "cloudfront" && /^distribution$/i.test(resource)) return "/icons/aws/cloudfront-distribution.svg";
+    if (service === "cloudfront" && /^originAccessControl$/i.test(resource)) return "/icons/aws/cloudfront-origin-access-control.svg";
+    if (service === "cloudfront" && /^responseHeadersPolicy$/i.test(resource)) return "/icons/aws/cloudfront-response-headers-policy.svg";
     if (service === "cognito" && /^userPoolClient$/i.test(resource)) return "/icons/aws/cognito-user-pool-client.svg";
     if (service === "cloudwatch" && /^eventTarget$/i.test(resource)) return "/icons/aws/eventbridge-target.svg";
     if (service === "apigatewayv2" && /^route$/i.test(resource)) return "/icons/aws/api-gateway-route.svg";

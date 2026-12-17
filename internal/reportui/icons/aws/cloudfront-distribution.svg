@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>CloudFront distribution</title>
+  <path fill="#a7b4ca" d="M29 45h6v9l10 4v2H19v-2l10-4z"/>
+  <circle cx="32" cy="27" r="21" fill="#9158ea"/>
+  <g fill="none" stroke="#d9c8ff" stroke-width="2.4" transform="rotate(18 32 27)">
+    <ellipse cx="32" cy="27" rx="10" ry="20"/>
+    <path d="M12 22h40M12 32h40"/>
+  </g>
+  <g transform="rotate(-19 32 27)">
+    <path fill="none" stroke="#a6edff" stroke-width="3.6" d="M12 20C-2 23 0 34 32 34S66 23 52 20"/>
+    <circle cx="5" cy="27" r="4.6" fill="#68ebfc"/>
+    <circle cx="37" cy="34" r="4.5" fill="#68ebfc"/>
+    <circle cx="59" cy="26" r="4.6" fill="#68ebfc"/>
+  </g>
+</svg>

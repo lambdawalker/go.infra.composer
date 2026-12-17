@@ -8,6 +8,9 @@ For engraved certificate icons, use one shared accent glass material for the fra
 
 | Local file | Design | SHA-256 |
 | --- | --- | --- |
+| `cloudfront-distribution.glb` | Amethyst globe on a nickel stand with four cyan edge locations around the tilted orbit | `a4e18e742ef381d07ec1915720fa6b6b4e691a4344d7adc5a1add3971bbde35c` |
+| `cloudfront-origin-access-control.glb` | Violet glass padlock with a graphite nickel shackle and cyan keyholes on both faces | `bb5ccffee8dc1bd84055e921d93dafe04a6957840e2f5a0952b3b245ff5e0588` |
+| `cloudfront-response-headers-policy.glb` | Frosted glass plaque with a raised violet header band, two rows and a matching ribbon seal | `34b67baf14a5279081bc51e81ac80a329f20c37e67bdb09747a2234ef842eb0c` |
 | `../random/random-bytes.glb` | Tipped octagonal teal glass cup with three amber dice | `072515bbdc26cceef257913e95bc51b9eef9c042be214525ccda14c7cdb27333` |
 | `eventbridge-rule.glb` | Perforated rose-glass postage stamp with an amber envelope and ruby cancellation marks | `0cf36c98b5ffd0c4b81d325df07561f04f4f0683ecd5eabe569b97956b9163cd` |
 | `eventbridge-target.glb` | Open raspberry glass mail slot with a matching full-size nickel flap and portrait amber envelope | `11f9bc7acbfcaa04a24fedea42ecf2bbf992c601972be62b75b912fb640f23f1` |

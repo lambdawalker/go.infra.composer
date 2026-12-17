@@ -95,6 +95,9 @@ func TestSnapshotContainsOnlyInventoryArtworkFamilies(t *testing.T) {
 	assets, err := snapshotArtwork([]Artifact{
 		{Component: true},
 		{Type: "aws:apigatewayv2/route:Route"},
+		{Type: "aws:cloudfront/distribution:Distribution"},
+		{Type: "aws:cloudfront/originAccessControl:OriginAccessControl"},
+		{Type: "aws:cloudfront/responseHeadersPolicy:ResponseHeadersPolicy"},
 		{Type: "aws:cloudwatch/eventRule:EventRule"},
 		{Type: "aws:secretsmanager/secretVersion:SecretVersion"},
 		{Type: "cloudflare:index/dnsRecord:DnsRecord"},
@@ -102,7 +105,10 @@ func TestSnapshotContainsOnlyInventoryArtworkFamilies(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"pulumi/component", "aws/api-gateway-route", "aws/eventbridge-rule", "aws/secret-version", "cloudflare/dns"} {
+	for _, name := range []string{
+		"pulumi/component", "aws/api-gateway-route", "aws/eventbridge-rule", "aws/secret-version", "cloudflare/dns",
+		"aws/cloudfront-distribution", "aws/cloudfront-origin-access-control", "aws/cloudfront-response-headers-policy",
+	} {
 		if assets["/models/"+name+".glb"] == "" || assets["/icons/"+name+".svg"] == "" {
 			t.Errorf("missing embedded artwork for %s", name)
 		}
