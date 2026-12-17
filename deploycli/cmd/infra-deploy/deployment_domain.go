@@ -17,6 +17,7 @@ type deploymentDomain struct {
 	Version                  int
 	Provider, Domain, ZoneID string
 	PrimaryEnvironment       string `json:",omitempty"`
+	Disabled                 bool   `json:",omitempty"`
 }
 
 type deploymentDomainKey struct{}
@@ -34,6 +35,9 @@ func readDeploymentDomain(central string) (deploymentDomain, error) {
 }
 
 func (d deploymentDomain) validate() error {
+	if d.Disabled {
+		return nil
+	}
 	provider, ok := dnsprovider.Lookup(d.Provider)
 	if !ok || provider.ID != d.Provider {
 		return errors.New("select Cloudflare or AWS Route 53")
@@ -60,7 +64,7 @@ func (d deploymentDomain) checkPublicDomain() error {
 }
 
 func (d deploymentDomain) hostname(deployment, environment string, simple bool) string {
-	if d.Domain == "" {
+	if d.Disabled || d.Domain == "" {
 		return ""
 	}
 	if environment == "" {
@@ -78,6 +82,9 @@ func (d deploymentDomain) config(deployment, environment string, simple bool) []
 	if d.Version == 0 {
 		return nil
 	}
+	if d.Disabled {
+		return [][2]string{{"deploymentDNSProvider", ""}, {"deploymentDomain", ""}, {"deploymentDNSZoneID", ""}, {"deploymentHostname", ""}, {"deploymentPrimaryHostname", ""}}
+	}
 	values := [][2]string{{"deploymentDNSProvider", d.Provider}, {"deploymentDomain", d.Domain}, {"deploymentDNSZoneID", d.ZoneID}, {"deploymentHostname", d.hostname(deployment, environment, simple)}}
 	if simple && environment != "" {
 		alias := ""
@@ -91,7 +98,17 @@ func (d deploymentDomain) config(deployment, environment string, simple bool) []
 
 func domainFrom(ctx context.Context) deploymentDomain {
 	domain, _ := ctx.Value(deploymentDomainKey{}).(deploymentDomain)
+	if domain.Disabled {
+		return deploymentDomain{Version: domain.Version, Disabled: true}
+	}
 	return domain
+}
+
+func (cli deployCLI) sharedDomainCredentials(central string) bool {
+	// Keep the shared token available for refresh and removal of DNS records
+	// after the operator disables a previously configured domain.
+	domain, _ := readDeploymentDomain(central)
+	return cli.spec.DeploymentDomain || domain.Provider != ""
 }
 
 func mergeCredentials(local, shared providerCredentials) providerCredentials {
@@ -105,25 +122,29 @@ func mergeCredentials(local, shared providerCredentials) providerCredentials {
 }
 
 func domainAction() wizardweb.Option {
-	return wizardweb.Option{Value: "configure-domain", Label: "Configure domain and credentials", Description: "Save the domain provider, base domain, and shared credentials for this deployment."}
+	return wizardweb.Option{Value: "configure-domain", Label: "Configure domain and credentials", Description: "Enable or disable the custom domain and configure DNS for this deployment."}
 }
 
 // Domain selection belongs to the named deployment, so every checkout and stack
 // loads the same settings. Only provider credentials are encrypted in the vault.
 func (cli deployCLI) deploymentDomainSession(ctx context.Context, root, deployment, pass string, configure, force bool) (context.Context, error) {
-	if !cli.spec.DeploymentDomain {
-		return ctx, nil
-	}
 	central := cli.browserDataPath(root, deployment)
 	domain, err := readDeploymentDomain(central)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return ctx, err
 	}
+	ctx = context.WithValue(ctx, deploymentDomainKey{}, domain)
+	if !force && !cli.spec.DeploymentDomain && domain.Provider == "" {
+		return ctx, nil
+	}
 	credentials, err := readDeploymentCredentials(central, filepath.Join(central, "shared"), pass)
 	if err != nil {
 		return ctx, err
 	}
-	if configure && (domain.Version == 0 || force || domain.checkPublicDomain() != nil) {
+	if force || (configure && cli.spec.DeploymentDomain && (domain.Version == 0 || domain.Disabled || domain.checkPublicDomain() != nil)) {
+		if err := privateDirectory(central); err != nil {
+			return ctx, err
+		}
 		unlock, err := operationLock(filepath.Join(central, "workspace.lock"))
 		if err != nil {
 			return ctx, err
@@ -143,7 +164,7 @@ func (cli deployCLI) deploymentDomainSession(ctx context.Context, root, deployme
 			}
 			choices = cli.spec.primaryChoices(envs, prior)
 		}
-		domain, credentials, err = collectDeploymentDomain(ctx, domain, credentials, choices)
+		domain, credentials, err = collectDeploymentDomain(ctx, domain, credentials, choices, cli.spec.DeploymentDomain)
 		if err != nil {
 			return ctx, err
 		}
@@ -171,10 +192,10 @@ func (cli deployCLI) deploymentDomainSession(ctx context.Context, root, deployme
 	return context.WithValue(ctx, credentialsKey{}, credentials), nil
 }
 
-func collectDeploymentDomain(ctx context.Context, current deploymentDomain, credentials providerCredentials, choices []wizardweb.Option) (deploymentDomain, providerCredentials, error) {
+func collectDeploymentDomain(ctx context.Context, current deploymentDomain, credentials providerCredentials, choices []wizardweb.Option, required bool) (deploymentDomain, providerCredentials, error) {
 	ui := wizard(ctx)
 	var message string
-	if err := current.checkPublicDomain(); err != nil {
+	if err := current.checkPublicDomain(); !current.Disabled && err != nil {
 		message = err.Error()
 		if ui.browser == nil {
 			ui.note(message)
@@ -185,10 +206,11 @@ func collectDeploymentDomain(ctx context.Context, current deploymentDomain, cred
 		values := map[string]string{}
 		if ui.browser != nil {
 			fields := []wizardweb.Field{
+				customDomainField(current, required),
 				{Name: "dns-provider", Group: "Domain", Label: "Domain provider", Kind: "select", Value: current.Provider,
-					Options: []wizardweb.Option{{Value: "route53", Label: "AWS Route 53"}, {Value: "cloudflare", Label: "Cloudflare"}}},
-				{Name: "base-domain", Group: "Domain", Label: "Base domain", Value: current.Domain, Help: "Enter a domain or subdomain in a public zone you control with the selected provider. The index and each environment get separate hostnames under it."},
-				{Name: "dns-zone-id", Group: "Domain", Label: "DNS zone ID (optional)", Value: current.ZoneID, Help: "Optional ID of the public DNS zone containing this domain. Leave blank to find the closest matching zone when deploying."},
+					Options: []wizardweb.Option{{Value: "route53", Label: "AWS Route 53"}, {Value: "cloudflare", Label: "Cloudflare"}}, WhenField: "domain-enabled", WhenValue: "true"},
+				{Name: "base-domain", Group: "Domain", Label: "Base domain", Value: current.Domain, Help: "Enter a domain or subdomain in a public zone you control. The index and each environment get separate hostnames under it.", WhenField: "domain-enabled", WhenValue: "true"},
+				{Name: "dns-zone-id", Group: "Domain", Label: "DNS zone ID (optional)", Value: current.ZoneID, Help: "Leave blank to find the closest public DNS zone when deploying.", WhenField: "domain-enabled", WhenValue: "true"},
 				{Name: "route53-auth", Group: "Domain", Label: "Route 53 authentication", Value: "Uses the stack’s AWS SSO profile.", ReadOnly: true, WhenField: "dns-provider", WhenValue: "route53"},
 			}
 			secretFields := credentials.fields()
@@ -197,12 +219,13 @@ func collectDeploymentDomain(ctx context.Context, current deploymentDomain, cred
 			}
 			secretFields[0].WhenField, secretFields[0].WhenValue = "dns-provider", "cloudflare"
 			secretFields[0].Help = "Token with Zone Read and DNS Edit access to the containing public zone. Leave blank to keep the saved token."
+			secretFields[1].WhenField, secretFields[1].WhenValue = "domain-enabled", "true"
 			secretFields[1].Help = "Optional shared GitHub token. Leave blank to keep the saved value."
 			fields = append(fields, secretFields...)
 			var err error
-			prompt := wizardweb.Prompt{Label: "Configure deployment domain", Modal: true, Message: message, Fields: fields}
+			prompt := wizardweb.Prompt{Label: "Configure deployment domain", Modal: true, Message: message, Fields: fields, SubmitLabel: "Save domain settings"}
 			if len(choices) > 0 {
-				field := wizardweb.Field{Name: "primary-environment", Group: "Domain", Label: "Primary environment", Kind: "select", Options: choices, Value: primaryValue(current.PrimaryEnvironment), Composed: true, Help: "Each environment keeps its own hostname. Only the primary also publishes the base domain. Use a unique base domain per deployment."}
+				field := wizardweb.Field{Name: "primary-environment", Group: "Domain", Label: "Primary environment", Kind: "select", Options: choices, Value: primaryValue(current.PrimaryEnvironment), Composed: true, Help: "Each environment keeps its own hostname. Only the primary also publishes the base domain. Use a unique base domain per deployment.", WhenField: "domain-enabled", WhenValue: "true"}
 				prompt.Fields = append(prompt.Fields, field)
 				prompt.PreviewFields = []string{"base-domain", "primary-environment"}
 				prompt.Preview = primaryPreview
@@ -212,6 +235,18 @@ func collectDeploymentDomain(ctx context.Context, current deploymentDomain, cred
 				return current, credentials, err
 			}
 		} else {
+			if !required {
+				enabled, err := ui.choose("Enable a custom domain for this deployment?", "Enable a custom domain", current.Version != 0 && !current.Disabled, 0)
+				if err != nil {
+					return current, credentials, err
+				}
+				if enabled {
+					values["domain-enabled"] = "true"
+				} else {
+					current.Version, current.Disabled = 1, true
+					return current, credentials, nil
+				}
+			}
 			for _, field := range []struct{ name, label, prior string }{{"dns-provider", "Domain provider (route53 or cloudflare)", current.Provider}, {"base-domain", "Base domain", current.Domain}, {"dns-zone-id", "DNS zone ID (blank for lookup)", current.ZoneID}} {
 				value, err := ui.input(field.label, field.prior, field.prior)
 				if err != nil {
@@ -237,6 +272,10 @@ func collectDeploymentDomain(ctx context.Context, current deploymentDomain, cred
 				}
 				values[cloudflareField] = value
 			}
+		}
+		if !required && values["domain-enabled"] != "true" {
+			current.Version, current.Disabled = 1, true
+			return current, credentials, nil
 		}
 		primary := current.PrimaryEnvironment
 		if len(choices) > 0 {
@@ -280,12 +319,35 @@ func collectDeploymentDomain(ctx context.Context, current deploymentDomain, cred
 	}
 }
 
-func (cli deployCLI) domainFields(root, deployment, environment string) []wizardweb.Field {
-	if !cli.spec.DeploymentDomain {
-		return nil
-	}
+func (cli deployCLI) domainFields(root, deployment, environment string, editAction bool) []wizardweb.Field {
 	domain, _ := readDeploymentDomain(cli.browserDataPath(root, deployment))
-	return domain.fields(deployment, environment, cli.spec.EnvironmentHostnames)
+	switchField := customDomainField(domain, cli.spec.DeploymentDomain)
+	switchField.ReadOnly = true
+	if editAction {
+		action := domainAction()
+		action.Label = "Edit domain settings"
+		switchField.Action = &action
+	}
+	fields := []wizardweb.Field{switchField}
+	if switchField.Value == "true" {
+		fields = append(fields, domain.fields(deployment, environment, cli.spec.EnvironmentHostnames)...)
+	}
+	return fields
+}
+
+func customDomainField(domain deploymentDomain, required bool) wizardweb.Field {
+	field := wizardweb.Field{
+		Name: "domain-enabled", Group: "Domain", Label: "Enable custom domain", Kind: "checkbox", Value: "false",
+		Help:     "Applies to the shared index and environments. Preview each stack to review DNS and certificate changes.",
+		ReadOnly: required,
+	}
+	if required || (domain.Version != 0 && !domain.Disabled) {
+		field.Value = "true"
+	}
+	if required {
+		field.Help = "This project requires a custom domain for its deployment inputs."
+	}
+	return field
 }
 
 func (domain deploymentDomain) fields(deployment, environment string, simple bool) []wizardweb.Field {
@@ -314,12 +376,15 @@ func pulumiPassphraseField(private string) wizardweb.Field {
 }
 
 func (cli deployCLI) domainConfig(ctx context.Context, deployment, environment string) ([][2]string, error) {
-	if !cli.spec.DeploymentDomain {
+	domain := domainFrom(ctx)
+	if domain.Version == 0 && !cli.spec.DeploymentDomain {
 		return nil, nil
 	}
-	domain := domainFrom(ctx)
-	if domain.Version == 0 {
+	if (domain.Version == 0 || domain.Disabled) && cli.spec.DeploymentDomain {
 		return nil, fmt.Errorf("configure this deployment’s domain before preparing a stack")
+	}
+	if domain.Disabled {
+		return domain.config(deployment, environment, false), nil
 	}
 	if err := domain.checkPublicDomain(); err != nil {
 		return nil, err
@@ -336,8 +401,9 @@ func (cli deployCLI) setOwnershipTags(ctx context.Context, environment string, s
 	if standardIndex {
 		owner = "github.com/lambdawalker/go.infra.composer"
 	}
-	for _, tag := range [][2]string{{"ic:owner", owner}, {"ic:environment", environment}, {"ic:domain", domainFrom(ctx).Domain}} {
-		if tag[1] == "" {
+	domain := domainFrom(ctx)
+	for _, tag := range [][2]string{{"ic:owner", owner}, {"ic:environment", environment}, {"ic:domain", domain.Domain}} {
+		if tag[1] == "" && (tag[0] != "ic:domain" || !domain.Disabled) {
 			continue
 		}
 		key := fmt.Sprintf("aws:defaultTags.tags[%q]", tag[0])

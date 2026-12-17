@@ -114,6 +114,9 @@ form .button { justify-self: start; }
 }
 .settings-group legend { padding: 0 6px; font-weight: 700; }
 .settings-field { display: grid; min-width: 0; align-content: start; gap: 4px; }
+.settings-checkbox { grid-column: 1 / -1; grid-template-columns: auto 1fr; column-gap: 10px; align-items: center; }
+.settings-checkbox input { grid-area: 1 / 1; width: 1.15em; height: 1.15em; margin: 0; accent-color: var(--accent); }
+.settings-checkbox .field-help, .settings-checkbox .field-error, .settings-checkbox button { grid-column: 2; }
 .settings-field[data-field="backend"] { grid-column: 1 / -1; }
 .settings-field[data-field="index-backend"], .settings-field[data-field="last-error"] { grid-column: 1 / -1; }
 .settings-form { container-type: inline-size; container-name: settings; }
