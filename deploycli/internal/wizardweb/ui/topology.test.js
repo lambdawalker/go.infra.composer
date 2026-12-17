@@ -166,7 +166,7 @@ function topologyHarness({failRenderer=false,reducedMotion=false}={}) {
   }};
   context.wizardAWSIconFor=awsIconFor;
   vm.runInNewContext(fs.readFileSync(path.join(__dirname,"../../../../internal/reportui/topology.js"),"utf8"),context);
-  const elements=Object.fromEntries(["stage","canvas","tooltip","message","selectedLabel","list","search","count","spacing","changesOnly","trace","relationship","frameButton","branchButton","iconSettings","iconDialog","iconRows","arrows","focus","platformOpacity","glassTransparency","navigation","axes","box"].map(key=>[key,new Element()]));
+  const elements=Object.fromEntries(["stage","canvas","tooltip","message","selectedLabel","fileControls","list","search","count","spacing","changesOnly","trace","relationship","frameButton","branchButton","iconSettings","iconDialog","iconRows","arrows","focus","platformOpacity","glassTransparency","navigation","axes","box"].map(key=>[key,new Element()]));
   elements.spacing.value="100";elements.arrows.checked=true;elements.focus.checked=true;elements.platformOpacity.value="4.75";elements.glassTransparency.value="50";
   elements.navigation.append(elements.axes);
   const selected=[];
@@ -857,5 +857,144 @@ test("environment switches restore independent cameras even with identical artif
   assert.ok(!dev.equals(prod) && !prod.equals(opening));
   show("dev");assert.ok(camera.position.equals(dev));
   show("prod");assert.ok(camera.position.equals(prod));
+  h.topology.dispose();
+});
+
+function websiteInventory(count) {
+  return [
+    {key:"app",component:true},
+    {key:"bucket",name:"web",type:"aws:s3/bucketV2:BucketV2",parent:"app"},
+    {key:"policy",type:"aws:s3/bucketPolicy:BucketPolicy",parent:"bucket"},
+    {key:"cdn",type:"aws:cloudfront/distribution:Distribution",parent:"app"},
+    ...Array.from({length:count},(_,i)=>({
+      key:"asset-"+i,name:"images/"+String(i).padStart(3,"0")+".png",parent:"app",attachment:"bucket",
+      type:"aws:s3/bucketObjectv2:BucketObjectv2",dependencies:["bucket"],
+      action:["create","update","delete","replace"][i] || "same",presence:i===4?"absent":"recorded"
+    }))
+  ];
+}
+
+test("bulk files cost no scene nodes or shelf space until requested, then page independently", () => {
+  const h=topologyHarness(), {fileControls}=h.elements, inventory=websiteInventory(240);
+  const files=()=>h.artifactNodes().filter(n=>n.userData.artifactKey.startsWith("asset-"));
+  const controls=()=>fileControls.querySelectorAll("button");
+  h.topology.setArtifacts(inventory);h.topology.activate();h.flush();
+  const reference=layoutArtifacts(inventory.slice(0,4));
+  assert.equal(h.artifactNodes().length,reference.length);
+  for(const node of h.artifactNodes()){
+    const item=reference.find(a=>a.key===node.userData.artifactKey);
+    assert.deepEqual(Array.from(node.position.toArray()),item.position);
+  }
+  assert.equal(controls()[0].attributes["aria-expanded"],"false");
+  assert.match(controls()[0].textContent,/web.*240 files/);
+  assert.match(controls()[0].title,/1 added.*1 updated.*1 replaced.*1 removed.*1 missing/);
+  controls()[0].onclick();h.flush();
+  assert.equal(files().length,19);
+  assert.equal(controls()[0].attributes["aria-expanded"],"true");
+  assert.ok(files().some(o=>o.userData.artifactKey==="asset-0"));
+  controls().at(-1).onclick();h.flush();
+  assert.ok(files().some(o=>o.userData.artifactKey==="asset-19"));
+  h.topology.setArtifacts(inventory.slice().reverse());h.flush();
+  assert.ok(files().some(o=>o.userData.artifactKey==="asset-19"));
+  controls()[0].onclick();h.flush();
+  assert.equal(files().length,0);
+  assert.ok(h.artifactNodes().find(o=>o.userData.artifactKey==="policy").visible);
+  h.topology.dispose();
+});
+
+test("filter, find, trace, and inspect individual files without unfolding a large bucket", () => {
+  const h=topologyHarness(),{search,changesOnly,trace}=h.elements;
+  const files=()=>Array.from(h.artifactNodes().filter(n=>n.visible && n.userData.artifactKey.startsWith("asset-")),n=>n.userData.artifactKey);
+  h.topology.setArtifacts(websiteInventory(240));h.topology.activate();h.flush();
+  changesOnly.checked=true;changesOnly.emit("change");h.flush();
+  assert.deepEqual(files(),[]);
+  assert.ok(h.artifactNodes().find(n=>n.userData.artifactKey==="bucket").visible);
+  h.topology.setSelection("bucket");trace.value="in";trace.selectedOptions=[{textContent:"Used by"}];
+  trace.emit("change");h.flush();assert.deepEqual(files(),[]);
+  trace.value="";trace.emit("change");
+  changesOnly.checked=false;changesOnly.emit("change");
+  search.value="239.png";search.emit("input");h.flush();
+  assert.deepEqual(files(),["asset-239"]);
+  search.emit("keydown",{key:"Enter"});assert.equal(h.selected.at(-1),"asset-239");
+  h.topology.setSelection("asset-239");h.flush();
+  assert.deepEqual(files(),["asset-239"]);
+  h.topology.setSelection("cdn");h.topology.setHighlight("asset-5");h.flush();
+  assert.deepEqual(files(),["asset-5"]);
+  h.topology.setHighlight();h.flush();assert.deepEqual(files(),[]);
+  h.topology.setArtifacts(websiteInventory(7));h.flush();
+  assert.equal(files().length,7);
+  assert.ok(h.elements.fileControls.hidden);
+  h.topology.dispose();
+});
+
+test("repeated parts use real GPU instances per glass pass and retain their pick targets", () => {
+  const h=topologyHarness(),{LayeredGlass,THREE:T}=h.context.WizardTopologyThree;
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera(45,2,.1,100);
+  camera.position.z=10;camera.updateMatrixWorld();
+  const part=new T.Mesh(new T.BoxGeometry(1,1,1),new T.MeshPhysicalMaterial({transmission:1}));
+  part.castShadow=true;
+  const nodes=[-2,0,2].map(x=>{
+    const group=new T.Group(),visual=part.clone();
+    group.position.x=x;group.scale.setScalar(.6);group.add(visual);scene.add(group);
+    return {group,visual};
+  });
+  const passes=[];
+  let target=null;
+  const compositor=new LayeredGlass({
+    extensions:{has:()=>true},getDrawingBufferSize:v=>v.set(800,400),
+    getRenderTarget:()=>target,setRenderTarget:t=>{target=t;},
+    render(){
+      const visible=[];
+      scene.traverseVisible(o=>{if(o.isMesh)visible.push(o);});
+      passes.push(visible.map(o=>({mesh:o,count:o.count,material:o.material})));
+    }
+  });
+  compositor.render(scene,camera,nodes);
+  assert.equal(passes[0].length,1);
+  const batch=passes[0][0].mesh;
+  assert.ok(batch.isInstancedMesh && batch.castShadow);
+  assert.equal(batch.count,3);
+  for(let i=0;i<3;i++){
+    const local=batch.matrix.clone();batch.getMatrixAt(i,local);
+    const world=local.premultiply(batch.matrixWorld);
+    assert.ok(world.elements.every((x,j)=>Math.abs(x-nodes[i].visual.matrixWorld.elements[j])<1e-6));
+  }
+  nodes[0].group.visible=false;
+  compositor.render(scene,camera,nodes);
+  assert.equal(passes[1][0].mesh,batch);
+  assert.equal(passes[1][0].count,2);
+  nodes[0].group.visible=true;
+  nodes[2].group.position.set(0,0,1);
+  compositor.render(scene,camera,nodes);
+  assert.equal(passes.length,4);
+  assert.ok(passes[2].some(draw=>draw.material===part.material && draw.count===2));
+  assert.ok(passes[3].some(draw=>draw.material===part.material && !draw.mesh.isInstancedMesh));
+  compositor.renderer.render=()=>{throw Error("driver error");};
+  assert.throws(()=>compositor.render(scene,camera,nodes),/driver error/);
+  assert.ok(nodes.every(n=>n.visual.visible && n.visual.material===part.material));
+  assert.ok(!scene.children.some(o=>o.isInstancedMesh));
+  let disposed=false;batch.addEventListener("dispose",()=>{disposed=true;});
+  compositor.dispose();assert.ok(disposed);h.topology.dispose();
+});
+
+test("bucket pages and searches stay independent across buckets and deployment scopes", () => {
+  const h=topologyHarness(), {fileControls,search,stage}=h.elements;
+  const inventory=websiteInventory(40);
+  inventory.push({key:"docs",name:"docs",type:"aws:s3:Bucket",parent:"app"});
+  for(let i=0;i<10;i++)inventory.push({key:"document-"+i,name:i+".pdf",type:"aws:s3:BucketObject",parent:"docs"});
+  const buttons=()=>fileControls.querySelectorAll("button").filter(b=>b.attributes["aria-expanded"]);
+  const visible=prefix=>h.artifactNodes().filter(o=>o.visible && o.userData.artifactKey.startsWith(prefix)).length;
+  h.topology.setArtifacts(inventory,"","dev");h.topology.activate();h.flush();
+  assert.equal(buttons().length,2);
+  buttons()[1].onclick();h.flush();
+  assert.equal(visible("asset-"),0);assert.equal(visible("document-"),10);
+  search.value="images";search.emit("input");h.flush();
+  assert.equal(visible("asset-"),19);
+  buttons()[0].onclick();h.flush();assert.equal(visible("asset-"),0);
+  search.value="";search.emit("input");h.flush();
+  assert.equal(visible("document-"),10);
+  h.topology.setArtifacts(inventory,"","prod");h.flush();assert.equal(visible("document-"),0);
+  h.topology.setArtifacts(inventory,"","dev");h.flush();assert.equal(visible("document-"),10);
+  stage.emit("keydown",{key:"Home"});h.flush();assert.equal(visible("document-"),0);
   h.topology.dispose();
 });

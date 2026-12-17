@@ -16,7 +16,7 @@
   for (const [key, card] of cards) {
     const {name, type, component, action, parent} = card.dataset;
     const dependencies = JSON.parse(card.dataset.dependencies || "[]");
-    nodes.push({key, name, type, dependencies, attachment:attachments.get(key), component:component === "true", action, parent});
+    nodes.push({key, name, type, dependencies, presence:card.dataset.status, checkFailed:card.dataset.checkFailed==="true", attachment:attachments.get(key), component:component === "true", action, parent});
     const summary = card.querySelector("summary");
     const icon = component === "true" ? "/icons/pulumi/component.svg" : window.wizardAWSIconFor(type);
     if (artwork[icon]) {
@@ -60,7 +60,7 @@
       const element = suffix => $("topology-" + suffix);
       topology = window.createArtifactTopology({
         stage:element("stage"), canvas:element("canvas"), tooltip:element("tooltip"), message:element("message"),
-        selectedLabel:element("selected"), platformNumber:element("opacity-number"), search:element("search"),
+        selectedLabel:element("selected"), fileControls:element("files"), platformNumber:element("opacity-number"), search:element("search"),
         spacing:element("spacing"), frameButton:element("frame"), branchButton:element("branch"), labels:element("labels"),
         iconSettings:element("icon-settings"), iconDialog:element("icon-dialog"), iconRows:element("icon-rows"),
         arrows:element("arrows"), focus:element("focus"), platformOpacity:element("opacity"), glassTransparency:element("glass"),

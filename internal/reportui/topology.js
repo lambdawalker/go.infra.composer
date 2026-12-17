@@ -76,15 +76,15 @@
 
   // Measure descendants first. Each branch has an angular sector wide enough
   // for its entire subtree, so a wider landing can move its parent outwards.
-  function planBranch(item,scale) {
+  function planBranch(item,scale,include) {
     const branchGap=1.25*scale;
-    const children = item.children.slice().sort((a,b)=>a.type.localeCompare(b.type)||a.key.localeCompare(b.key));
-    const leaves = children.filter(child=>!child.children.length);
-    const branches = children.filter(child=>child.children.length);
+    const children = item.children.filter(include).sort((a,b)=>a.type.localeCompare(b.type)||a.key.localeCompare(b.key));
+    const leaves = children.filter(child=>!child.children.some(include));
+    const branches = children.filter(child=>child.children.some(include));
     const center = leaves.length ? leafTile(leaves,scale) : null;
     const tiles = center ? [center] : [];
     let height = leaves.length ? 1 : 0;
-    const plans = branches.map(child=>planBranch(child,scale));
+    const plans = branches.map(child=>planBranch(child,scale,include));
     // Fit the branching families around a common inner circle. Wider families
     // take a larger angle instead of being pushed to a distant equal-width slot.
     const padded = plans.map(plan=>plan.radius+branchGap/2);
@@ -135,21 +135,31 @@
     for(const child of tile.plan?.tiles ?? []) placeTile(child,x+child.x,storey-1,z+child.z);
   }
 
-  // Size each tower from its widest shelf before reserving aisles. The lowest
-  // occupied storey is at zero even when adjacent towers have different depths.
-  function layoutArtifacts(artifacts,scale=1) {
+  function artifactTree(artifacts) {
     const parents = hierarchy(artifacts);
     const items = artifacts.map(a => ({
       key:a.key, name:String(a.name || a.key), type:String(a.type || "Resource"),
       dependencies:[...new Set(a.dependencies || [])], iconVariant:a.iconVariant, description:String(a.description || ""), action:String(a.action || "unknown"),
+      component:a.component, presence:a.presence, checkFailed:a.checkFailed,
       parent:parents.get(a.key) || "", attachment:!!a.attachment && parents.get(a.key)===a.attachment,
       category:a.component ? "component" : categoryFor(String(a.type || "")), children:[]
     }));
     const byKey = new Map(items.map(a => [a.key,a]));
     for (const a of items) byKey.get(a.parent)?.children.push(a);
+    return items;
+  }
+
+  // Size each tower from its widest shelf before reserving aisles. The lowest
+  // occupied storey is at zero even when adjacent towers have different depths.
+  function layoutArtifacts(artifacts,scale=1) {
+    return layoutTree(artifactTree(artifacts),scale,()=>true);
+  }
+
+  function layoutTree(inventory,scale,include) {
+    const items=inventory.filter(include);
     const byName = (a,b) => a.key.localeCompare(b.key);
     const towers = items.filter(a => !a.parent).sort(byName).map(root => {
-      const plan=planBranch(root,scale);
+      const plan=planBranch(root,scale,include);
       return {root,plan,width:2*plan.radius,length:2*plan.radius};
     });
     const columns = Math.ceil(Math.sqrt(towers.length));
@@ -175,6 +185,32 @@
 
   const changeMarks=new Map([["create","+"],["update","~"],["replace","±"],["delete","−"],
     ["create-replacement","±"],["delete-replaced","±"],["import","↓"],["import-replacement","±"]]);
+
+  // A center and one ring fit seven objects. A page adds one more ring.
+  // Only group leaf files whose display parent is a real S3 bucket. Keep
+  // policies, versioning and other bucket resources visible independently.
+  const filePageSize=19;
+  function bucketFiles(bucket) {
+    if(bucket.component || !/^aws:s3(?:\/bucket(?:v2)?)?:bucket(?:v2)?$/i.test(bucket.type))return [];
+    const files=bucket.children.filter(a=>!a.component && !a.children.length &&
+      /^aws:s3(?:\/bucketobject(?:v2)?)?:bucketobject(?:v2)?$/i.test(a.type));
+    return files.length>7 ? files : [];
+  }
+
+  function fileSummary(files) {
+    const counts={added:0,updated:0,replaced:0,removed:0,imported:0,missing:0,"checks failed":0};
+    for(const file of files){
+      if(file.action==="create")counts.added++;
+      else if(file.action==="update")counts.updated++;
+      else if(file.action==="delete")counts.removed++;
+      else if(file.action==="import")counts.imported++;
+      else if(changeMarks.get(file.action)==="±")counts.replaced++;
+      if(file.presence==="absent")counts.missing++;
+      if(file.checkFailed)counts["checks failed"]++;
+    }
+    return Object.entries(counts).filter(([,count])=>count)
+      .map(([label,count])=>label==="checks failed"&&count===1 ? "1 check failed" : count+" "+label).join(" · ");
+  }
 
   function previewKeys(items,byKey){
     const keys=new Set();
@@ -387,7 +423,7 @@
     ["aws:acm/certificate",certificateIcons]
   ]);
 
-  function createArtifactTopology({stage,canvas,tooltip,message,selectedLabel,search,platformNumber,spacing,changesOnly,trace,relationship,frameButton,branchButton,labels,iconSettings,iconDialog,iconRows,arrows,focus,platformOpacity,glassTransparency,navigation,axes,box,onSelect,loadGLTF,emptyMessage="Select the deployment target to view its artifacts."}) {
+  function createArtifactTopology({stage,canvas,tooltip,message,selectedLabel,fileControls,search,platformNumber,spacing,changesOnly,trace,relationship,frameButton,branchButton,labels,iconSettings,iconDialog,iconRows,arrows,focus,platformOpacity,glassTransparency,navigation,axes,box,onSelect,loadGLTF,emptyMessage="Select the deployment target to view its artifacts."}) {
     let inventory=[],items=[],byKey=new Map(),selectedKey="",active=false,drawQueued=false,pointer=null;
     let highlightKeys=new Set(),highlightPath=new Set();
     const highlightColors={edge:[1,.68,.2],halo:[.5,.24,.03]};
@@ -551,7 +587,7 @@
       requestDraw();
     }
     function resetView(){
-      cancelGesture();collapsed.clear();rebuildCollapsed();updateSelection();
+      cancelGesture();collapsed.clear();filePages.clear();searchPages.clear();rebuildCollapsed();updateSelection();
       yaw=openingYaw;pitch=openingPitch;frame(items);
     }
     for(const button of navButtons)listen(button,"click",()=>{
@@ -742,7 +778,7 @@
       const rootColors=[0xffbc52,0x52dfc7,0xc996ff,0xff858d,0x88bdff,0xb5db66];
       const roots=items.filter(item=>!item.parent).sort((a,b)=>a.key.localeCompare(b.key));
       for(const [index,root] of roots.entries()){
-        const members=[root,...descendants(root)];
+        const members=[root,...descendants(root)].filter(n=>nodes.has(n.key));
         const boundary=projectedPerimeter(new Set(members.map(item=>item.shelf)));
         const points=[];
         boundary.ring.forEach(([x,z],i)=>{
@@ -844,7 +880,8 @@
       const item=byKey.get(selectedKey);
       if(!item)return;
       cancelGesture();
-      const branch=[item,...descendants(item)].filter(n=>!hiddenChildren.has(n.key));
+      const keys=new Set([item,...descendants(item)].map(n=>n.key));
+      const branch=items.filter(n=>keys.has(n.key)&&!hiddenChildren.has(n.key));
       const points=[];
       for(const shelf of new Set(branch.map(n=>n.shelf))){
         for(let i=0;i<6;i++){
@@ -859,6 +896,10 @@
     }
     if(frameButton)listen(frameButton,"click",frameSelection);
     if(branchButton)listen(branchButton,"click",()=>{
+      const group=fileGroups.get(selectedKey);
+      if(group && group.files.length===group.bucket.children.length){
+        setFilePage(selectedKey,group.expanded?null:0);return;
+      }
       if(collapsed.has(selectedKey))collapsed.delete(selectedKey);else collapsed.add(selectedKey);
       rebuildCollapsed(true);updateSelection();
     });
@@ -872,8 +913,9 @@
       }
     }
     function isVisible(key){
+      if(fileOwners.has(key)&&!shownFiles.has(key))return false;
       if(highlightPath.has(key))return true;
-      return (!hiddenChildren.has(key)||transition?.keys.has(key)===true)&&(!changesOnly.checked||changeKeys.has(key))&&matchesArtifact(byKey.get(key),search.value.trim().toLowerCase());
+      return (!hiddenChildren.has(key)||transition?.keys.has(key)===true)&&(!changesOnly.checked||changeKeys.has(key))&&(fileGroups.get(key)?.matches>0||matchesArtifact(byKey.get(key),search.value.trim().toLowerCase()));
     }
     function fitView() {
       frame(items.filter(item=>isVisible(item.key)));
@@ -1011,6 +1053,88 @@
       if(disposed||!active||drawQueued||contextLost)return;
       drawQueued=true;requestAnimationFrame(draw);
     }
+    // Keep the full forest for selection, search and dependency tracing. Only the
+    // current page and directly inspected files take part in layout and rendering.
+    const fileGroups=new Map(),fileOwners=new Map(),searchPages=new Map();
+    let filePages=new Map(),shownFiles=new Set(),lastFileQuery="";
+    function indexFiles(){
+      fileGroups.clear();fileOwners.clear();
+      for(const bucket of inventory){
+        const files=bucketFiles(bucket);
+        if(!files.length)continue;
+        files.sort((a,b)=>a.name.localeCompare(b.name)||a.key.localeCompare(b.key));
+        fileGroups.set(bucket.key,{bucket,files,summary:fileSummary(files)});
+        for(const file of files)fileOwners.set(file.key,bucket.key);
+      }
+      for(const key of filePages.keys())if(!fileGroups.has(key))filePages.delete(key);
+    }
+    function projectFiles(){
+      const query=search.value.trim().toLowerCase(),next=new Set();
+      if(query!==lastFileQuery){lastFileQuery=query;searchPages.clear();}
+      for(const [key,group] of fileGroups){
+        const {files}=group;
+        const matches=files.filter(a=>(!changesOnly.checked||changeKeys.has(a.key))&&matchesArtifact(a,query));
+        group.matches=matches.length;
+        const start=query ? searchPages.get(key) ?? (matches.length && !matchesArtifact(group.bucket,query) ? 0 : -1)
+                          : filePages.get(key) ?? -1;
+        group.expanded=start>=0;
+        group.start=Math.min(start,Math.max(0,Math.floor((matches.length-1)/filePageSize)*filePageSize));
+        if(group.expanded){
+          for(const a of matches.slice(group.start,group.start+filePageSize))next.add(a.key);
+        }
+      }
+      if(fileOwners.has(selectedKey))next.add(selectedKey);
+      for(const key of highlightKeys)if(fileOwners.has(key))next.add(key);
+      const changed=shownFiles.size!==next.size || [...next].some(key=>!shownFiles.has(key));
+      shownFiles=next;
+      return changed;
+    }
+    function setFilePage(key,start){
+      const pages=search.value.trim()?searchPages:filePages;
+      pages.set(key,start??-1);
+      collapsed.delete(key);
+      for(let n=byKey.get(key);n;n=byKey.get(n.parent))collapsed.delete(n.parent);
+      rebuildCollapsed();
+      if(selectedKey!==key)onSelect(key);
+      updateSelection();fitView();
+    }
+    function renderFileControls(){
+      if(!fileControls)return;
+      const focus=fileControls.contains(document.activeElement)?document.activeElement.dataset.fileControl:null;
+      fileControls.hidden=!fileGroups.size;
+      fileControls.replaceChildren();
+      for(const [key,{bucket,files,summary,matches,expanded,start}] of fileGroups){
+        const row=document.createElement("div");
+        let index=0;
+        const button=(text,title,click)=>{
+          const control=document.createElement("button");
+          control.dataset.fileControl=key+"/"+index++;
+          control.type="button";control.textContent=text;control.title=title;
+          control.setAttribute("aria-label",title);control.onclick=click;
+          row.append(control);return control;
+        };
+        const count=(matches===files.length?"":matches+" of ")+files.length+" files";
+        const name=bucket.name+" · "+count;
+        const toggle=button((expanded?"▾ ":"▸ ")+name,(expanded?"Collapse ":"Expand ")+name+(summary?" · "+summary:""),
+          ()=>setFilePage(key,expanded?null:0));
+        toggle.setAttribute("aria-expanded",String(expanded));
+        if(summary){
+          const status=document.createElement("small");status.textContent=summary;row.append(status);
+        }
+        if(expanded && matches>filePageSize){
+          button("‹","Previous files in "+bucket.name,()=>setFilePage(key,start-filePageSize)).disabled=start===0;
+          const range=document.createElement("small");
+          range.textContent=(start+1)+"–"+Math.min(matches,start+filePageSize)+" / "+matches;
+          row.append(range);
+          button("›","Next files in "+bucket.name,()=>setFilePage(key,start+filePageSize)).disabled=start+filePageSize>=matches;
+        }
+        fileControls.append(row);
+        if(focus){
+          const button=[...row.children].find(el=>el.dataset.fileControl===focus);
+          if(button)(button.disabled?toggle:button).focus({preventScroll:true});
+        }
+      }
+    }
     function reveal(key){
       search.value="";
       if(changesOnly.checked&&!changeKeys.has(key))changesOnly.checked=false;
@@ -1033,12 +1157,22 @@
       }else if(trace.value){
         relationship.append(trace.selectedOptions[0].textContent+" · recorded Pulumi dependencies ");
         if(!links.length)relationship.append("· None recorded");
-        for(const [source,destination] of links)relationship.append(" ",endpoint(trace.value==="out"?destination:source));
+        const grouped=new Map();
+        for(const [source,destination] of links){
+          const key=trace.value==="out"?destination:source;
+          if(fileOwners.has(key)&&!shownFiles.has(key)){
+            const owner=fileOwners.get(key);
+            grouped.set(owner,(grouped.get(owner)||0)+1);
+          }else relationship.append(" ",endpoint(key));
+        }
+        for(const [key,count] of grouped)relationship.append(" · "+count+" grouped files in ",endpoint(key));
       }
     }
     function updateSelection() {
       const selected=byKey.get(selectedKey);family=selectionFamily(selected,byKey);selectedLabel.hidden=!selected;
-      const nextLinks=tracePairs(items,selected,trace.value);
+      if(projectFiles()){relayout();syncArtifacts();updateMessage();}
+      renderFileControls();
+      const nextLinks=tracePairs(inventory,selected,trace.value);
       if(JSON.stringify(nextLinks)!==JSON.stringify(links)){
         edgesDirty=true;links=nextLinks;
         for(const pair of links)for(const key of pair)for(let n=byKey.get(key);n;n=byKey.get(n.parent))collapsed.delete(n.parent);
@@ -1049,7 +1183,8 @@
       if(frameButton)frameButton.disabled=!selected;
       if(branchButton){
         branchButton.hidden=!selected?.children.length;
-        const expanded=!collapsed.has(selectedKey);
+        const group=fileGroups.get(selectedKey);
+        const expanded=group && group.files.length===selected.children.length ? group.expanded : !collapsed.has(selectedKey);
         branchButton.title=expanded?"Collapse branch":"Expand branch";
         branchButton.setAttribute("aria-label",branchButton.title);
         branchButton.setAttribute("aria-expanded",String(expanded));
@@ -1063,34 +1198,36 @@
           const crumb=document.createElement("button");crumb.type="button";crumb.textContent=n.name;
           crumb.onclick=event=>onSelect(n.key,event);selectedLabel.append(crumb);
         }
-        for(const n of new Set([...(changesOnly.checked?items.filter(n=>changeMarks.has(n.action)):[]),...path,...[...collapsed].map(k=>byKey.get(k)).filter(Boolean)])){
+        for(const n of new Set([...(changesOnly.checked?items.filter(n=>changeMarks.has(n.action)):[]),...path,...[...fileGroups.values()].map(g=>g.bucket),...[...collapsed].map(k=>byKey.get(k)).filter(Boolean)])){
           const label=document.createElement("span");label.dataset.key=n.key;label.textContent=changesOnly.checked&&changeMarks.has(n.action)?changeMarks.get(n.action)+" "+n.action+" · "+n.name:n.name;
           if(collapsed.has(n.key))label.textContent+=" · "+descendants(n).length+" hidden";
+          else if(fileGroups.has(n.key))label.textContent+=" · "+fileGroups.get(n.key).files.length+" files";
           labels.append(label);
         }
       }else if(selected)selectedLabel.textContent=selected.name;
       updateVisibility();requestDraw();
     }
     function relayout(){
-      items=layoutArtifacts(inventory,Number(spacing.value)/100);
-      byKey=new Map(items.map(a=>[a.key,a]));
+      items=layoutTree(inventory,Number(spacing.value)/100,a=>!fileOwners.has(a.key)||shownFiles.has(a.key));
     }
     const cameraViews=new Map();
     let cameraScope=null;
-    function setArtifacts(artifacts,scope="",viewScope=scope) {
+    function setArtifacts(snapshot,scope="",viewScope=scope) {
       const switched=cameraScope!==viewScope;
       if(switched){
         if(cameraScope!==null && items.length){
-          cameraViews.set(cameraScope,{yaw,pitch,distance,target:[...target],cropSize,cropX,cropY});
+          cameraViews.set(cameraScope,{yaw,pitch,distance,target:[...target],cropSize,cropX,cropY,filePages});
         }
         cancelGesture();
-        cameraScope=viewScope;
+        cameraScope=viewScope;filePages=cameraViews.get(viewScope)?.filePages||new Map();searchPages.clear();
       }
       highlightKeys.clear();highlightPath.clear();
       if(projectScope!==scope){transition=null;switchProject(scope);}
       const previousStructure=items.map(a=>a.key+"\0"+a.parent).join("\n");
-      inventory=artifacts;relayout();
-      changeKeys=previewKeys(items,byKey);
+      inventory=artifactTree(snapshot);
+      byKey=new Map(inventory.map(a=>[a.key,a]));
+      changeKeys=previewKeys(inventory,byKey);
+      indexFiles();projectFiles();relayout();
       if(inspected){
         const destination=byKey.get(inspected.destination),source=byKey.get(inspected.source);
         if(!source||!destination||(inspected.meaning==="depends on (Pulumi)"?
@@ -1121,8 +1258,13 @@
     function setHighlight(keys) {
       const next=new Set((Array.isArray(keys)?keys:[keys]).filter(key=>byKey.has(key)));
       if(next.size===highlightKeys.size&&[...next].every(key=>highlightKeys.has(key)))return;
+      // Hovering a whole dependency list should not recreate a large shelf.
+      if(next.size>filePageSize)for(const key of [...next]){
+        if(fileOwners.has(key)){next.delete(key);next.add(fileOwners.get(key));}
+      }
       highlightKeys=next;highlightPath.clear();
       for(const key of next)for(let n=byKey.get(key);n;n=byKey.get(n.parent))highlightPath.add(n.key);
+      if(projectFiles()){relayout();syncArtifacts();}
       edgesDirty=true;updateVisibility();requestDraw();
     }
     function activate() {if(disposed)return;active=true;if(items.length)initialize();requestDraw();}
@@ -1287,7 +1429,7 @@
     });
     listen(search,"keydown",event=>{
       if(event.key==="Enter"){const query=search.value.trim().toLowerCase();
-        const first=query&&items.find(item=>matchesArtifact(item,query)&&(!changesOnly.checked||changeKeys.has(item.key)));
+        const first=query&&inventory.find(item=>matchesArtifact(item,query)&&(!changesOnly.checked||changeKeys.has(item.key)));
         if(first){event.preventDefault();reveal(first.key);}}
     });
     listen(search,"input",updateSelection);
@@ -1310,6 +1452,7 @@
   if(typeof window!=="undefined"){
     window.createArtifactTopology=createArtifactTopology;
     window.artifactHierarchy=hierarchy;
+    window.topologyBucketFiles=bucketFiles;
     window.defaultTopologyHost=defaultHost;
   }
   if(typeof module!=="undefined"&&module.exports)module.exports={tracePairs,previewKeys,categoryFor,layoutArtifacts,perspective,lookAt,multiply,project,modelPathFor,matchesArtifact,visibleEdges,selectionFamily,projectedPerimeter};

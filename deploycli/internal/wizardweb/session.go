@@ -90,6 +90,7 @@ type ArtifactView struct {
 	Feature        string   `json:"feature,omitempty"`
 	Action         string   `json:"action,omitempty"`
 	Presence       string   `json:"presence"`
+	CheckFailed    bool     `json:"checkFailed,omitempty"`
 }
 
 type InventoryView struct {
@@ -784,6 +785,7 @@ func (s *Session) setInventory(report reporting.Report, source string) {
 			Component:   a.Component, Parent: s.redact(a.Parent), Owner: s.redact(a.Owner), Feature: s.redact(a.Feature),
 			Dependencies: dependencies,
 			Action:       a.PlannedAction, Presence: string(a.Observation.Status),
+			CheckFailed: a.Observation.Reason == reporting.CheckFailed,
 		})
 	}
 	// Live inventory exposes observations and diagnostics, excluding provider configuration.

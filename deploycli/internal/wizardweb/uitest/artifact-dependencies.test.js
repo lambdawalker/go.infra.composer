@@ -138,3 +138,24 @@ test("empty relationship sections do not offer group previews", () => {
     assert.equal(title.onpointerenter, undefined);
   }
 });
+
+test("bucket details keep ordinary dependencies visible and file links in closed disclosures", () => {
+  const window = {};
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, "..", "ui", "artifact-dependencies.js"), "utf8"),
+    {window, document: {createElement: element}});
+  const files = Array.from({length:10}, (_, i) => ({key:"file-"+i, dependencies:["web"]}));
+  const policy = {key:"policy", dependencies:["web"]};
+  const bucket = {key:"web", children:[policy,...files], files:new Set(files)};
+  const container = element("div");
+  let selected;
+  window.renderArtifactDependencies(container,bucket,[bucket,...files,policy],item=>{selected=item;});
+  for(const list of [container.children[3],container.children[5]]){
+    assert.equal(list.children.length,2);
+    assert.equal(list.children[0].children[0].textContent,"policy");
+    const group=list.children[1].children[0];
+    assert.equal(group.tag,"details");assert.ok(!group.open);
+    assert.equal(group.children[0].textContent,"10 S3 files");
+    group.children[1].children[9].children[0].onclick();
+    assert.equal(selected,files[9]);
+  }
+});

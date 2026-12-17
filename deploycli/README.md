@@ -17,6 +17,20 @@ artifact keeps its blue border. Hidden targets are revealed temporarily without
 changing filters or collapsed branches; clicking a row still selects the artifact.
 Switching targets restores the camera for that workspace and deployment scope, including same-named environments in different AWS accounts.
 
+### Inspect S3 uploads
+
+When a bucket has eight or more leaf objects, **Topology** opens with the files
+collapsed. The button above the scene shows the bucket name and file count.
+Beside it you can see planned changes, missing files and failed checks. Expand
+the bucket's files to browse 19 at a time, or enter an object key in **Find
+artifact** and press Enter. **Changes only** keeps the bucket visible for
+changed files. **Home** resets file pages. The tree, details and offline HTML
+report retain the individual objects. A bucket policy or other resource stays
+separate from its files.
+
+Composer uses the [recorded S3 relationships](../reporting/README.md) for this
+view. Existing Pulumi resources and their deployment plans stay unchanged.
+
 ## Define a deployment
 
 Every project must follow the [Pulumi component hierarchy](../adapters/pulumi/README.md#required-component-hierarchy).

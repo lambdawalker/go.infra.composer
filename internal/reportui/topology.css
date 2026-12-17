@@ -81,3 +81,11 @@
 .preview-workspace #topology-trace {width:auto;padding:0 6px}
 .preview-workspace #topology-search {width:12ch;padding:0 6px}
 .preview-workspace #topology-opacity-number {width:7ch;padding:0 3px;text-align:right;cursor:text}
+
+.preview-workspace #topology-files:not([hidden]) {display:flex;flex-wrap:wrap;gap:6px 16px;max-height:90px;overflow:auto;margin-bottom:9px}
+.preview-workspace #topology-files>div {display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.preview-workspace #topology-files small {font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+.preview-workspace #topology-files button {font:inherit;font-size:12px;line-height:16px;min-height:26px;padding:3px 9px;cursor:pointer;border-radius:5px;background:var(--surface);color:var(--text);border:1px solid var(--line);overflow-wrap:anywhere}
+.preview-workspace #topology-files button:is([aria-expanded=true],:hover):enabled {color:var(--blue);border-color:currentColor}
+.preview-workspace #topology-files button:disabled {opacity:.5;cursor:default}
+.preview-workspace #topology-files button:focus-visible {outline:2px solid var(--focus);outline-offset:-2px}
