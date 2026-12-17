@@ -62,7 +62,7 @@ test("chooses the same AWS service for the 3D model and artifact icon", () => {
     "aws:apigatewayv2/integration:Integration":"api-gateway-integration",
     "aws:apigatewayv2/route:Route":"api-gateway-route", "aws:apigatewayv2/api:Api":"api-gateway",
     "aws:lambda/function:Function":"lambda", "aws:lambda/permission:Permission":"lambda-permission",
-    "aws:s3/stateBucket":"s3", "aws:s3:Bucket":"s3", "aws:s3/bucketObjectv2:BucketObjectv2":"s3",
+    "aws:s3/stateBucket":"s3", "aws:s3:Bucket":"s3", "aws:s3/bucketV2:BucketV2":"s3",
     "aws:rds/instance:Instance":"rds", "aws:neptune/cluster:Cluster":"neptune",
     "aws:dynamodb/table:Table":"dynamodb", "aws:apigatewayv2/authorizer:Authorizer":"api-gateway",
     "aws:acm/certificate:Certificate":"acm", "aws:cloudwatch/logGroup:LogGroup":"cloudwatch",
@@ -81,16 +81,23 @@ test("chooses the same AWS service for the 3D model and artifact icon", () => {
   }
 });
 
-test("CloudFront resources have distinct matching artwork in the tree and topology", () => {
-  for (const [kind, slug] of [
-    ["Distribution", "distribution"],
-    ["OriginAccessControl", "origin-access-control"],
-    ["ResponseHeadersPolicy", "response-headers-policy"]
+test("distribution, bucket and sign-in resources use matching tree icons and topology models", () => {
+  for (const [service, kind, slug] of [
+    ["cloudfront", "Distribution", "distribution"],
+    ["cloudfront", "OriginAccessControl", "origin-access-control"],
+    ["cloudfront", "ResponseHeadersPolicy", "response-headers-policy"],
+    ["s3", "BucketPublicAccessBlock", "public-access-block"],
+    ["s3", "BucketServerSideEncryptionConfigurationV2", "bucket-encryption"],
+    ["s3", "BucketVersioningV2", "bucket-versioning"],
+    ["s3", "BucketPolicy", "bucket-policy"],
+    ["s3", "BucketObjectv2", "object"],
+    ["s3", "BucketObject", "object"],
+    ["cognito", "UserPoolDomain", "user-pool-domain"]
   ]) {
     const resource = kind[0].toLowerCase() + kind.slice(1);
-    for (const type of [`aws:cloudfront/${resource}:${kind}`, `aws:cloudfront:${kind}`]) {
-      assert.equal(awsIconFor(type), `/icons/aws/cloudfront-${slug}.svg`);
-      assert.equal(modelPathFor(type, awsIconFor), `/models/aws/cloudfront-${slug}.glb`);
+    for (const type of [`aws:${service}/${resource}:${kind}`, `aws:${service}:${kind}`]) {
+      assert.equal(awsIconFor(type), `/icons/aws/${service}-${slug}.svg`, type);
+      assert.equal(modelPathFor(type, awsIconFor), `/models/aws/${service}-${slug}.glb`, type);
     }
   }
   assert.equal(awsIconFor("aws:cloudfront/originAccessIdentity:OriginAccessIdentity"), "");
@@ -902,6 +909,9 @@ test("bulk files cost no scene nodes or shelf space until requested, then page i
     assert.deepEqual(Array.from(node.position.toArray()),item.position);
   }
   assert.equal(controls()[0].attributes["aria-expanded"],"false");
+  assert.ok(h.loads.has("/models/aws/s3.glb"));
+  assert.ok(h.loads.has("/models/aws/s3-bucket-policy.glb"));
+  assert.ok(!h.loads.has("/models/aws/s3-object.glb"), "collapsed files do not load the sheet model");
   assert.match(controls()[0].textContent,/web.*240 files/);
   assert.match(controls()[0].title,/1 added.*1 updated.*1 replaced.*1 removed.*1 missing/);
   controls()[0].onclick();h.flush();
@@ -910,6 +920,8 @@ test("bulk files cost no scene nodes or shelf space until requested, then page i
   assert.ok(files().some(o=>o.userData.artifactKey==="asset-0"));
   controls().at(-1).onclick();h.flush();
   assert.ok(files().some(o=>o.userData.artifactKey==="asset-19"));
+  assert.equal(h.loadRequests.filter(path=>path==="/models/aws/s3-object.glb").length,1,
+    "all visible files and subsequent pages share one sheet model");
   h.topology.setArtifacts(inventory.slice().reverse());h.flush();
   assert.ok(files().some(o=>o.userData.artifactKey==="asset-19"));
   controls()[0].onclick();h.flush();
