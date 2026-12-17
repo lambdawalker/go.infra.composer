@@ -133,6 +133,32 @@ start the browser wizard directly. Both flags work with `infra-deploy`,
 without opening a browser. Build, cache cleanup, and settings export skip the
 interface question.
 
+### Option visibility
+
+Every user-facing deployment option must have a place in the wizard. Put a setting
+in **Settings**, an operation in **Actions** or its related workflow, and a
+policy that affects the next plan in the target summary or preview. Advanced
+controls can be grouped behind a clearly labeled section.
+
+When a manifest, saved record, or launch option controls a capability, show
+its effective state and source before it affects the operator's next decision.
+Use an editable control for settings the operator owns. Use a read-only or
+disabled control with a reason for a value fixed by project policy, target
+identity, permissions, or a missing prerequisite. Keep the parent capability
+visible when subordinate fields are conditional. For example, show **Enable
+custom domain** even when it is off, and show it checked and read-only when
+`DeploymentDomain` requires it.
+
+The browser and CLI use the same validation and approval rules. An option
+that can only be set before launch should show the effective session value
+and where to change it. Credential controls show availability or saved status
+and accept replacement input through the vault workflow.
+
+When adding or changing an option, check that its enabled, disabled, and
+inapplicable states are understandable from the relevant stack's workspace.
+See the [configuration design](https://github.com/lambdawalker/design.infra.composer/blob/main/docs/configuration-and-administration.md)
+and [current wizard visibility audit](docs/wizard-option-visibility-audit.md).
+
 ### Browser ports
 
 The first browser launch reserves a port on `127.0.0.1` for the repository
