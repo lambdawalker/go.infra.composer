@@ -123,9 +123,13 @@ const customLandmarks = {
   "aws/api-gateway-integration.glb": ["Amethyst clevis fork", "Mandarin coupling tongue", "Brushed silver pivot pin"],
   "aws/api-gateway-stage.glb": ["Six sided direction pole", "dev • cantilever", "qa • cantilever", "prod • cantilever"],
   "aws/cognito-user-pool-client.glb": ["Person silhouette", "Engraved glass plaque", "Twelve-tooth open gear", "Stepped octagonal client frame"],
+  "aws/cognito-user-pool-domain.glb": ["Hinge jamb", "Door panel", "Ruby profile head", "Ruby profile shoulders"],
   "aws/eventbridge-target.glb": ["Hinged nickel mail flap", "Faceted raspberry mail slot bezel", "Left pointing triangular closure", "Amber envelope - short edge entering"],
   "aws/api-gateway-route.glb": ["Round apex pivot", "Round port scale cap", "Pierced brace eye", "Graduated outer arc", "Nickel index arm", "Diagonal telescope barrel", "Cyan packet slider"],
   "aws/api-gateway.glb": ["Aperture rim", "Iris blade 03", "Chevron 08", ...gatewayPackets],
+  "aws/cloudfront-distribution.glb": ["Amethyst globe", "Meridian bracket", "Delivery orbit", "Edge location 1", "Edge location 4"],
+  "aws/cloudfront-origin-access-control.glb": ["Lock body", "Shackle", "Front keyhole", "Rear keyhole"],
+  "aws/cloudfront-response-headers-policy.glb": ["Frosted plaque", "Header band", "Header line 2", "Scalloped ribbon seal"],
   "aws/cloudwatch.glb": ["Ticker housing", "Left raised rim", "Right raised rim", "Glass bottom plate", "Feed slot", "Feed roller"],
   "aws/cognito.glb": ["Swept ruby-glass leg", "Spindle", "Fluted thumbwheel", "Profile card 01", "Profile card 34", "Profile head", "Profile shoulders"],
   "aws/dynamodb.glb": ["Key puzzle piece", "Value puzzle piece"],
@@ -143,6 +147,11 @@ const customLandmarks = {
   "aws/secretsmanager.glb": ["Open ruby door", "Raised door panel", "Wheel hub", "Wheel spoke 3", "Secret cartridge", "Upper cartridge band"],
   "aws/ses.glb": ["Engraved glass plaque", "Certificate frame", "Envelope flap", "Scalloped ribbon seal", "Ribbon tail left", "Ribbon tail right"],
   "random/random-bytes.glb": ["Tipped teal dice cup", "Inside die honey core", "Settled die honey core", "Tumbling die honey core"],
+  "aws/s3-public-access-block.glb": ["S3 bucket", "Octagonal lid", "Bent hasp", "Hasp eye", "Shackle", "Lock body"],
+  "aws/s3-bucket-encryption.glb": ["S3 bucket", "Key bow", "Stem", "End bit"],
+  "aws/s3-bucket-versioning.glb": ["S3 bucket", "Dial", "Hour hand", "Minute hand", "Continuous counterclockwise arrow"],
+  "aws/s3-bucket-policy.glb": ["Frosted plaque", "Bucket emblem", "Policy line 3", "Scalloped ribbon seal"],
+  "aws/s3-object.glb": ["Page and inner radius", "Turned corner and outer radius", "Continuous sheet edge"],
   "aws/s3.glb": ["S3 bucket", "Stored object 1", "Stored object 2", "Stored object 3"]
 };
 
@@ -178,6 +187,33 @@ test("the shipped renderer loads every embedded service model without external r
     }), file + " includes volume-tinted glass");
     if (customLandmarks[relativePath]) {
       if (certificateEmblems[file]) checkCertificate(meshes, THREE, certificateEmblems[file]);
+      if (file === "cloudfront-distribution.glb") {
+        const locations = meshes.filter(mesh => mesh.userData.name.startsWith("Edge location "));
+        assert.equal(locations.length, 4);
+        assert.equal(new Set(locations.map(mesh => mesh.geometry)).size, 1, "edge locations share geometry");
+      }
+      if (file === "s3-public-access-block.glb" || file === "s3-bucket-encryption.glb" || file === "s3-bucket-versioning.glb") {
+        assert.ok(!meshes.some(m => m.userData.name.startsWith("Stored object")), "only the plain bucket displays stored files");
+      }
+      if (file === "cognito-user-pool-domain.glb") {
+        const ray = new THREE.Raycaster(new THREE.Vector3(.3, .6, 2), new THREE.Vector3(0, 0, -1));
+        assert.equal(ray.intersectObject(gltf.scene, true).length, 0, "the doorway is open above the profile");
+      }
+      if (file === "s3-object.glb") {
+        const ray = new THREE.Raycaster(new THREE.Vector3(.28, .4, 2), new THREE.Vector3(0, 0, -1));
+        const [corner, page] = ray.intersectObject(gltf.scene, true);
+        assert.equal(corner.object.userData.name, "Turned corner and outer radius");
+        assert.equal(page.object.userData.name, "Page and inner radius");
+        assert.ok(page.distance - corner.distance > .1, "the turned corner sits above the page");
+      }
+      if (file === "cloudfront-response-headers-policy.glb" || file === "s3-bucket-policy.glb") {
+        const plaque = meshes.find(mesh => mesh.userData.name === "Frosted plaque");
+        const frame = meshes.find(mesh => mesh.userData.name === "Certificate frame");
+        assert.notEqual(plaque.material, frame.material);
+        for (const part of meshes.filter(mesh => mesh !== plaque)) {
+          assert.equal(part.material, frame.material, part.name + " matches the policy frame");
+        }
+      }
       if (file === "cloudwatch.glb") {
         const paper = meshes.filter(m=>["Frosted ivory glass","Engraved smoked ivory"].includes(m.material.name));
         const ray = new THREE.Raycaster();

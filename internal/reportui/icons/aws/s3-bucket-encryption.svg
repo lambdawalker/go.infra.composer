@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>S3 bucket encryption</title>
+  <path d="M9 36h46l-5 22-9 4H23l-9-4z" fill="#59b859"/>
+  <path d="M13 37l9 3 3 22-11-4zm38 0-9 3-3 22 11-4z" fill="#3b913e"/>
+  <path d="M5 33l14-5h26l14 5v5l-14 5H19L5 38z" fill="#256036"/>
+  <path d="M5 33l13-4h28l13 4-13 6H18z" fill="#8fe783"/>
+  <path d="M12 34l8-3h24l8 3-8 3H20z" fill="#173c28"/>
+  <g transform="translate(43 12) rotate(-31)">
+  <path d="M-39-3H-8v6h-31zm0 0v-9h5v9zm9 0v-7h5v7zm15-3h4V6h-4z" fill="#ffbc4e"/>
+  <path d="M-34-1h17v2h-17z" fill="#ffe09a"/>
+  <circle r="8.2" stroke="#ffbc4e" stroke-width="6.1" fill="none"/>
+  </g>
+</svg>

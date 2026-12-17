@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Cognito sign-in domain</title>
+  <path d="M6 55V9h7v46zm45 0V9h7v46z" fill="#da3961"/>
+  <rect x="4" y="3" width="56" height="9" rx="3" fill="#ef5e7c"/>
+  <path d="M4 54h56v6H4z" fill="#d23d63"/>
+  <path d="M11 12l16 6v45l-16-7z" fill="#ae1746"/>
+  <path d="M14 17l9 3v35l-9-4z" fill="#e64f71"/>
+  <circle cx="22" cy="38" r="2.6" fill="#ffbc4e"/>
+  <circle cx="39" cy="27" r="6.5" fill="#ff7895"/>
+  <path d="M29 46a10 10 0 0 1 20 0v1H29z" fill="#f25a83"/>
+</svg>

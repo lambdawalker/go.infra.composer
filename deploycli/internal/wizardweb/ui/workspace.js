@@ -23,7 +23,7 @@
     const service = resource.split("/")[0];
     const kind = (type.split(":").at(-1) || "Resource").split("/").at(-1)
       .replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/[_-]+/g, " ").toLowerCase();
-    const labels = {apigatewayv2:"API Gateway", dynamodb:"DynamoDB", lambda:"Lambda", cognito:"Cognito", ses:"SES", kms:"KMS", iam:"IAM", acm:"Certificate Manager", s3:"S3", route53:"Route 53", secretsmanager:"Secrets Manager", random:"Random", "email-verification":"Email verification"};
+    const labels = {apigatewayv2:"API Gateway", cloudfront:"CloudFront", dynamodb:"DynamoDB", lambda:"Lambda", cognito:"Cognito", ses:"SES", kms:"KMS", iam:"IAM", acm:"Certificate Manager", s3:"S3", route53:"Route 53", secretsmanager:"Secrets Manager", random:"Random", "email-verification":"Email verification"};
     const family = provider === "aws" && service === "cloudwatch" ? (/event/i.test(kind) ? "EventBridge" : "CloudWatch") :
       provider === "cloudflare" ? "Cloudflare" : labels[provider === "aws" ? service : provider === "apexfission" ? service : provider];
     return family ? family + " · " + kind : kind;

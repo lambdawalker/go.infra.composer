@@ -8,6 +8,9 @@ For engraved certificate icons, use one shared accent glass material for the fra
 
 | Local file | Design | SHA-256 |
 | --- | --- | --- |
+| `cloudfront-distribution.glb` | Amethyst globe on a nickel stand with four cyan edge locations around the tilted orbit | `a4e18e742ef381d07ec1915720fa6b6b4e691a4344d7adc5a1add3971bbde35c` |
+| `cloudfront-origin-access-control.glb` | Violet glass padlock with a graphite nickel shackle and cyan keyholes on both faces | `bb5ccffee8dc1bd84055e921d93dafe04a6957840e2f5a0952b3b245ff5e0588` |
+| `cloudfront-response-headers-policy.glb` | Frosted glass plaque with a raised violet header band, two rows and a matching ribbon seal | `34b67baf14a5279081bc51e81ac80a329f20c37e67bdb09747a2234ef842eb0c` |
 | `../random/random-bytes.glb` | Tipped octagonal teal glass cup with three amber dice | `072515bbdc26cceef257913e95bc51b9eef9c042be214525ccda14c7cdb27333` |
 | `eventbridge-rule.glb` | Perforated rose-glass postage stamp with an amber envelope and ruby cancellation marks | `0cf36c98b5ffd0c4b81d325df07561f04f4f0683ecd5eabe569b97956b9163cd` |
 | `eventbridge-target.glb` | Open raspberry glass mail slot with a matching full-size nickel flap and portrait amber envelope | `11f9bc7acbfcaa04a24fedea42ecf2bbf992c601972be62b75b912fb640f23f1` |
@@ -17,6 +20,7 @@ For engraved certificate icons, use one shared accent glass material for the fra
 | `secret-version.glb` | Scratched champagne glass manuscript with translucent garnet edges, a woven teal binding and ruby wax seal | `8aa791cff37ed8fb62408ee5ac6bb43731b1ab61fad4827a4790a626b91` |
 | `secretsmanager.glb` | Ruby glass vault with an exterior three-spoke handle and a frosted cyan secret cartridge | `03199dfc8c74b21bfe41f280961751e847d23de3ce97fd00e221cf6d3e9ca637` |
 | `eventbridge.glb` | Raspberry-glass fork with two queued entry envelopes and an amber envelope midway along each of two exits | `ca05e5083bc65f56f4ed1ed1c1a6408f944b8e75c2dfd77c41e49abfe98dfb2a` |
+| `cognito-user-pool-domain.glb` | Open ruby doorway with a user profile and an amber doorknob | `a688567a7bf7fa50cb270c2b0ba9b6773083898631625b0887dc201e0c5e126a` |
 | `cognito.glb` | Classic Rotary user directory with 34 frosted cards, a raised ruby profile and curved glass supports | `9e0a61b6565368cbe8a59f3d41c5306cd7080fd8aa551ee2163fa427f3be6b27` |
 | `cloudwatch.glb` | Raspberry glass ticker with recessed dots and message lines in darker ivory glass | `3fb61a297bf02dae3f3769ff5ba1d9842e636542d32a8bcc9470b01c337fe0d4` |
 | `acm.glb` | Engraved glass TLS certificate with a sapphire frame, raised TLS letters and ribbon seal | `1ad620958e9a3a65958274ca39eb0236a62ef83c0805a3003b5bb0a8abb43152` |
@@ -34,6 +38,11 @@ For engraved certificate icons, use one shared accent glass material for the fra
 | `../cloudflare/dns.glb` | Matching violet cloud signpost with graphite nickel arrows | `f2a0e1314a290e0088ab4ccf2b5207d0acafe5ee8a47648d7758e03da178626b` |
 | `lambda-permission.glb` | Mandarin certificate with an overhanging Lambda emblem and matching ribbon | `9d827890c3e21f12edab2a808efe84e8ea65875ebe4904886f564beeb7d24e27` |
 | `lambda.glb` | Split orange Lambda | `e5ad016aeb5e8667d15572dedd6710cb9eb3ef3c856a4f3bbbbd77d42baac13f` |
+| `s3-public-access-block.glb` | Green bucket with an octagonal lid, a nickel clasp and an amber padlock | `d6a1734e278f6274608cf7c1a469b8970feb334b34024b2bd47ff73703c32e80` |
+| `s3-bucket-encryption.glb` | Amber key above an open green bucket | `d3d5d68eb56a1d2b2b2f5800f30620ced341fa9340530842c682e58ded645a68` |
+| `s3-bucket-versioning.glb` | Clock surrounded by a mint counterclockwise arrow above an open bucket | `62c878c719d548b50edf91cdc461bcbce520918b922d9bb1023c9ec007affe0c` |
+| `s3-bucket-policy.glb` | Frosted policy plaque with a green bucket emblem, three lines and a ribbon seal | `1b52e6b603da6afb9df2ee2ce375f9ae9a32cc5b22217ce167ed1dbcb5f70216` |
+| `s3-object.glb` | Emerald sheet with a curved fold, lighter reverse and three raised lines | `9ae1c6d8a1c580e591d5c1ae800ef67ce5c1775712bb2164c7cfe9eaabeaf062` |
 | `s3.glb` | Green bucket with stored objects | `4245276248537e897fb5f28de1f86f1943ccffc17fc5d2ffe3933c99c9e539cb` |
 | `iam.glb` | Scalloped ruby permission seal with an ivory check mark and two notched ribbons | `653084edec32bb6ed0888b5500113ac0fc2359ab79e4bc6be1a383799aece8dc` |
 | `kms.glb` | Three red keys with a collar | `e8bdfb3456319afc1deedb203bf1089ba8ba3c286455427299a7b54373e77c4f` |

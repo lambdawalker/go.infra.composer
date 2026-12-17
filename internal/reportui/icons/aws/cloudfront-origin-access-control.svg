@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>CloudFront origin access control</title>
+  <path fill="none" stroke="#bac6db" stroke-width="7" d="M17 31V20a15 15 0 0 1 30 0v11"/>
+  <rect x="8" y="25" width="48" height="35" rx="6" fill="#9d66ef"/>
+  <circle cx="32" cy="42" r="13" fill="#321f55"/>
+  <path fill="#7ce8fd" d="M28.7 42a5.6 5.6 0 1 1 6.6 0l2 8H26.6Z"/>
+</svg>

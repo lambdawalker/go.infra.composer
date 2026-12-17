@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>CloudFront response headers policy</title>
+  <rect x="3" y="6" width="58" height="45" rx="5" fill="#9862eb"/>
+  <rect x="8" y="11" width="48" height="35" rx="3" fill="#e2e5fb"/>
+  <path fill="#7840d5" d="M13 16h38v7H13zm0 12h5v4h-5zm9 0h25v4H22zm-9 9h5v4h-5zm9 0h13v4H22z"/>
+  <path fill="#aa74ff" d="M42 48l-3 13 5-2 3 3 2-11 2 11 4-4 5 2-4-13z"/>
+  <circle cx="49" cy="45" r="10" fill="#aa74ff"/>
+  <circle cx="49" cy="45" r="6.5" fill="#7541c7"/>
+</svg>

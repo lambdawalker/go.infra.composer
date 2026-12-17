@@ -43,13 +43,17 @@ test("maps the email verification and discovery AWS resource families", () => {
 
 test("maps recorded state buckets and legacy abbreviated AWS types", () => {
   for (const type of ["aws:s3/stateBucket", "aws:s3/bucketV2:BucketV2", "aws:s3:Bucket",
-    "aws:s3/bucketObjectv2:BucketObjectv2", "aws:s3/bucketPolicy:BucketPolicy"]) {
+    "aws:s3/bucket:Bucket", "aws:s3:BucketLifecycleConfigurationV2", "aws:s3:BucketObjectLockConfigurationV2"]) {
     assert.equal(awsIconFor(type), "/icons/aws/s3.svg", type);
   }
   assert.equal(awsIconFor("aws:cloudwatch:EventRule"), "/icons/aws/eventbridge-rule.svg");
   assert.equal(awsIconFor("aws:apigatewayv2:Authorizer", "jwt"), "/icons/aws/api-gateway-jwt.svg");
   assert.equal(awsIconFor("aws:apigatewayv2:Authorizer"), "/icons/aws/api-gateway.svg");
   const shortened = {
+    "aws:s3:BucketObject": "s3-object", "aws:s3:BucketObjectV2": "s3-object",
+    "aws:s3:BucketServerSideEncryptionConfiguration": "s3-bucket-encryption",
+    "aws:s3:BucketVersioning": "s3-bucket-versioning",
+    "aws:cognito:UserPoolDomain": "cognito-user-pool-domain",
     "aws:lambda:Permission": "lambda-permission",
     "aws:acm:Certificate": "acm", "aws:apigatewayv2:Api": "api-gateway",
     "aws:cognito:UserPool": "cognito", "aws:dynamodb:Table": "dynamodb",
