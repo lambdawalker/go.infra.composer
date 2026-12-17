@@ -81,6 +81,22 @@ test("chooses the same AWS service for the 3D model and artifact icon", () => {
   }
 });
 
+test("CloudFront resources have distinct matching artwork in the tree and topology", () => {
+  for (const [kind, slug] of [
+    ["Distribution", "distribution"],
+    ["OriginAccessControl", "origin-access-control"],
+    ["ResponseHeadersPolicy", "response-headers-policy"]
+  ]) {
+    const resource = kind[0].toLowerCase() + kind.slice(1);
+    for (const type of [`aws:cloudfront/${resource}:${kind}`, `aws:cloudfront:${kind}`]) {
+      assert.equal(awsIconFor(type), `/icons/aws/cloudfront-${slug}.svg`);
+      assert.equal(modelPathFor(type, awsIconFor), `/models/aws/cloudfront-${slug}.glb`);
+    }
+  }
+  assert.equal(awsIconFor("aws:cloudfront/originAccessIdentity:OriginAccessIdentity"), "");
+  assert.equal(awsIconFor("aws:cloudfront/cachePolicy:CachePolicy"), "");
+});
+
 test("Cloudflare DNS records use the cloud signpost in details and topology", () => {
   for (const type of ["cloudflare:index/dnsRecord:DnsRecord", "cloudflare:DnsRecord", "cloudflare:index/record:Record"]) {
     assert.equal(awsIconFor(type), "/icons/cloudflare/dns.svg");

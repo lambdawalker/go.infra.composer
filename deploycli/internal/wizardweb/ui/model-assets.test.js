@@ -126,6 +126,9 @@ const customLandmarks = {
   "aws/eventbridge-target.glb": ["Hinged nickel mail flap", "Faceted raspberry mail slot bezel", "Left pointing triangular closure", "Amber envelope - short edge entering"],
   "aws/api-gateway-route.glb": ["Round apex pivot", "Round port scale cap", "Pierced brace eye", "Graduated outer arc", "Nickel index arm", "Diagonal telescope barrel", "Cyan packet slider"],
   "aws/api-gateway.glb": ["Aperture rim", "Iris blade 03", "Chevron 08", ...gatewayPackets],
+  "aws/cloudfront-distribution.glb": ["Amethyst globe", "Meridian bracket", "Delivery orbit", "Edge location 1", "Edge location 4"],
+  "aws/cloudfront-origin-access-control.glb": ["Lock body", "Shackle", "Front keyhole", "Rear keyhole"],
+  "aws/cloudfront-response-headers-policy.glb": ["Frosted plaque", "Header band", "Header line 2", "Scalloped ribbon seal"],
   "aws/cloudwatch.glb": ["Ticker housing", "Left raised rim", "Right raised rim", "Glass bottom plate", "Feed slot", "Feed roller"],
   "aws/cognito.glb": ["Swept ruby-glass leg", "Spindle", "Fluted thumbwheel", "Profile card 01", "Profile card 34", "Profile head", "Profile shoulders"],
   "aws/dynamodb.glb": ["Key puzzle piece", "Value puzzle piece"],
@@ -178,6 +181,19 @@ test("the shipped renderer loads every embedded service model without external r
     }), file + " includes volume-tinted glass");
     if (customLandmarks[relativePath]) {
       if (certificateEmblems[file]) checkCertificate(meshes, THREE, certificateEmblems[file]);
+      if (file === "cloudfront-distribution.glb") {
+        const locations = meshes.filter(mesh => mesh.userData.name.startsWith("Edge location "));
+        assert.equal(locations.length, 4);
+        assert.equal(new Set(locations.map(mesh => mesh.geometry)).size, 1, "edge locations share geometry");
+      }
+      if (file === "cloudfront-response-headers-policy.glb") {
+        const plaque = meshes.find(mesh => mesh.userData.name === "Frosted plaque");
+        const frame = meshes.find(mesh => mesh.userData.name === "Certificate frame");
+        assert.notEqual(plaque.material, frame.material);
+        for (const part of meshes.filter(mesh => mesh !== plaque)) {
+          assert.equal(part.material, frame.material, part.name + " matches the policy frame");
+        }
+      }
       if (file === "cloudwatch.glb") {
         const paper = meshes.filter(m=>["Frosted ivory glass","Engraved smoked ivory"].includes(m.material.name));
         const ray = new THREE.Raycaster();
