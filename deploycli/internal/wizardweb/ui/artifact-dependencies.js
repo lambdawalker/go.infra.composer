@@ -1,6 +1,6 @@
 "use strict";
 (() => {
-  function appendLinks(container, heading, artifacts, emptyMessage, navigate, bindPreview) {
+  function appendLinks(container, heading, artifacts, emptyMessage, navigate, bindPreview, files) {
     const title = document.createElement("h3");
     title.className = "subartifact-heading";
     title.textContent = heading;
@@ -18,6 +18,8 @@
     const list = document.createElement("ul");
     list.className = "detail-tree";
     list.setAttribute("aria-label", heading);
+    const grouped=files ? artifacts.filter(a=>files.has(a)) : [];
+    const fileList=document.createElement("ul");
     for (const artifact of artifacts) {
       const item = document.createElement("li");
       const button = document.createElement("button");
@@ -27,7 +29,12 @@
       button.onclick = event => navigate(artifact,event);
       bindPreview(button, artifact);
       item.append(button);
-      list.append(item);
+      (files?.has(artifact) ? fileList : list).append(item);
+    }
+    if(grouped.length) {
+      const item=document.createElement("li"), group=document.createElement("details"), title=document.createElement("summary");
+      title.textContent=grouped.length+" S3 files";
+      group.append(title);group.append(fileList);item.append(group);list.append(item);
     }
     container.append(list);
   }
@@ -51,9 +58,9 @@
       if (artifact.dependencies?.includes(selected.key)) users.push(artifact);
     }
     appendLinks(container, "Depends on", dependencies, "No dependencies recorded.", navigate, bindPreview);
-    appendLinks(container, "Used by", users, "No dependents recorded.", navigate, bindPreview);
+    appendLinks(container, "Used by", users, "No dependents recorded.", navigate, bindPreview, selected.files);
     const children = selected.children || [];
-    appendLinks(container, "Subartifacts (" + children.length + ")", children, "No subartifacts", navigate, bindPreview);
+    appendLinks(container, "Subartifacts (" + children.length + ")", children, "No subartifacts", navigate, bindPreview, selected.files);
     return () => { hovered = focused = null; update(); };
   };
 })();

@@ -53,7 +53,7 @@
   const topology = window.createArtifactTopology({
     navigation:$("topology-navigation"),axes:$("topology-axes"),box:$("topology-box"),
     stage:$("topology-stage"),canvas:$("topology-canvas"),tooltip:$("topology-tooltip"),
-    message:$("topology-message"),selectedLabel:$("topology-selected"),
+    message:$("topology-message"),selectedLabel:$("topology-selected"),fileControls:$("topology-files"),
     platformNumber:$("topology-opacity-number"),search:$("topology-search"),spacing:$("topology-spacing"),arrows:$("topology-arrows"),focus:$("topology-focus"),platformOpacity:$("topology-opacity"),glassTransparency:$("topology-glass"),
     changesOnly:$("topology-changes"),trace:$("topology-trace"),relationship:$("topology-relationship"),
     frameButton:$("topology-frame"),branchButton:$("topology-branch"),labels:$("topology-labels"),
@@ -163,6 +163,13 @@
       a.parentNode = resources.get(hierarchy.get(a.key)) || null;
       if (a.parentNode) a.parentNode.children.push(a);
     }
+    for(const a of nodes) {
+      const files = window.topologyBucketFiles?.(a) || [];
+      if(files.length) {
+        a.files = new Set(files);
+        for(const file of files) file.bucket = a;
+      }
+    }
     state.roots = nodes.filter(a => !a.parentNode);
     // Prefer the saved plan's operation when its event log was not available.
     for (const change of state.plan) change.node.action = operation(change.operation);
@@ -183,7 +190,8 @@
     if (!ownerCounts.has(ownerFilter)) ownerFilter = "";
     const previous=resources.get(state.selected?.key);
     selectionExplicit=selectionExplicit&&Boolean(previous);
-    state.selected = (selectionExplicit && previous) || window.defaultTopologyHost(state.roots) || previous || state.plan[0]?.node || nodes[0] || null;
+    const initial = window.defaultTopologyHost(state.roots) || previous || state.plan[0]?.node || nodes[0];
+    state.selected = (selectionExplicit && previous) || initial?.bucket || initial || null;
     const project = inventory.project || inventory.repository || "";
     const cameraScope = JSON.stringify([workspaceKey, scope]);
     topology.setArtifacts(nodes, project, cameraScope);
@@ -299,7 +307,7 @@
   function matches(a,q,filter) { return (!ownerFilter || ownerLabel(a) === ownerFilter) && (a.name || a.key).toLowerCase().includes(q) && (filter==="all" || filter==="changed" && a.action!=="same" && a.action!=="unknown" || filter==="unchanged" && a.action==="same" || filter==="unknown" && !a.planOnly && a.presence==="unknown"); }
   function previewDependency(artifacts) {
     const keys = new Set((Array.isArray(artifacts) ? artifacts : [artifacts]).map(a => a?.key));
-    const next = new Set(state.nodes.filter(a => keys.has(a.key)));
+    const next = new Set(state.nodes.filter(a => keys.has(a.key)).map(a => keys.size>1 && a.bucket ? a.bucket : a));
     if (next.size === dependencyPreview.size && [...next].every(a => dependencyPreview.has(a))) return;
     if (!dependencyPreview.size && next.size) previewScroll = $("list").scrollTop;
     dependencyPreview = next;
@@ -343,6 +351,7 @@
       entry.onclick = event => select(a,false,event);
       const meta = el("div", "", "tree-meta");
       meta.append(badge(a.action), artifactOwnerBadge(a, "tree-owner"));
+      if(a.files)meta.append(el("span",a.files.size+" files","badge same"));
       card.classList.toggle("tree-context", Boolean(ownerFilter) && ownerLabel(a) !== ownerFilter);
       card.append(entry, meta);
       row.append(card);
