@@ -101,3 +101,28 @@ func TestDedicatedAttachmentsRespectSharedResourcesAndPulumiScope(t *testing.T) 
 		t.Fatalf("attached a resource with another potential user: %v", got)
 	}
 }
+
+func TestS3ObjectsUseOnlyOneBucketInTheirComponent(t *testing.T) {
+	const object = "aws:s3/bucketObjectv2:BucketObjectv2"
+	items := []Artifact{
+		{Key: "app", Component: true}, {Key: "other", Component: true},
+		{Key: "web", Parent: "app", Type: "aws:s3/bucketV2:BucketV2"},
+		{Key: "data", Parent: "app", Type: "aws:s3/bucket:Bucket"},
+		{Key: "policy", Parent: "app", Type: "aws:s3/bucketPolicy:BucketPolicy", Dependencies: []string{"web"}},
+		{Key: "page", Parent: "app", Type: object, Dependencies: []string{"policy", "web", "web"}},
+		{Key: "old", Parent: "app", Type: "aws:s3/bucketObject:BucketObject", Dependencies: []string{"data"}},
+		{Key: "nested", Parent: "web", Type: object},
+		{Key: "ambiguous", Parent: "app", Type: object, Dependencies: []string{"web", "data"}},
+		{Key: "unrelated", Parent: "other", Type: object, Dependencies: []string{"web"}},
+		{Key: "unknown", Parent: "app", Type: object},
+		{Key: "component", Parent: "app", Type: object, Component: true, Dependencies: []string{"web"}},
+		{Key: "foreign", Parent: "app", Type: "example:s3:BucketObject", Dependencies: []string{"web"}},
+	}
+	want := map[string]string{"page": "web", "old": "data", "nested": "web"}
+	if got := ResolveAttachments(items, nil); !reflect.DeepEqual(got, want) {
+		t.Fatalf("S3 attachments = %v, want %v", got, want)
+	}
+	if items[5].Parent != "app" || items[6].Parent != "app" {
+		t.Fatal("changed the Pulumi parent")
+	}
+}

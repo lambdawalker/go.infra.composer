@@ -4,6 +4,14 @@
 
 Open the generated HTML directly from disk to inspect a deployment. The Summary view filters the inventory by observed status. The Topology view uses the deployment workspace renderer and a synchronized artifact inspector. Each HTML file embeds its scripts, theme, icons and models for the resource families in the snapshot. Opening the file requires no server. The text inventory is available without WebGL, and its native disclosures also work without JavaScript.
 
+For S3 uploads the HTML inventory and topology use the recorded bucket parent,
+a single bucket dependency in the same Pulumi scope, or an explicit attachment
+hint. Both generations of AWS Bucket and BucketObject are supported. Ambiguous
+dependencies remain ungrouped. A bucket with eight or more leaf objects starts
+with its files collapsed in 3D. The group shows file counts, planned changes,
+missing objects and failed checks. Search or expand the group to inspect keys.
+Every object retains its own report entry, dependency evidence and Pulumi parent.
+
 ## Model and evidence
 
 The JSON schema version is `reporting.SchemaVersion` (currently `1`). `Report` has `SchemaVersion`, `Scope`, `Metadata`, `CacheLoaded`, `Warnings []string`, and `Artifacts []Artifact`. `Scope` is a comparable struct of strings: `Application`, `Repository`, `Environment`, `Account`, `Region`, `Project`, `Backend`, `Stack`. Fill every applicable field before using cache. `Metadata` has strings `Revision`, `Operation`, `Outcome`, bool `Dirty`, and `StartedAt`, `FinishedAt` (`time.Time`). Warnings should be stable safe codes, never diagnostic text.

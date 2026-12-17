@@ -4,10 +4,12 @@ import {
   DoubleSide, HalfFloatType, LinearFilter, MeshBasicMaterial, ShaderMaterial,
   UnsignedByteType, Vector2, Vector3, WebGLRenderTarget
 } from "three";
+import {ArtifactInstances} from "./artifact-instances.mjs";
 
 export class LayeredGlass {
   constructor(renderer) {
     this.renderer = renderer;
+    this.instances = new ArtifactInstances();
     this.targets = [];
     this.size = new Vector2();
     this.point = new Vector3();
@@ -17,7 +19,11 @@ export class LayeredGlass {
       vertexShader:`
         varying vec4 clipPosition;
         void main() {
-          clipPosition = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          vec4 point = vec4(position, 1.0);
+          #ifdef USE_INSTANCING
+            point = instanceMatrix * point;
+          #endif
+          clipPosition = projectionMatrix * modelViewMatrix * point;
           gl_Position = clipPosition;
         }`,
       fragmentShader:`
@@ -52,13 +58,16 @@ export class LayeredGlass {
   }
 
   render(scene, camera, nodes) {
-    const pieces=[];
+    const pieces=[],parts=[];
     for (const {group,visual} of nodes) {
       if (!group.visible) continue;
       group.updateWorldMatrix(true,true);
       const depth=-this.point.setFromMatrixPosition(group.matrixWorld).applyMatrix4(camera.matrixWorldInverse).z;
       visual.traverseVisible(mesh=>{
-        if (!mesh.isMesh || mesh.material.visible===false || !(mesh.material.transmission>0)) return;
+        if (!mesh.isMesh || mesh.material.visible===false) return;
+        if (mesh.material.isMeshStandardMaterial && !mesh.children.length && !mesh.isSkinnedMesh &&
+            !mesh.isInstancedMesh && !mesh.morphTargetInfluences) parts.push(mesh);
+        if (!(mesh.material.transmission>0)) return;
         const bounds=this.footprint(mesh,camera);
         if (bounds) pieces.push({...bounds,group,depth,mesh,material:mesh.material,
           transmissionLayer:mesh.userData.transmissionLayer ?? 0,layer:0});
@@ -80,7 +89,7 @@ export class LayeredGlass {
       last=Math.max(last,front.layer);
     }
     const renderer=this.renderer;
-    if (!last) { renderer.render(scene,camera); return; }
+    if (!last) { this.instances.render(renderer,scene,camera,parts); return; }
     renderer.getDrawingBufferSize(this.size);
     const destination=renderer.getRenderTarget();
     let previous=null;
@@ -93,7 +102,7 @@ export class LayeredGlass {
         }
         const output=layer===last ? destination : this.target(layer%2);
         renderer.setRenderTarget(output);
-        renderer.render(scene,camera);
+        this.instances.render(renderer,scene,camera,parts);
         previous=output;
       }
     } finally {
@@ -115,6 +124,7 @@ export class LayeredGlass {
   }
 
   dispose() {
+    this.instances.dispose();
     for (const target of this.targets) target.dispose();
     this.resolved.dispose();
     this.shadowOnly.dispose();

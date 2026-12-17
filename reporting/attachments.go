@@ -5,6 +5,8 @@ import "strings"
 // Only structural AWS relationships belong in the hierarchy. A function that
 // uses a table, role or signing key is still their peer in the component.
 var attachmentHosts = map[string]string{
+	"s3:bucketobject":              "s3:bucket",
+	"s3:bucketobjectv2":            "s3:bucket",
 	"lambda:permission":            "lambda:function",
 	"iam:rolepolicy":               "iam:role",
 	"iam:rolepolicyattachment":     "iam:role",
@@ -26,6 +28,9 @@ func awsKind(typ string) string {
 		return ""
 	}
 	service, _, _ := strings.Cut(parts[1], "/")
+	if service == "s3" && parts[2] == "bucketv2" {
+		return "s3:bucket"
+	}
 	return service + ":" + parts[2]
 }
 

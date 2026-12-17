@@ -9,6 +9,12 @@ in this directory. Commit the lockfile, generated `internal/reportui/vendor/topo
 and the copied Three.js MIT license together. The model provenance is recorded
 in the [shared AWS model catalog](../../../../internal/reportui/models/aws/README.md).
 
+The compositor batches compatible copies of static model parts with Three.js
+`InstancedMesh` in each render pass. It keeps the shared transform scale on
+the batch so the glass shader sees the correct volume thickness. The original
+objects remain available for picking and individual selection outlines. Different
+materials, layers and transforms use separate draws.
+
 For nested glass with overlapping depth ranges, set the integer glTF node extra
 `transmissionLayer` on enclosing meshes. The compositor processes smaller
 values first within the same artifact. Ordinary parts default to zero.
