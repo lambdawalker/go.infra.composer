@@ -12,6 +12,10 @@ The sextant is custom artwork for API Gateway v2 routes.
 CloudFront uses a globe for distributions, a padlock for origin access controls
 and a sealed header sheet for response headers policies. These custom SVGs
 match their 3D models.
+The S3 public access block, encryption, versioning, policy and object icons
+are custom designs. The Cognito sign-in domain uses a custom open doorway.
+Buckets, user pools and app clients keep their existing icons.
+
 The other fourteen SVGs are AWS service icons downloaded from
 [AWS Icons](https://aws-icons.com/), which identifies the
 [AWS Architecture Icons](https://aws.amazon.com/architecture/icons/) package as

@@ -99,6 +99,13 @@ func TestSnapshotContainsOnlyInventoryArtworkFamilies(t *testing.T) {
 		{Type: "aws:cloudfront/originAccessControl:OriginAccessControl"},
 		{Type: "aws:cloudfront/responseHeadersPolicy:ResponseHeadersPolicy"},
 		{Type: "aws:cloudwatch/eventRule:EventRule"},
+		{Type: "aws:cognito/userPoolDomain:UserPoolDomain"},
+		{Type: "aws:s3/bucketV2:BucketV2"},
+		{Type: "aws:s3/bucketPublicAccessBlock:BucketPublicAccessBlock"},
+		{Type: "aws:s3/bucketServerSideEncryptionConfigurationV2:BucketServerSideEncryptionConfigurationV2"},
+		{Type: "aws:s3/bucketVersioningV2:BucketVersioningV2"},
+		{Type: "aws:s3/bucketPolicy:BucketPolicy"},
+		{Type: "aws:s3/bucketObjectv2:BucketObjectv2"},
 		{Type: "aws:secretsmanager/secretVersion:SecretVersion"},
 		{Type: "cloudflare:index/dnsRecord:DnsRecord"},
 	})
@@ -108,6 +115,8 @@ func TestSnapshotContainsOnlyInventoryArtworkFamilies(t *testing.T) {
 	for _, name := range []string{
 		"pulumi/component", "aws/api-gateway-route", "aws/eventbridge-rule", "aws/secret-version", "cloudflare/dns",
 		"aws/cloudfront-distribution", "aws/cloudfront-origin-access-control", "aws/cloudfront-response-headers-policy",
+		"aws/cognito-user-pool-domain", "aws/s3", "aws/s3-public-access-block", "aws/s3-bucket-encryption",
+		"aws/s3-bucket-versioning", "aws/s3-bucket-policy", "aws/s3-object",
 	} {
 		if assets["/models/"+name+".glb"] == "" || assets["/icons/"+name+".svg"] == "" {
 			t.Errorf("missing embedded artwork for %s", name)

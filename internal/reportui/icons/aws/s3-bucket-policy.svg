@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>S3 bucket policy</title>
+  <rect x="2" y="6" width="60" height="46" rx="5" fill="#63c35b"/>
+  <rect x="7" y="11" width="50" height="36" rx="2" fill="#e0fae5"/>
+  <path d="M12 26a8 8 0 0 1 16 0" stroke="#257640" stroke-width="3" fill="none"/>
+  <path fill="#257640" d="M9 24h22l-3 15H12zm25-5h17v4H34zm0 7h13v4H34zm0 7h9v4h-9z"/>
+  <path fill="#6bd762" d="M42 48l-3 13 5-2 3 3 2-11 2 11 4-4 5 2-4-13z"/>
+  <circle cx="49" cy="45" r="10" fill="#69d267"/>
+  <circle cx="49" cy="45" r="6" fill="#2f904a"/>
+</svg>

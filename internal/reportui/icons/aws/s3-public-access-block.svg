@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>S3 public access block</title>
+  <path d="M7 17h50l-6 37-10 4H23l-10-4z" fill="#59b859"/>
+  <path d="M7 17l13 4 4 37-11-4zm50 0-13 4-4 37 11-4z" fill="#318046"/>
+  <path d="M3 9l15-6h28l15 6v10l-14 6H17L3 19z" fill="#256036"/>
+  <path d="M3 9l15-6h28l15 6v6l-14 5H17L3 15z" fill="#8fe783"/>
+  <path d="M3 10l14 5h30l14-5v5l-14 6H17L3 15z" fill="#48a743"/>
+  <path d="M27 11h10v18H27z" fill="#5d696e"/>
+  <path d="M21 42V32a11 11 0 0 1 22 0v10" stroke="#d2dbe6" stroke-width="5" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M32 18v7" stroke="#939eaa" stroke-width="4" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+  <rect x="14" y="36" width="36" height="25" rx="4" fill="#ffbc4e"/>
+  <path d="M15 39h34v3H15z" fill="#ffe09a"/>
+  <circle cx="32" cy="48" r="4.3" fill="#4b3940"/>
+  <path d="M30 48h4l1 9h-6z" fill="#4b3940"/>
+</svg>
