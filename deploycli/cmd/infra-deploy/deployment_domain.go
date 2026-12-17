@@ -128,9 +128,6 @@ func domainAction() wizardweb.Option {
 // Domain selection belongs to the named deployment, so every checkout and stack
 // loads the same settings. Only provider credentials are encrypted in the vault.
 func (cli deployCLI) deploymentDomainSession(ctx context.Context, root, deployment, pass string, configure, force bool) (context.Context, error) {
-	if !cli.spec.DeploymentRegistry {
-		return ctx, nil
-	}
 	central := cli.browserDataPath(root, deployment)
 	domain, err := readDeploymentDomain(central)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
@@ -145,6 +142,9 @@ func (cli deployCLI) deploymentDomainSession(ctx context.Context, root, deployme
 		return ctx, err
 	}
 	if force || (configure && cli.spec.DeploymentDomain && (domain.Version == 0 || domain.Disabled || domain.checkPublicDomain() != nil)) {
+		if err := privateDirectory(central); err != nil {
+			return ctx, err
+		}
 		unlock, err := operationLock(filepath.Join(central, "workspace.lock"))
 		if err != nil {
 			return ctx, err
@@ -320,9 +320,6 @@ func collectDeploymentDomain(ctx context.Context, current deploymentDomain, cred
 }
 
 func (cli deployCLI) domainFields(root, deployment, environment string, editAction bool) []wizardweb.Field {
-	if !cli.spec.DeploymentRegistry {
-		return nil
-	}
 	domain, _ := readDeploymentDomain(cli.browserDataPath(root, deployment))
 	switchField := customDomainField(domain, cli.spec.DeploymentDomain)
 	switchField.ReadOnly = true
@@ -379,9 +376,6 @@ func pulumiPassphraseField(private string) wizardweb.Field {
 }
 
 func (cli deployCLI) domainConfig(ctx context.Context, deployment, environment string) ([][2]string, error) {
-	if !cli.spec.DeploymentRegistry && !cli.spec.DeploymentDomain {
-		return nil, nil
-	}
 	domain := domainFrom(ctx)
 	if domain.Version == 0 && !cli.spec.DeploymentDomain {
 		return nil, nil

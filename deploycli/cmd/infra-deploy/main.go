@@ -383,10 +383,7 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 	if *refreshReport && *action != "report" {
 		return errors.New("--refresh-report requires --action report")
 	}
-	allowedActions := map[string]bool{"setup": true, "build": true, "clean-cache": true, "preview": true, "deploy": true, "status": true, "destroy": true, "destroy-all": true, "github-setup": true, "github-teardown": true, "report": true, wizardweb.DriftAction: true}
-	if cli.spec.DeploymentRegistry {
-		allowedActions["configure-domain"] = true
-	}
+	allowedActions := map[string]bool{"setup": true, "build": true, "clean-cache": true, "preview": true, "deploy": true, "status": true, "destroy": true, "destroy-all": true, "github-setup": true, "github-teardown": true, "report": true, "configure-domain": true, wizardweb.DriftAction: true}
 	if cli.spec.DeploymentRegistry && cli.spec.DiscoveryStack != nil {
 		for _, action := range indexActions(sharedIndexRecord{}) {
 			allowedActions[action.Value] = true
@@ -610,14 +607,14 @@ func (cli deployCLI) runWizard(ctx context.Context, args []string, showActions b
 			}
 		}
 	}
-	if cli.spec.DeploymentRegistry && *ci {
+	if *ci {
 		domain, err := readDeploymentDomain(cli.browserDataPath(root, *project))
 		if err != nil && !errors.Is(err, os.ErrNotExist) {
 			return fmt.Errorf("load deployment domain: %w", err)
 		}
 		ctx = context.WithValue(ctx, deploymentDomainKey{}, domain)
 	}
-	if cli.spec.DeploymentRegistry && !*ci && *exportPath == "" && batch == nil && *action != "configure-domain" {
+	if !*ci && *exportPath == "" && batch == nil && *action != "configure-domain" {
 		configure := (!actionExplicit && !showActions) || requiresIndex(*action) || *action == "deploy-index" || *action == "preview-index"
 		vaultPassphrase, e = retryVaultUnlock(ctx, vaultPassphrase, func(pass string) error {
 			var err error

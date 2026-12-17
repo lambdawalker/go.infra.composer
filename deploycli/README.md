@@ -583,10 +583,10 @@ state location for recovery and redeployment.
 
 ### Deployment domain and shared credentials
 
-Named deployments have a **Domain** section in the Settings of the shared
-index and every environment. Open **Edit domain settings** there or choose
-**Configure domain and credentials** in Actions. **Enable custom domain**
-applies to the entire named deployment and starts off for optional domains.
+The **Domain** section appears in Settings for every environment and shared
+index. Open **Edit domain settings** there or choose **Configure domain and
+credentials** in Actions. **Enable custom domain** applies to the entire
+deployment and starts off for optional domains.
 Select
 Cloudflare or AWS Route 53 and a base domain within a public DNS zone you control.
 Cloudflare requires a token with Zone Read and DNS Edit access. Route 53 uses
@@ -597,7 +597,8 @@ The zone must be accessible to every stack's selected credentials.
 The wizard saves nonsecret domain settings in
 `~/.infra-composer/<deployment>/domain.json` and shared Cloudflare/GitHub tokens
 in the encrypted `credentials.bin` alongside it. Stack Pulumi passphrases remain
-in their own encrypted vaults. Blank token fields keep saved credentials.
+in their own encrypted vaults. Standalone deployments store the domain record
+and its vault under the checkout's `.deploy/`. Blank token fields keep saved credentials.
 **Configure domain and credentials** reopens the dialog from either stack's
 Actions. Changes take effect when each stack is next deployed; updating a setting
 does not itself change DNS or infrastructure.

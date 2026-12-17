@@ -49,8 +49,12 @@ func TestDeploymentDomainValidationAndDistinctHostnames(t *testing.T) {
 
 func TestOptionalDomainSettingsForIndexAndEnvironment(t *testing.T) {
 	cli := fixture(t, "email")
-	cli.spec.DeploymentRegistry = true
 	root := t.TempDir()
+	standalone := cli.domainFields(root, "site-ibis", "dev", true)
+	if len(standalone) != 1 || standalone[0].Kind != "checkbox" || standalone[0].Value != "false" {
+		t.Fatalf("missing Domain settings for standalone environment: %+v", standalone)
+	}
+	cli.spec.DeploymentRegistry = true
 	for _, env := range []string{"", "dev"} {
 		fields := cli.domainFields(root, "site-ibis", env, true)
 		if len(fields) != 1 || fields[0].Kind != "checkbox" || fields[0].Value != "false" ||
