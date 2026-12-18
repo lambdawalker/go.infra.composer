@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/lambdawalker/go.infra.composer/reporting"
 	"github.com/lambdawalker/go.infra.composer/reporting/pulumicli"
@@ -101,6 +102,16 @@ func TestIndexDescriptionsReachStatePreviewCacheAndReports(t *testing.T) {
 		if a.Description != want || a.Feature != "Shared index" {
 			t.Fatalf("stale saved purpose: %+v", a)
 		}
+	}
+	cached.Metadata = reporting.Metadata{Operation: "drift", FinishedAt: time.Now().UTC()}
+	cached.Artifacts = cached.Artifacts[:1]
+	cached.Artifacts[0].Observation = reporting.Observation{Status: reporting.Present, Source: "pulumi-refresh", ObservedAt: cached.Metadata.FinishedAt}
+	if err := reporting.SaveCache(driftCachePath(private, cached.Scope), cached); err != nil {
+		t.Fatal(err)
+	}
+	target = cli.indexWorkspace(root, deployment)
+	if target.Source != "drift" || len(target.Inventory.Artifacts) != 2 || target.Inventory.Artifacts[0].Description != spec.DiscoveryStack.ArtifactDescriptions["handler"] {
+		t.Fatalf("unexpected index purposes from %s: %+v", target.Source, target.Inventory.Artifacts)
 	}
 	environment := cli.ownFeature([]reporting.Artifact{{Name: "handler"}})
 	if environment[0].Description != "Runs the environment application." {

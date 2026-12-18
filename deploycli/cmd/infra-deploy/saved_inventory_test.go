@@ -229,6 +229,8 @@ func TestRestoreLegacyComponentHierarchy(t *testing.T) {
 
 func TestStackSwitchRestoresCheckedInventory(t *testing.T) {
 	cli := fixture(t, "email")
+	const current = "Current purpose.\n\nDetails for this environment."
+	cli.spec.ArtifactDescriptions = map[string]string{"resource": current}
 	root, home := t.TempDir(), t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
@@ -241,7 +243,7 @@ func TestStackSwitchRestoresCheckedInventory(t *testing.T) {
 	report, _ := cli.savedInventory(root, project.Name, "dev")
 	now := time.Now().UTC()
 	report.Metadata = reporting.Metadata{Operation: "drift", StartedAt: now.Add(-time.Second), FinishedAt: now}
-	report.Artifacts = []reporting.Artifact{{Key: "urn:pulumi:dev::demo::type::resource", Observation: reporting.Observation{Status: reporting.Present, Source: "pulumi-refresh", ObservedAt: now}}}
+	report.Artifacts = []reporting.Artifact{{Key: "urn:pulumi:dev::demo::type::resource", Name: "resource", Description: "Old purpose.", Observation: reporting.Observation{Status: reporting.Present, Source: "pulumi-refresh", ObservedAt: now}}}
 	if err := reporting.SaveCache(driftCachePath(private, report.Scope), report); err != nil {
 		t.Fatal(err)
 	}
@@ -256,6 +258,8 @@ func TestStackSwitchRestoresCheckedInventory(t *testing.T) {
 			}
 		} else if target.Source != "drift" || len(target.Inventory.Artifacts) != 1 || target.Inventory.Artifacts[0].Observation.Status != reporting.Present || !target.Drift.Metadata.FinishedAt.Equal(now) {
 			t.Fatalf("did not restore checked inventory: %+v", target.Inventory)
+		} else if target.Inventory.Artifacts[0].Description != current || target.Drift.Artifacts[0].Description != current {
+			t.Fatal("saved drift replaced the current purpose")
 		}
 	}
 }
