@@ -57,7 +57,7 @@ writing identity configuration.
 | `LegacyComponentNames` | Optional map from a singleton root component’s Pulumi type to its logical name. When an older saved inventory lacks component ownership, the wizard uses the qualified types in child URNs to restore the group on startup. |
 | `ArtifactAttachments` | Optional map from a resource’s logical name to its display host’s logical name. Use it for older inventories or to declare a dedicated Lambda execution role or DNS record. Both artifacts must exist in the inventory, have compatible types and share a Pulumi scope. |
 | `ArtifactIconVariants` | Optional map of exact logical names to icon variants. Use `jwt` for API Gateway v2 JWT authorizers to distinguish them from Lambda request authorizers. |
-| `ArtifactDescriptions` | Optional map from exact Pulumi logical resource names to short, nonsecret purpose descriptions. The wizard and exported reports show them for resources already in state and resources proposed by preview. |
+| `ArtifactDescriptions` | Optional map of Pulumi logical names and prefixes to nonsecret descriptions for the wizard and exported reports. |
 | `ArtifactFeaturePrefixes` | Optional map from Pulumi logical resource name prefixes to artifact feature labels. The longest matching prefix wins. Unmatched resources and the bootstrap state bucket use `Feature`. |
 | `Outputs` | Allowlist of nonsecret string outputs for status and persisted output receipts |
 | `GitHub` | Workflow and environment prefix. A managed policy name enables reviewed role/policy setup. Without one, GitHub setup uses an existing protected environment, OIDC provider and explicitly supplied role. |
@@ -68,23 +68,31 @@ no cloud credentials, target account IDs or executable shell snippets.
 The tool checks the directory's `Pulumi.yaml` project name against the
 manifest before opening any deployment records.
 
-`ArtifactDescriptions` keys are the exact logical resource names after the
-last `::` in a Pulumi URN, not generated AWS physical names. For example,
-`"testhost.app-demo-domain": "Assigns the demo HTTPS hostname to API Gateway."`
-describes the resource named `testhost.app-demo-domain` in state and preview.
-Keep descriptions short and free of credentials; the wizard also includes them
-in exported artifact reports.
+Use the Pulumi logical name after the last `::` in the URN. For generated names,
+append a single `*` to a nonempty literal prefix. Exact logical names take
+precedence, followed by the longest matching prefix. This works even when the
+wizard displays an S3 object key instead of the Pulumi name. A legacy entry
+keyed by the display name still works when no logical name rule matches.
 
-Set `DiscoveryStack.ArtifactDescriptions` for the shared index. Names such as
-`handler` can occur in both stacks, so the index uses only its own catalog.
-Describe the resource's purpose, its callers and data, and relevant access or
-retention boundaries rather than repeating the AWS service name. For example:
-`"handler": "Serves the public environment directory and applies IAM-authorized publication and retirement requests to DynamoDB."`
-The same validation applies: named resources, nonempty single-line descriptions,
-at most 300 bytes, and no secrets. Descriptions appear in state and preview
-inventories and HTML, Markdown and JSON reports. Reopening the index tab applies
-the current catalog to saved inventory without redeploying; existing exported
-report files retain their original content until a new report is generated.
+```json
+{
+  "ArtifactDescriptions": {
+    "file-*": "The build publishes this file to private storage. The distribution retrieves it when a client requests the corresponding path.",
+    "file-images/icon-*": "The toolbar loads this image when it opens. The build includes a content hash in the filename so clients pick up revisions.",
+    "file-index.html": "The distribution serves this page at the site root. It references the scripts and styles for the current release.\n\nIf the page opens without styles, check that the files it references exist in the same release."
+  }
+}
+```
+
+Explain who uses the resource, what data it handles and any important access
+or retention limits. Use one paragraph of up to 300 UTF-8 bytes. For a distinct
+second topic, insert `\n\n` and write one more paragraph of up to 300 bytes.
+Use plain text without credentials, tabs or other line breaks.
+
+Set `DiscoveryStack.ArtifactDescriptions` independently for the shared index.
+Reopening either stack applies the current catalog to its saved inventory
+without redeploying. Newly generated HTML, Markdown and JSON reports preserve
+paragraph breaks. Existing exports keep the wording from their original run.
 
 For a component's test host, set `Feature` to `host-app` and map the
 imported component's name prefix to its feature label. For example,

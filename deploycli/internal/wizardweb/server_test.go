@@ -26,13 +26,17 @@ func TestInventoryExposesSafeFieldsAndClearsBetweenRuns(t *testing.T) {
 		Scope: reporting.Scope{Repository: "github.com/example/app", Backend: "s3://secret-value", Stack: "test-dev"},
 		Artifacts: []reporting.Artifact{{
 			Key: "urn:pulumi:secret-value", Name: "example", Type: "aws:lambda/function:Function",
-			Description:   "Runs secret-value verification requests.",
+			Description:   "Runs secret-value verification requests.\n\nChecks secret-value again.",
 			PlannedAction: "update", Observation: reporting.Observation{Status: reporting.Recorded},
 		}},
 	}, "saved-report")
+	s.Preview([]Change{{Resource: "plan-only", Operation: "create", Description: "First paragraph.\n\nChecks secret-value."}}, 1, nil)
 	v := s.snapshot()
+	if len(v.Changes) != 1 || v.Changes[0].Description != "First paragraph.\n\nChecks [redacted]." {
+		t.Fatal("preview lost a paragraph or exposed a protected value")
+	}
 	if v.Inventory == nil || len(v.Inventory.Artifacts) != 1 || v.Inventory.Backend != "s3://[redacted]" ||
-		v.Inventory.Artifacts[0].Key != "urn:pulumi:[redacted]" || v.Inventory.Artifacts[0].Description != "Runs [redacted] verification requests." ||
+		v.Inventory.Artifacts[0].Key != "urn:pulumi:[redacted]" || v.Inventory.Artifacts[0].Description != "Runs [redacted] verification requests.\n\nChecks [redacted] again." ||
 		v.Inventory.Artifacts[0].IconVariant != "jwt" || v.Inventory.Artifacts[0].Presence != "recorded" || v.Inventory.Source != "saved-report" {
 		t.Fatalf("unsafe or incomplete inventory: %+v", v.Inventory)
 	}

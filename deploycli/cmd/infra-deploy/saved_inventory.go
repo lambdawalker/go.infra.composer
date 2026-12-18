@@ -72,6 +72,7 @@ func (cli deployCLI) savedInventory(root, requestedProject, requestedEnv string)
 			}
 		}
 		if removed, ok := removedInventory(latest); ok && !removed.Metadata.FinishedAt.Before(previous.Metadata.FinishedAt) {
+			cli.describeArtifacts(removed.Artifacts)
 			return removed, "teardown"
 		}
 	}
@@ -79,11 +80,15 @@ func (cli deployCLI) savedInventory(root, requestedProject, requestedEnv string)
 		return report, "saved-target"
 	}
 	if removed, ok := removedInventory(previous); ok {
+		cli.describeArtifacts(removed.Artifacts)
 		return removed, "teardown"
 	}
 	cli.spec.restoreCachedGroups(&previous)
 	if len(cli.spec.ArtifactFeaturePrefixes) > 0 || len(cli.spec.LegacyComponentNames) > 0 {
 		previous.Artifacts = cli.ownFeature(previous.Artifacts)
+	} else {
+		// The current catalog can change independently of cached ownership.
+		cli.describeArtifacts(previous.Artifacts)
 	}
 	// A previous report describes a known inventory, not present cloud state or
 	// a plan for this run. Keep only safe identities and relationships.

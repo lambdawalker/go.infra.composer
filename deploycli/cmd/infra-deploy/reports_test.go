@@ -77,6 +77,27 @@ func TestArtifactDescriptionsAndOwnersCoverStateAndPreview(t *testing.T) {
 	}
 }
 
+func TestGeneratedDescriptionsUseLogicalNamesAndMostSpecificMatch(t *testing.T) {
+	const urn = "urn:pulumi:dev::example::aws:s3/bucketObjectv2:BucketObjectv2::"
+	cli := deployCLI{spec: manifest{ArtifactDescriptions: map[string]string{
+		"file-*": "Build output.", "file-images/icon-*": "Icon.\n\nUsed by the toolbar.",
+		"file-index.html": "Entry page.", "index.html": "Legacy label.",
+	}}}
+	artifacts := cli.ownFeature([]reporting.Artifact{
+		{Key: urn + "file-index.html", Name: "index.html"},
+		{Key: urn + "file-images/icon-abc.svg", Name: "images/icon-abc.svg"},
+		{Key: urn + "file-images/icon-def.svg#previous-physical-id:old", Name: "previous"},
+		{Key: urn + "file-build.js", Name: "file-build.js"},
+		{Key: urn + "other-file-build.js", Name: "other", Description: "From state."},
+		{Key: urn + "legacy", Name: "index.html"},
+	})
+	for i, want := range []string{"Entry page.", "Icon.\n\nUsed by the toolbar.", "Icon.\n\nUsed by the toolbar.", "Build output.", "From state.", "Legacy label."} {
+		if got := artifacts[i].Description; got != want {
+			t.Errorf("description for %q = %q, want %q", artifacts[i].Key, got, want)
+		}
+	}
+}
+
 func TestArtifactFeatureUsesLogicalNameAndLongestPrefix(t *testing.T) {
 	spec := manifest{Feature: "host-app", ArtifactFeaturePrefixes: map[string]string{
 		"verification.": "email-verification", "verification.cache": "cache",

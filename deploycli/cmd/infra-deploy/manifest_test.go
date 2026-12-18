@@ -51,9 +51,18 @@ func TestArtifactDescriptionsMustBeSafeAndNamed(t *testing.T) {
 	for _, tc := range []struct{ name, description string }{
 		{"", "Describes a resource."},
 		{"testhost.app/secret", "Describes a resource."},
+		{"*", "Unscoped wildcard."},
+		{"file*name", "Embedded wildcard."},
+		{"file-**", "Repeated wildcard."},
+		{"file-/../other*", "Invalid prefix."},
 		{"testhost.app", ""},
 		{"testhost.app", "  "},
 		{"testhost.app", "First line\nSecond line"},
+		{"testhost.app", "First.\n\nSecond.\n\nThird."},
+		{"testhost.app", "First.\n\n  "},
+		{"testhost.app", "\n\nSecond."},
+		{"testhost.app", "First.\n\nSecond.\t"},
+		{"testhost.app", "First.\n\n" + strings.Repeat("é", 151)},
 		{"testhost.app", strings.Repeat("x", 301)},
 	} {
 		for _, index := range []bool{false, true} {
@@ -70,7 +79,10 @@ func TestArtifactDescriptionsMustBeSafeAndNamed(t *testing.T) {
 		}
 	}
 	m := fixture(t, "email").spec
-	m.ArtifactDescriptions = map[string]string{"testhost.app-demo-domain": "Maps the public demo hostname to the HTTP API."}
+	m.ArtifactDescriptions = map[string]string{
+		"testhost.app-demo-domain": "Maps the public demo hostname to the HTTP API.",
+		"file-images/icon-*":       strings.Repeat("a", 300) + "\n\n" + strings.Repeat("b", 300),
+	}
 	if err := m.validate(); err != nil {
 		t.Fatal(err)
 	}

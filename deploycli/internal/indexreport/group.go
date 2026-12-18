@@ -34,7 +34,7 @@ func Group(report reporting.Report) reporting.Report {
 	if !known[key] {
 		report.Artifacts = append(report.Artifacts, reporting.Artifact{
 			Key: key, Name: s.Project + " / " + s.Stack, Type: typ, Component: true,
-			Description: "Groups this deployment’s shared environment directory and its supporting resources.",
+			Description: "The shared index keeps a directory of published environments. Clients use its API to find the address for each environment. Expand this group to inspect the directory and the resources that handle lookup and publication.",
 			Owner:       s.Repository, Feature: "Shared index", Provider: "pulumi",
 			Observation: reporting.Observation{Status: reporting.Unknown, Reason: reporting.Unchecked},
 		})

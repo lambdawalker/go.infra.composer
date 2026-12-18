@@ -62,6 +62,7 @@ type Change struct {
 	Resource          string           `json:"resource"`
 	Operation         string           `json:"operation"`
 	Feature           string           `json:"feature,omitempty"`
+	Description       string           `json:"description,omitempty"`
 	Properties        []PropertyChange `json:"properties,omitempty"`
 	ReplacementFields []string         `json:"replacementFields,omitempty"`
 }
@@ -710,6 +711,7 @@ func (s *Session) Preview(changes []Change, total int, countsByOwner map[string]
 		changes[i].Resource = s.redact(changes[i].Resource)
 		changes[i].Operation = s.redact(changes[i].Operation)
 		changes[i].Feature = s.redact(changes[i].Feature)
+		changes[i].Description = s.redact(changes[i].Description)
 		for j, field := range changes[i].Properties {
 			changes[i].Properties[j] = PropertyChange{
 				Name: s.redact(field.Name), Before: s.redact(field.Before), After: s.redact(field.After),
