@@ -24,6 +24,16 @@ func TestDestructivePlan(t *testing.T) {
 	}
 }
 
+func TestPreviewIncludesPurposeForPlanOnlyResources(t *testing.T) {
+	const key = "urn:pulumi:dev::example::pulumi:providers:aws::regional"
+	const purpose = "Uses a dedicated region.\n\nOther resources use the default provider."
+	spec := manifest{ArtifactDescriptions: map[string]string{"regional": purpose}}
+	changes, _, _ := previewChanges(map[string]resourcePlan{key: {Steps: []string{"create"}}}, spec, nil)
+	if len(changes) != 1 || changes[0].Description != purpose {
+		t.Fatalf("plan-only resource lost its purpose: %+v", changes)
+	}
+}
+
 func TestPreviewChangesPutsDestructiveOperationsBeforeDisplayLimit(t *testing.T) {
 	resources := map[string]resourcePlan{
 		"zz-delete":  {Steps: []string{"delete"}},

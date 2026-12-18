@@ -164,7 +164,8 @@ func (cli deployCLI) indexWorkspace(root, deployment string) wizardweb.Environme
 		source = "teardown"
 	}
 	// Apply the current catalog when opening an older inventory, without a cloud operation.
-	report.Artifacts = cli.indexReportCLI().ownFeature(report.Artifacts)
+	indexCLI := cli.indexReportCLI()
+	report.Artifacts = indexCLI.ownFeature(report.Artifacts)
 	dirs := []wizardweb.DeploymentDirectory{
 		{ID: "shared", Label: "Shared index records", Path: private, Description: "Saved settings, stack configuration, outputs, and encrypted vault."},
 		{ID: "index-reports", Label: "Shared index reports", Path: filepath.Join(private, "reports"), Description: "Index topology, deployment history, and artifact reports."},
@@ -174,10 +175,9 @@ func (cli deployCLI) indexWorkspace(root, deployment string) wizardweb.Environme
 		actions = actions[:3]
 	}
 	actions = append(actions, domainAction())
-	drift, _ := reporting.LoadCache(driftCachePath(private, scope), scope)
-	if source == "teardown" {
-		drift = reporting.Report{}
-	} else {
+	var drift reporting.Report
+	if source != "teardown" {
+		drift = indexCLI.loadDriftCache(private, scope)
 		report, source = inventoryWithSavedDrift(report, source, drift)
 	}
 	return wizardweb.EnvironmentTarget{Drift: drift, Inventory: report, Source: source, Fields: fields, Actions: actions, Index: state, History: deploymentHistory(private, scope), Directories: dirs}

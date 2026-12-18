@@ -140,8 +140,9 @@ var page = template.Must(template.Must(template.New("report.html").Funcs(templat
 		return template.JS(staticText(reportui.UI, "issue-copy.js") + "\n" + staticText(reportTemplates, "workspace.js"))
 	},
 	"duration": duration, "fields": artifactFields, "display": display, "shortOwner": shortOwner,
-	"dependencyKeys":  func(keys []string) (string, error) { data, err := json.Marshal(keys); return string(data), err },
-	"ownerRepository": ownerRepository, "icon": artifactIcon,
+	"purposeParagraphs": purposeParagraphs,
+	"dependencyKeys":    func(keys []string) (string, error) { data, err := json.Marshal(keys); return string(data), err },
+	"ownerRepository":   ownerRepository, "icon": artifactIcon,
 	"dict": func(nodes []Node, repository string) any {
 		return struct {
 			Nodes      []Node

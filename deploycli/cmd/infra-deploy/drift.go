@@ -35,7 +35,14 @@ func (cli deployCLI) savedDrift(root, requestedProject string, scope reporting.S
 		return reporting.Report{}
 	}
 	private := filepath.Join(composerDir, project, "environments", scope.Environment)
+	return cli.loadDriftCache(private, scope)
+}
+
+// A newer drift check can supply the entire visible inventory. Update its
+// display text in memory without changing the recorded observations.
+func (cli deployCLI) loadDriftCache(private string, scope reporting.Scope) reporting.Report {
 	report, _ := reporting.LoadCache(driftCachePath(private, scope), scope)
+	cli.describeArtifacts(report.Artifacts)
 	return report
 }
 

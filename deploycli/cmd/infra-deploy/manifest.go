@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"unicode"
 
 	"gopkg.in/yaml.v3"
 )
@@ -276,9 +277,18 @@ func repoPath(s string) bool {
 
 func validateArtifactDescriptions(descriptions map[string]string) error {
 	for name, description := range descriptions {
-		if !pattern(`^[A-Za-z0-9_.-]{1,128}$`, name) || strings.TrimSpace(description) == "" ||
-			len(description) > 300 || strings.ContainsAny(description, "\r\n\t") {
-			return fmt.Errorf("invalid artifact description for %q", name)
+		if prefix, ok := strings.CutSuffix(name, "*"); ok {
+			// A generated resource prefix can include directories in an object key.
+			if len(prefix) > 128 || !repoPath(strings.TrimSuffix(prefix, "/")) {
+				return fmt.Errorf("invalid artifact description prefix %q", name)
+			}
+		} else if !pattern(`^[A-Za-z0-9_.-]{1,128}$`, name) {
+			return fmt.Errorf("invalid artifact description name %q", name)
+		}
+		for _, paragraph := range strings.SplitN(description, "\n\n", 2) {
+			if len(paragraph) > 300 || strings.TrimSpace(paragraph) == "" || strings.IndexFunc(paragraph, unicode.IsControl) >= 0 {
+				return fmt.Errorf("invalid artifact description for %q (use one or two plain text paragraphs of up to 300 bytes each)", name)
+			}
 		}
 	}
 	return nil

@@ -2,6 +2,7 @@ package reporting
 
 import (
 	"bytes"
+	"encoding/json"
 	"io"
 	"os"
 	"path/filepath"
@@ -92,6 +93,33 @@ func TestCacheAndEscaping(t *testing.T) {
 	}
 	if !strings.Contains(j.String(), `"schemaVersion": 1`) {
 		t.Fatal(j.String())
+	}
+}
+
+func TestPurposeParagraphsRemainPlainText(t *testing.T) {
+	const description = "Stores A & B.\n\nKeep <script> and [links](url) literal."
+	r := Report{Artifacts: []Artifact{{Key: "a", Description: description}}}
+	var out bytes.Buffer
+	if err := WriteHTML(&out, r); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), "<dd><p>Stores A &amp; B.</p><p>Keep &lt;script&gt; and [links](url) literal.</p></dd>") {
+		t.Fatal("HTML lost the purpose paragraphs or interpreted markup")
+	}
+	out.Reset()
+	if err := WriteMarkdown(&out, r); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), `- Purpose: Stores A &amp; B.<br><br>Keep &lt;script&gt; and \[links\](url) literal.`) {
+		t.Fatal("Markdown lost the purpose break or interpreted markup")
+	}
+	out.Reset()
+	if err := WriteJSON(&out, r); err != nil {
+		t.Fatal(err)
+	}
+	var decoded Report
+	if err := json.Unmarshal(out.Bytes(), &decoded); err != nil || len(decoded.Artifacts) != 1 || decoded.Artifacts[0].Description != description {
+		t.Fatal("JSON lost the original purpose")
 	}
 }
 

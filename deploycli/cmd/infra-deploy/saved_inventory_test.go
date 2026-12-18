@@ -151,7 +151,7 @@ func TestSavedInventoryShowsRecordedNamesWithoutClaimingLivePresence(t *testing.
 		Scope: scope, Metadata: reporting.Metadata{Revision: "prior-commit"},
 		Artifacts: []reporting.Artifact{{
 			Key: "urn:example:lambda", Name: "demo-lambda", Type: "aws:lambda/function:Function",
-			PlannedAction: "delete", ProviderID: "sensitive-internal-id", Feature: "email-verification",
+			PlannedAction: "delete", ProviderID: "sensitive-internal-id", Feature: "email-verification", Description: "Old purpose.",
 			Observation: reporting.Observation{Status: reporting.Present, ObservedAt: time.Now().UTC()},
 		}},
 	}
@@ -170,6 +170,17 @@ func TestSavedInventoryShowsRecordedNamesWithoutClaimingLivePresence(t *testing.
 	}
 	if a.Name != "demo-lambda" || a.PlannedAction != "" || a.Observation.Status != reporting.Unknown || a.Observation.Reason != reporting.Unchecked {
 		t.Fatalf("stale cached evidence leaked into bootstrap view: %+v", a)
+	}
+	// A catalog update is independent of feature and hierarchy migrations.
+	cli.spec.ArtifactFeaturePrefixes, cli.spec.LegacyComponentNames = nil, nil
+	const current = "Handles requests.\n\nChecks the caller before reading data."
+	cli.spec.ArtifactDescriptions = map[string]string{"demo-lambda": current}
+	reopened, _ := cli.savedInventory(root, "", "")
+	if len(reopened.Artifacts) != 1 || reopened.Artifacts[0].Description != current || reopened.Artifacts[0].Feature != old.Artifacts[0].Feature {
+		t.Fatalf("reopening should refresh just the purpose: %+v", reopened.Artifacts)
+	}
+	if stored, err := reporting.LoadCache(cache, scope); err != nil || stored.Artifacts[0].Description != "Old purpose." {
+		t.Fatalf("reopening changed historical evidence: %v", err)
 	}
 	if other, source := cli.savedInventory(root, "another-project", "dev"); source != "repository" || len(other.Artifacts) != 0 || other.Scope.Environment != "" {
 		t.Fatalf("a different project reused local records: %s %+v", source, other)
@@ -218,6 +229,8 @@ func TestRestoreLegacyComponentHierarchy(t *testing.T) {
 
 func TestStackSwitchRestoresCheckedInventory(t *testing.T) {
 	cli := fixture(t, "email")
+	const current = "Current purpose.\n\nDetails for this environment."
+	cli.spec.ArtifactDescriptions = map[string]string{"resource": current}
 	root, home := t.TempDir(), t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
@@ -230,7 +243,7 @@ func TestStackSwitchRestoresCheckedInventory(t *testing.T) {
 	report, _ := cli.savedInventory(root, project.Name, "dev")
 	now := time.Now().UTC()
 	report.Metadata = reporting.Metadata{Operation: "drift", StartedAt: now.Add(-time.Second), FinishedAt: now}
-	report.Artifacts = []reporting.Artifact{{Key: "urn:pulumi:dev::demo::type::resource", Observation: reporting.Observation{Status: reporting.Present, Source: "pulumi-refresh", ObservedAt: now}}}
+	report.Artifacts = []reporting.Artifact{{Key: "urn:pulumi:dev::demo::type::resource", Name: "resource", Description: "Old purpose.", Observation: reporting.Observation{Status: reporting.Present, Source: "pulumi-refresh", ObservedAt: now}}}
 	if err := reporting.SaveCache(driftCachePath(private, report.Scope), report); err != nil {
 		t.Fatal(err)
 	}
@@ -245,6 +258,8 @@ func TestStackSwitchRestoresCheckedInventory(t *testing.T) {
 			}
 		} else if target.Source != "drift" || len(target.Inventory.Artifacts) != 1 || target.Inventory.Artifacts[0].Observation.Status != reporting.Present || !target.Drift.Metadata.FinishedAt.Equal(now) {
 			t.Fatalf("did not restore checked inventory: %+v", target.Inventory)
+		} else if target.Inventory.Artifacts[0].Description != current || target.Drift.Artifacts[0].Description != current {
+			t.Fatal("saved drift replaced the current purpose")
 		}
 	}
 }

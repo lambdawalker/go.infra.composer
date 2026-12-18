@@ -86,16 +86,23 @@ func (cli deployCLI) newFeatureReport(ctx context.Context, root, dir, stack, pri
 	}
 	return r
 }
+
+// S3 objects display their object key, which can differ from the Pulumi name.
+func logicalArtifactName(key, name string) string {
+	if strings.HasPrefix(key, "urn:pulumi:") {
+		urn, _, _ := strings.Cut(key, "#previous-physical-id:")
+		if i := strings.LastIndex(urn, "::"); i >= 0 {
+			return urn[i+2:]
+		}
+	}
+	return name
+}
+
 func (m manifest) artifactFeature(key, name string) string {
 	if strings.HasPrefix(key, "bootstrap:") {
 		return m.Feature
 	}
-	if strings.HasPrefix(key, "urn:pulumi:") {
-		urn, _, _ := strings.Cut(key, "#previous-physical-id:")
-		if i := strings.LastIndex(urn, "::"); i >= 0 {
-			name = urn[i+2:]
-		}
-	}
+	name = logicalArtifactName(key, name)
 	feature, longest := m.Feature, 0
 	for prefix, label := range m.ArtifactFeaturePrefixes {
 		if len(prefix) > longest && strings.HasPrefix(name, prefix) {
@@ -105,21 +112,44 @@ func (m manifest) artifactFeature(key, name string) string {
 	return feature
 }
 
+func (m manifest) artifactDescription(key, name string) string {
+	logical := logicalArtifactName(key, name)
+	if exact := m.ArtifactDescriptions[logical]; exact != "" {
+		return exact
+	}
+	// Retain display-name lookups for older manifests when no logical rule matches.
+	description, longest := m.ArtifactDescriptions[name], 0
+	for pattern, text := range m.ArtifactDescriptions {
+		if prefix, ok := strings.CutSuffix(pattern, "*"); ok && len(prefix) > longest && strings.HasPrefix(logical, prefix) {
+			description, longest = text, len(prefix)
+		}
+	}
+	return description
+}
+
+func isStateBucket(a reporting.Artifact) bool {
+	return a.Type == "aws:s3/stateBucket" && strings.HasPrefix(a.Key, "bootstrap:state-bucket:")
+}
+
+func (cli deployCLI) describeArtifacts(as []reporting.Artifact) {
+	for i := range as {
+		if isStateBucket(as[i]) {
+			as[i].Description = cli.stateBucketDescription()
+		} else if description := cli.spec.artifactDescription(as[i].Key, as[i].Name); description != "" {
+			as[i].Description = description
+		}
+	}
+}
+
 func (cli deployCLI) ownFeature(as []reporting.Artifact) []reporting.Artifact {
+	cli.describeArtifacts(as)
 	for i := range as {
 		if as[i].Owner == "" {
 			as[i].Owner = cli.owner()
 		}
 		as[i].Feature = cli.spec.artifactFeature(as[i].Key, as[i].Name)
-		if as[i].Type == "aws:s3/stateBucket" && strings.HasPrefix(as[i].Key, "bootstrap:state-bucket:") {
-			as[i].Description = cli.stateBucketDescription()
-			continue
-		}
-		if idx := cli.spec.DiscoveryStack; idx != nil && idx.standardBuilds != nil && cli.spec.Feature == "Shared index" {
+		if idx := cli.spec.DiscoveryStack; idx != nil && idx.standardBuilds != nil && cli.spec.Feature == "Shared index" && !isStateBucket(as[i]) {
 			as[i].Owner = "github.com/lambdawalker/go.infra.composer"
-		}
-		if description := cli.spec.ArtifactDescriptions[as[i].Name]; description != "" {
-			as[i].Description = description
 		}
 	}
 	return as
@@ -127,9 +157,9 @@ func (cli deployCLI) ownFeature(as []reporting.Artifact) []reporting.Artifact {
 
 func (cli deployCLI) stateBucketDescription() string {
 	if cli.spec.Feature == "Shared index" {
-		return "Stores the shared index's Pulumi state, resource IDs and encrypted configuration for updates and teardown. Separate from the runtime environment directory."
+		return "Pulumi stores the shared index's resource IDs and encrypted configuration in this bucket. It reads this state to plan updates and teardown. Clients discover environments through the index API, so they never need access to the state bucket."
 	}
-	return "Stores Pulumi deployment state for this feature's environments."
+	return "Pulumi records the resources it manages for each environment in this bucket. It uses the saved resource IDs to compare the next deployment with the existing stack. Keep the state available for future previews, updates and teardown."
 }
 func (r *featureReport) warn(code string) { r.report.Warnings = append(r.report.Warnings, code) }
 

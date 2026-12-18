@@ -154,7 +154,7 @@
     for (const change of state.plan) if (!change.node) { // Some Pulumi plan entries are not managed artifacts in the report.
       const resource = change.resource, name = resource.split("::").at(-1);
       const type = resource.split("::").at(-2)?.split("$").at(-1) || "Resource";
-      const a = resources.get(resource) || {key:resource, name, type, id:nodes.length, parent:stack?.key || "", children:[], parentNode:null, owner:inventory.repository, feature:change.feature, description:purposeFor(type), presence:"unknown", planOnly:true, action:operation(change.operation), symbol:symbolFor(type)};
+      const a = resources.get(resource) || {key:resource, name, type, id:nodes.length, parent:stack?.key || "", children:[], parentNode:null, owner:inventory.repository, feature:change.feature, description:change.description || purposeFor(type), presence:"unknown", planOnly:true, action:operation(change.operation), symbol:symbolFor(type)};
       if (!resources.has(resource)) { nodes.push(a); resources.set(resource,a); }
       change.node = a;
     }
@@ -267,7 +267,11 @@
       source.setAttribute("aria-label", source.title);
       identity.append(source);
     }
-    box.append(identity, el("div", a.type || "Resource", "kind"), el("p", a.description || purposeFor(a.type || ""), "artifact-description"));
+    box.append(identity, el("div", a.type || "Resource", "kind"));
+    const purpose = a.description || purposeFor(a.type || "");
+    for (const paragraph of purpose.split("\n\n")) {
+      box.append(el("p", paragraph, "artifact-description"));
+    }
     const tags = el("div", "", "detail-actions"); tags.append(badge(a.action), artifactOwnerBadge(a, "depth-label")); box.append(tags);
     const dl = el("dl", "", "data-grid");
     for (const [label, value] of [["Presence", ({present:"Live check: present",recorded:"Recorded in Pulumi state",absent:"Live check: absent",unknown:"Not checked"})[a.presence] || "Not checked"], ["Pulumi identity",a.key], ["Repository",a.owner || state.inventory?.repository || "Unknown"]]) {

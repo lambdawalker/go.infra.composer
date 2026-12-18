@@ -18,6 +18,11 @@ func markdown(s string) string {
 	r := strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", "\\", "\\\\", "[", "\\[", "]", "\\]", "|", "\\|", "`", "\\`", "*", "\\*", "_", "\\_", "\n", " ", "\r", " ")
 	return r.Replace(s)
 }
+
+func purposeParagraphs(s string) []string {
+	return strings.SplitN(s, "\n\n", 2)
+}
+
 func date(t time.Time) string {
 	if t.IsZero() {
 		return "not checked"
@@ -26,6 +31,15 @@ func date(t time.Time) string {
 }
 
 type field struct{ Label, Value string }
+
+func (f field) markdownValue() string {
+	if f.Label == "Purpose" {
+		if first, second, ok := strings.Cut(f.Value, "\n\n"); ok {
+			return markdown(first) + "<br><br>" + markdown(second)
+		}
+	}
+	return markdown(f.Value)
+}
 
 func contextFields(r Report) []field {
 	return []field{{"Application", r.Scope.Application}, {"Repository", r.Scope.Repository}, {"Environment", r.Scope.Environment}, {"Account", r.Scope.Account}, {"Region", r.Scope.Region}, {"Backend", r.Scope.Backend}, {"Project", r.Scope.Project}, {"Stack", r.Scope.Stack}, {"Revision", r.Metadata.Revision}, {"Operation", r.Metadata.Operation}, {"Started", date(r.Metadata.StartedAt)}, {"Finished", date(r.Metadata.FinishedAt)}, {"Duration", duration(r.Metadata)}}
@@ -104,7 +118,7 @@ func WriteMarkdown(w io.Writer, r Report) error {
 			a := n.Artifact
 			fmt.Fprintf(&b, "\n%s %s\n\n", strings.Repeat("#", min(d+2, 6)), markdown(display(a)))
 			for _, f := range artifactFields(a) {
-				fmt.Fprintf(&b, "- %s: %s\n", markdown(f.Label), markdown(f.Value))
+				fmt.Fprintf(&b, "- %s: %s\n", markdown(f.Label), f.markdownValue())
 			}
 			walk(n.Children, d+1)
 		}

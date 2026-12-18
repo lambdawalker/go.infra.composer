@@ -19,6 +19,8 @@ button,summary { cursor:pointer }
 dl { display:grid; grid-template-columns:auto minmax(0,1fr); gap:5px 12px }
 dt,.filter-help,.owner-short,.summary-counts { color:var(--muted) }
 dd { margin:0 }
+dd > p { margin:0; line-height:1.5; max-width:72ch }
+dd > p + p { margin-top:.75em }
 dd,td,summary,.inspector,.warning { overflow-wrap:anywhere }
 .sidebar dl,.inspector dl { display:block }
 .sidebar dd,.inspector dd { margin:2px 0 9px }

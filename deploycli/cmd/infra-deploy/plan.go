@@ -87,6 +87,7 @@ func previewChanges(resources map[string]resourcePlan, spec manifest, review map
 			detail := review[resource]
 			change := wizardweb.Change{
 				Resource: resource, Operation: step, Feature: feature,
+				Description:       spec.artifactDescription(resource, ""),
 				ReplacementFields: slices.Clone(detail.ReplacementFields),
 			}
 			for _, field := range detail.Properties {
